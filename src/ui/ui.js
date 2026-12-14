@@ -60,6 +60,7 @@ export class UI {
       el.classList.add('focus');
       try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
       if (sound) this.sound.play('move');
+      if (this.onFocus) this.onFocus(el);
     }
   }
 
