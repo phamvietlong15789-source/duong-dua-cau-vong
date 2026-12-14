@@ -1,0 +1,184 @@
+# Đường Đua Cầu Vồng 🌈 — game vận động bằng camera cho bé
+
+Game đua chạy 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng 3 bạn thú trên đường đua cầu vồng. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
+
+- Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh.
+- Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
+- Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp.
+- Hình ảnh camera **chỉ xử lý ngay trên thiết bị**, không gửi đi đâu.
+
+**Link của kho này:**
+- Chơi game (Mac, điện thoại, TV): https://phamvietlong15789-source.github.io/duong-dua-cau-vong/
+- Tải APK cho Android TV: https://github.com/phamvietlong15789-source/duong-dua-cau-vong/releases/latest/download/DuongDuaCauVong-TV.apk
+
+---
+
+## 1. Cách chơi
+
+| Động tác của bé | Trong game |
+|---|---|
+| Chạy tại chỗ (nhấc gối, đánh tay) | Nhân vật chạy — chạy càng hăng càng nhanh |
+| Nghiêng người / bước sang trái, phải | Đổi làn đường |
+| Bật nhảy | Nhảy qua khúc gỗ (biểu tượng mũi tên xanh lá ↑) |
+| Ngồi xổm / cúi người | Chui qua cổng kẹo (mũi tên xanh dương ↓) |
+| Giơ 2 tay lên cao | Tăng tốc khi đã gom đủ 8 ngôi sao |
+| Giơ 1 tay trỏ vào nút, giữ yên ~1 giây | Bấm nút trên màn hình (không cần chuột/remote) |
+
+Hộp quà to (mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi cuộc đua có phần **tập thử** ngắn (tắt được trong Cài đặt).
+
+**Remote TV / bàn phím:** ◀ ▶ đổi làn · ▲ nhảy · ▼ cúi · OK (Enter) tăng tốc · Back (Esc) tạm dừng.
+
+---
+
+## 2. Trong thư mục có gì
+
+```
+duong-dua-cau-vong/
+├── docs/                 ← trang web của game (đây là thứ được đưa lên mạng)
+│   ├── index.html        ← game (mở trên Mac / TV)
+│   ├── controller.html   ← trang cho điện thoại làm camera
+│   ├── js/               ← mã game đã đóng gói
+│   ├── vendor/           ← thư viện nhận diện chuyển động MediaPipe
+│   └── fonts/            ← phông chữ Baloo 2 (đủ dấu tiếng Việt)
+├── android/              ← ứng dụng Android TV (mở game toàn màn hình)
+├── .github/workflows/    ← tự động build file APK trên GitHub (thư mục ẩn)
+├── src/                  ← mã nguồn (để sửa game)
+├── tools/                ← công cụ build, kiểm thử, bản sao file workflow
+└── README.md             ← hướng dẫn này
+```
+
+---
+
+## 3. Đưa game lên mạng miễn phí (làm 1 lần, ~10 phút)
+
+Game cần một **đường link https** để camera và điện thoại hoạt động. Cách miễn phí, ổn định: **GitHub Pages**.
+
+1. Vào **github.com**, tạo tài khoản (nếu chưa có).
+2. Bấm **New** (tạo kho mới) → đặt tên `duong-dua-cau-vong` → chọn **Public** → **Create repository**.
+3. Ở trang kho vừa tạo, bấm **uploading an existing file**.
+4. Trên Mac, mở thư mục `duong-dua-cau-vong` đã giải nén, **nhấn `Cmd + Shift + .`** (dấu chấm) để hiện thư mục ẩn `.github`, rồi **`Cmd + A`** chọn tất cả và **kéo thả** vào trang GitHub. Chờ tải xong → bấm **Commit changes**.
+   - Kiểm tra: trong kho phải thấy `docs`, `android`, `src`, `tools` và `.github`.
+   - Nếu thiếu `.github`: bấm **Add file → Create new file**, gõ tên `.github/workflows/build-apk.yml`, mở file `tools/build-apk.yml` trong thư mục game, chép toàn bộ nội dung dán vào → **Commit changes**.
+5. Vào **Settings → Pages** → mục *Build and deployment*: Source **Deploy from a branch**, Branch **main**, thư mục **/docs** → **Save**.
+6. Chờ 1–2 phút. Link game của bạn:
+   `https://TEN-GITHUB-CUA-BAN.github.io/duong-dua-cau-vong/`
+
+---
+
+## 4. Chơi trên MacBook
+
+1. Mở link game bằng **Chrome** hoặc **Safari**.
+2. **Chơi ngay** → **Camera của máy này** → bấm **Cho phép** khi trình duyệt hỏi camera.
+3. Đặt Mac cao ngang bụng bé, bé đứng **cách 2–3 m**, thấy cả người → **Tiếp tục**.
+
+Mẹo: cắm Mac vào TV bằng **cáp HDMI** để bé chơi màn hình lớn, Mac đặt dưới TV làm camera.
+
+---
+
+## 5. Lấy file APK cho Android TV
+
+Khi bạn tải code lên ở bước 3, GitHub **tự build APK** (mất 3–5 phút):
+
+1. Trong kho, mở tab **Actions** → thấy “Build APK cho Android TV” có dấu ✓ xanh là xong.
+2. Ở cột bên phải trang kho, bấm **Releases** → tải **`DuongDuaCauVong-TV.apk`**.
+   Link tải trực tiếp (thay tên của bạn):
+   `https://github.com/TEN-GITHUB-CUA-BAN/duong-dua-cau-vong/releases/latest/download/DuongDuaCauVong-TV.apk`
+
+> Ứng dụng TV chỉ là “khung” mở link game của bạn, nên sau này sửa game trên GitHub thì TV tự có bản mới, không cần cài lại.
+
+---
+
+## 6. Cài APK lên Android TV
+
+Chọn một cách:
+
+- **Cách A — tải thẳng trên TV:** cài một ứng dụng tải file trên TV (ví dụ *Downloader* trên Google Play), nhập **link tải trực tiếp** ở bước 5 → **Install**. Khi TV hỏi, cho phép ứng dụng đó **cài ứng dụng không rõ nguồn gốc**.
+- **Cách B — USB:** chép file APK vào USB → cắm vào TV → mở bằng trình quản lý file trên TV → cài đặt.
+- **Cách C — từ điện thoại:** dùng ứng dụng gửi file sang TV (ví dụ *Send Files to TV*) cài trên cả điện thoại và TV.
+
+Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hình chính của TV.
+
+---
+
+## 7. Chơi trên Android TV
+
+**TV không có camera (phổ biến nhất) → dùng điện thoại làm camera:**
+
+1. Mở ứng dụng trên TV → **Chơi ngay** → **Điện thoại làm camera**. TV hiện **mã QR** và **mã 6 ký tự**.
+2. Trên điện thoại (Android dùng Chrome, iPhone dùng Safari): **quét mã QR** → **Bắt đầu** → **Cho phép** camera.
+3. **Dựng điện thoại** trước mặt bé (cách 2–3 m, thấy cả người, có thể dựa vào chân TV hoặc dùng giá đỡ). Giữ trang trên điện thoại luôn mở.
+4. Trên TV bấm **Tiếp tục** (hoặc bấm **OK** trên điện thoại / remote).
+
+Điện thoại còn có các nút **◀ OK ▶** để bố mẹ bấm menu trên TV, nút **Đổi camera**, **Hiệu chỉnh lại** và **Gửi ảnh nhân vật**.
+
+**TV có webcam USB / camera tích hợp:** chọn **Camera của máy này** (tuỳ hãng TV có nhận webcam hay không).
+
+**Không cần camera:** chọn **Remote / bàn phím** để chơi bằng remote.
+
+---
+
+## 8. Thêm nhân vật từ ảnh
+
+- **Trên Mac:** màn hình Nhân vật → **Thêm từ ảnh** → chọn ảnh → đặt tên → **Thêm vào game**.
+- **Trên TV:** trên điện thoại bấm **Gửi ảnh nhân vật** → chọn ảnh → **Gửi sang TV**.
+- Ảnh đẹp nhất: nhân vật toàn thân, **nền trơn một màu** hoặc **PNG nền trong suốt**. Có nút **Giữ nền / Xoá nền** nếu tách nền chưa đẹp.
+- Lưu tối đa 8 nhân vật trên mỗi thiết bị. Chỉ dùng ảnh bạn có quyền sử dụng (ảnh bé vẽ, ảnh bé tự chụp…).
+
+---
+
+## 9. Đặt camera đúng cách & an toàn cho bé
+
+- Camera **cao ngang bụng**, cách bé **2–3 m**, thấy **từ đầu đến chân**. Chỉ một bạn đứng trong khung hình.
+- Phòng đủ sáng, **không đứng ngược sáng** cửa sổ.
+- Dọn trống khoảng **2 × 2 m**, không có cạnh bàn, đồ dễ vỡ. Sàn không trơn; chơi chân trần hoặc giày thể thao.
+- Người lớn ở bên cạnh. Nghỉ uống nước sau 2–3 lượt đua.
+- Khi bé ra khỏi khung hình, game **tự tạm dừng** và tự chạy tiếp khi bé quay lại.
+
+---
+
+## 10. Gặp sự cố?
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| “Không tải được mô hình nhận diện” | Kiểm tra Internet (lần đầu cần tải khoảng 20 MB bộ nhận diện: mô hình từ Google và bộ xử lý từ jsDelivr), rồi bấm **Thử lại**. |
+| Trình duyệt không hỏi / chặn camera | Bấm biểu tượng camera trên thanh địa chỉ → **Cho phép**. Game phải mở bằng link **https** (GitHub Pages). Tắt Zoom/FaceTime đang dùng camera. |
+| Điện thoại báo “Không thấy TV với mã này” | Kiểm tra lại mã 6 ký tự; trên TV bấm **Mã mới** rồi quét lại. |
+| Điện thoại kết nối mãi không được | Cả hai thiết bị cần Internet. Nếu dùng Wi-Fi khách / Wi-Fi công ty có thể bị chặn: thử Wi-Fi nhà hoặc 4G cho điện thoại. |
+| Nhân vật chạy chậm dù bé chạy | Cài đặt → **Độ nhạy chuyển động: Nhạy**; lùi ra để thấy cả chân; bật thêm đèn. |
+| Nhảy / ngồi không nhận | Thấy cả người trong khung hình; nhảy dứt khoát hơn; bấm **Hiệu chỉnh lại** khi bé đứng thẳng. |
+| Hay đổi làn nhầm | Cài đặt → Độ nhạy: **Ít nhạy**; bé đứng giữa khung hình khi hiệu chỉnh. |
+| TV bị giật | Cài đặt → **Đồ hoạ: Nhẹ (TV yếu)**. Chế độ điện thoại làm camera giúp TV nhẹ hơn nhiều. |
+| TV mở ứng dụng báo “Chưa mở được game” | Kiểm tra Wi-Fi của TV; kiểm tra link GitHub Pages đã chạy (mở thử trên Mac). |
+| Đổi tên kho GitHub khác `duong-dua-cau-vong` | Không sao: APK tự lấy đúng link theo tên kho. Nếu dùng tên miền riêng, vào Settings → Secrets and variables → Actions → Variables, tạo biến `GAME_URL` = link game của bạn, rồi chạy lại Actions. |
+
+---
+
+## 11. Quyền riêng tư
+
+- Hình ảnh camera được thư viện **MediaPipe** (Google) xử lý **ngay trên thiết bị**; game không lưu và không gửi hình ảnh đi đâu.
+- Theo thông báo của Google, MediaPipe có thể gửi **số liệu hiệu năng/mức sử dụng** của thư viện (không phải hình ảnh) về Google.
+- Bản trên GitHub tải bộ xử lý của MediaPipe (file wasm ~15 MB) từ CDN công cộng **jsDelivr**; mô hình nhận diện tải từ máy chủ Google.
+- Chế độ điện thoại: máy chủ ghép nối công cộng **PeerJS** chỉ dùng để hai thiết bị “bắt tay”; sau đó **lệnh điều khiển** (không có hình ảnh) đi thẳng giữa điện thoại và TV, hoặc qua máy chủ chuyển tiếp công cộng nếu mạng chặn kết nối trực tiếp. Ảnh nhân vật chỉ được gửi khi bạn bấm “Gửi ảnh nhân vật”.
+- Cài đặt và nhân vật tự thêm được lưu trong trình duyệt/ứng dụng trên chính thiết bị đó.
+
+---
+
+## 12. Dành cho người sửa code
+
+```bash
+npm install          # cài thư viện (cần Node.js 18+)
+npm run build        # đóng gói src/ -> docs/js/game.js và docs/js/controller.js
+npm test             # kiểm tra bộ nhận diện động tác bằng dữ liệu mô phỏng
+cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
+```
+
+- `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
+- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua.
+- `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật; `src/game/raceview.js` — vật cản, sao.
+- `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
+- `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.
+- `tools/art.html` — nguồn vẽ biểu tượng ứng dụng và banner TV.
+- Bộ wasm của MediaPipe: nếu có thư mục `docs/vendor/mediapipe/wasm/` (2 file `vision_wasm_internal.js`, `.wasm` lấy từ gói npm `@mediapipe/tasks-vision@1.4.0`) thì game dùng bản đó; nếu không, game tự lấy từ jsDelivr. Kho GitHub này không kèm 2 file đó vì file wasm nặng ~15 MB.
+
+Thư viện dùng trong game: Three.js (MIT), MediaPipe Tasks Vision (Apache-2.0), PeerJS (MIT), qrcode-generator (MIT), phông Baloo 2 (SIL Open Font License 1.1). Toàn văn giấy phép: `docs/vendor/THIRD_PARTY_LICENSES.txt`.
+Nhân vật, hình ảnh, âm thanh trong game đều tự thiết kế; game không dùng hình ảnh hay tên nhân vật có bản quyền.
