@@ -21,6 +21,8 @@ html{font-size:max(8px,min(1vw,1.7778vh))}
 body{margin:0;overflow:hidden;background:#7ec8ff;color:var(--ink);font:600 1.6rem/1.35 'Baloo 2',system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+/* viền tối mềm quanh khung hình: hút mắt vào giữa như cảnh phim hoạt hình */
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(40,20,70,0) 58%,rgba(40,20,70,.2) 100%)}
 h2{font:800 2.8rem/1.12 'Baloo 2',sans-serif;margin:0 0 1rem}
 h3{font:800 1.9rem/1.15 'Baloo 2',sans-serif;margin:0 0 .5rem}
 small{font-size:1.3rem;line-height:1.3}
@@ -267,7 +269,7 @@ body[data-players="2"] .plist li.me.p1{border-color:#3d8bfd;background:#eef5ff}
 body.preview .pv-note{display:block}
 body.preview [data-act=mode-phone],body.preview [data-act=mode-local]{display:none}
 body.preview .cards{grid-template-columns:minmax(0,28rem);justify-content:center}
-#toast{position:fixed;left:50%;bottom:4vh;transform:translate(-50%,2rem);background:var(--ink);color:#fff;font-weight:800;font-size:1.8rem;padding:.6rem 1.8rem;border-radius:999px;opacity:0;transition:opacity .25s,transform .25s;z-index:30;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:4vh;transform:translate(-50%,2rem);background:var(--ink);color:#fff;font-weight:800;font-size:1.8rem;line-height:1.35;padding:.6rem 1.8rem;border-radius:2rem;opacity:0;transition:opacity .25s,transform .25s;z-index:30;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 body.kbd *{cursor:none}
 @media (max-aspect-ratio:4/3){.worlds{gap:1rem}.world b{font-size:2.2rem}.world small{font-size:1.2rem}.cards{grid-template-columns:1fr}.two{grid-template-columns:1fr}.moves{grid-template-columns:repeat(3,minmax(0,1fr))}.results{width:92vw}#s-results{align-items:center;padding:0}}
@@ -275,6 +277,7 @@ body.kbd *{cursor:none}
 </head>
 <body data-screen="loading">
 <canvas id="gl"></canvas>
+<div id="vignette"></div>
 <div id="speed"></div>
 
 <section class="screen show" id="s-loading">
@@ -520,6 +523,6 @@ body.kbd *{cursor:none}
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
 <noscript><p style="position:fixed;inset:auto 0 2rem;text-align:center;color:#fff">Cần bật JavaScript để chơi.</p></noscript>
-<script type="module" src="js/game.js?v=24a8e3b3c2"></script>
+<script type="module" src="js/game.js?v=f1603c6675"></script>
 </body>
 </html>
