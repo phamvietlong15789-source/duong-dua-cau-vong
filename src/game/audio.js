@@ -135,6 +135,13 @@ export class Sound {
       case 'move': this.tone(700, 0.05, { vol: 0.1 }); break;
       case 'good': [79, 83, 86].forEach((m, i) => this.tone(mtof(m), 0.16, { type: 'triangle', vol: 0.18, delay: i * 0.08 })); break;
       case 'nope': this.tone(300, 0.18, { type: 'triangle', vol: 0.14, slide: -80 }); break;
+      case 'freeze': // tiếng đĩa nhạc dừng đột ngột
+        this.tone(620, 0.45, { type: 'sawtooth', vol: 0.07, slide: -520 });
+        this.noise(0.25, { vol: 0.08, freq: 900, q: 1.2 });
+        break;
+      case 'yay': [72, 76, 79, 84].forEach((m, i) => this.tone(mtof(m), 0.2, { type: 'triangle', vol: 0.17, delay: i * 0.07 })); break;
+      case 'oops': this.tone(520, 0.22, { type: 'triangle', vol: 0.12, slide: -260 }); this.tone(390, 0.26, { type: 'triangle', vol: 0.1, slide: -200, delay: 0.14 }); break;
+      case 'flash': this.noise(0.35, { vol: 0.12, freq: 5000, q: 0.6 }); this.tone(1760, 0.3, { type: 'sine', vol: 0.08 }); break;
       default: break;
     }
   }
@@ -181,6 +188,91 @@ export class Sound {
     clearInterval(this.timer);
     this.timer = null;
     this.song = null;
+    this.wantSong = null;
+  }
+
+  // ---------------- Nhạc màn nhảy: lập lịch theo phách của bài (đồng bộ với luật chấm điểm) ----------------
+  startDance(show) {
+    this.stopMusic();
+    this.dance = { show, anchor: null, step: 0 };
+  }
+  stopDance() { this.dance = null; }
+  get audioRunning() { return !!this.ctx && this.ctx.state === 'running'; }
+  // Thời gian bài theo đồng hồ âm thanh (chính xác hơn đồng hồ khung hình) — null nếu chưa có âm thanh
+  danceClock() {
+    const d = this.dance;
+    if (!d || d.anchor == null || !this.audioRunning) return null;
+    return this.ctx.currentTime - d.anchor;
+  }
+  // gọi mỗi khung hình khi đang nhảy; songT: thời gian bài (giây)
+  danceTick(songT) {
+    const d = this.dance;
+    if (!d || !this.audioRunning) return;
+    const c = this.ctx, spb = 60 / d.show.bpm, sd = spb / 2;
+    const want = c.currentTime - songT;
+    if (d.anchor == null || Math.abs(want - d.anchor) > 0.08) { d.anchor = want + 0.03; d.step = Math.max(0, Math.ceil(songT / sd)); }
+    while (d.step * sd < songT + 0.3) {
+      const at = d.anchor + d.step * sd;
+      if (at >= c.currentTime - 0.01 && this.musicOn) this._danceStep(d.show, d.step, at, sd);
+      d.step++;
+    }
+  }
+  // tạm dừng / chơi tiếp: neo lại đồng hồ ở lần gọi danceTick sau
+  danceResync() { if (this.dance) this.dance.anchor = null; }
+
+  _danceStep(show, step, at, sd) {
+    const beat = step / 2, off = step % 2 === 1;
+    const s = show.secs.find((x) => beat >= x.b0 && beat < x.b1);
+    if (!s) return;
+    const lb = beat - s.b0, bib = Math.floor(beat) % 4; // phách trong ô nhịp
+    const bar = Math.floor(beat / 4) % 4;
+    const root = [48, 45, 41, 43][bar], minor = bar === 1;
+    const chord = [0, minor ? 3 : 4, 7];
+    const o = this.music, now = this.ctx.currentTime, dl = Math.max(0, at - now);
+    const T = (m, dur, type, vol) => this.tone(mtof(m), dur, { type, vol, delay: dl, out: o, attack: 0.008 });
+    const kick = () => this.tone(150, 0.16, { vol: 0.34, slide: -105, delay: dl, out: o });
+    const clap = () => { this.noise(0.13, { vol: 0.13, freq: 1500, q: 0.7, delay: dl, out: o }); this.noise(0.08, { vol: 0.06, freq: 2400, q: 0.9, delay: dl + 0.012, out: o }); };
+    const hat = (v = 0.05) => this.noise(0.045, { vol: v, freq: 8000, q: 0.8, delay: dl, out: o, type: 'highpass' });
+    if (s.type === 'freeze') { // nhạc dừng: chỉ còn tiếng tích tắc nhẹ mỗi phách
+      if (!off && lb >= 1) this.tone(1250, 0.05, { type: 'triangle', vol: 0.05, delay: dl, out: o });
+      return;
+    }
+    if (s.type === 'intro') {
+      if (lb < 4) {
+        if (step % 8 === 0) for (const k of chord) T(root + 12 + k, sd * 7, 'sine', 0.07);
+        if (!off) T([72, 76, 79, 84][Math.floor(lb)], sd * 1.5, 'triangle', 0.08);
+      } else {
+        if (!off) kick();
+        else hat(0.04);
+        if (!off) T(60 + [0, 4, 7, 12][Math.floor(lb) - 4], sd * 1.2, 'triangle', 0.1);
+      }
+      return;
+    }
+    if (s.type === 'pose') {
+      if (!off && (bib === 0 || bib === 2 || bib === 3)) {
+        for (const k of [0, 4, 7, 12]) T(60 + k + (bib === 3 ? 12 : 0), bib === 3 ? sd * 5 : sd * 1.4, 'triangle', 0.09);
+        kick();
+        this.noise(bib === 3 ? 1.2 : 0.3, { vol: 0.08, freq: 6000, q: 0.5, delay: dl, out: o, type: 'highpass' });
+      }
+      return;
+    }
+    // trống: bass drum mỗi phách, vỗ tay phách 2 & 4, chũm choẹ nhịp lẻ
+    if (!off) kick();
+    if (!off && (bib === 1 || bib === 3)) clap();
+    if (off) hat(bib === 3 ? 0.08 : 0.05);
+    if (s.type === 'free') {
+      T(root + (off ? 12 : 0), sd * 0.9, 'triangle', 0.2); // bass nảy quãng tám
+      if (off && (bib === 1 || bib === 3)) for (const k of chord) T(root + 24 + k, sd * 0.6, 'triangle', 0.045);
+      const MEL = [76, 0, 79, 0, 81, 79, 76, 0, 72, 0, 76, 0, 79, 76, 72, 0, 74, 0, 77, 0, 81, 77, 74, 72, 74, 0, 79, 0, 83, 81, 79, 0];
+      const m = MEL[step % 32];
+      if (m) { T(m, sd * 0.85, 'triangle', 0.11); T(m + 12, sd * 0.5, 'sine', 0.03); }
+    } else if (s.type === 'follow') {
+      if (!off) T(root, sd * 1.6, 'triangle', 0.2);
+      const MEL = [84, 0, 0, 0, 0, 0, 79, 0, 81, 0, 0, 0, 0, 0, 76, 0, 77, 0, 0, 0, 81, 0, 0, 0, 79, 0, 0, 0, 74, 0, 0, 0];
+      const m = MEL[step % 32];
+      if (m) T(m, sd * 1.4, 'sine', 0.09);
+      if (Math.round(lb * 2) % 8 === 0) { T(88, 0.18, 'triangle', 0.1); T(91, 0.22, 'triangle', 0.08); } // chuông báo động tác mới
+    }
   }
 
   setMusic(on) { this.musicOn = on; }

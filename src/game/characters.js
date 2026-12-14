@@ -1,32 +1,89 @@
 // Nhân vật dễ thương tự thiết kế (dựng từ khối 3D bo tròn, chất liệu mềm như đồ chơi nhựa dẻo)
-// + nhân vật từ ảnh tải lên (dạng sticker)
+// + nhân vật từ ảnh tải lên (dạng sticker).
+// Bản 1.4: tỉ lệ đầu to, mắt bóng có tròng màu, miệng cười mở, lông mày, phụ kiện riêng;
+// biểu cảm (cười, cười tươi, ngạc nhiên, nháy mắt, mắt cười) và động tác vẫy tay, nhảy múa.
+// Các phần không chuyển động tương đối được gộp thành một khối (tô màu theo đỉnh) để TV vẽ nhanh.
 import * as THREE from 'three';
-import { soft, gloss, glass, basic, bendMaterial, shade, starGeometry, blobTexture, textTexture, shadowize, hi } from './materials.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { soft, gloss, glass, basic, bendMaterial, starGeometry, blobTexture, textTexture, shadowize, hi } from './materials.js';
 import { clamp, damp } from '../shared/util.js';
 
 export const CHARACTERS = [
-  { id: 'meo', name: 'Mèo Cam', kind: 'cat', color: 0xff9f43, belly: 0xfff0dc, accent: 0xff7aa2, shoe: 0x3d8bfd, css: '#ff9f43', desc: 'Nhanh nhẹn, thích nhảy thật cao' },
-  { id: 'tho', name: 'Thỏ Hồng', kind: 'bunny', color: 0xff9ec4, belly: 0xfff3f8, accent: 0xff5c8a, shoe: 0x35c46a, css: '#ff8fbd', desc: 'Tai dài, chân chạy thoăn thoắt' },
-  { id: 'gau', name: 'Gấu Nâu', kind: 'bear', color: 0xc08552, belly: 0xf6dcb4, accent: 0x7a4a24, shoe: 0xffc93d, css: '#c08552', desc: 'Khoẻ mạnh, không ngại vật cản' },
-  { id: 'khung', name: 'Khủng Long Xanh', kind: 'dino', color: 0x5fd068, belly: 0xe2f7a8, accent: 0xff8c42, shoe: 0x9b5de5, css: '#4fc463', desc: 'Đuôi dài, dũng cảm vô cùng' },
+  { id: 'meo', name: 'Mèo Cam', kind: 'cat', color: 0xff9f43, belly: 0xfff0dc, accent: 0xff7aa2, shoe: 0x3d8bfd, iris: 0x34b866, css: '#ff9f43', desc: 'Nhanh nhẹn, thích nhảy thật cao' },
+  { id: 'tho', name: 'Thỏ Hồng', kind: 'bunny', color: 0xff9ec4, belly: 0xfff3f8, accent: 0xff4f86, shoe: 0x35c46a, iris: 0x8f5cff, css: '#ff8fbd', desc: 'Tai dài, chân chạy thoăn thoắt' },
+  { id: 'gau', name: 'Gấu Nâu', kind: 'bear', color: 0xc08552, belly: 0xf6dcb4, accent: 0x3d8bfd, shoe: 0xffc93d, iris: 0xe0892a, css: '#c08552', desc: 'Khoẻ mạnh, không ngại vật cản' },
+  { id: 'khung', name: 'Khủng Long Xanh', kind: 'dino', color: 0x5fd068, belly: 0xe2f7a8, accent: 0xff8c42, shoe: 0x9b5de5, iris: 0xff8c42, css: '#4fc463', desc: 'Đuôi dài, dũng cảm vô cùng' },
 ];
 
-// khối tròn mịn; màu đỉnh sẫm dần xuống dưới để mỗi bộ phận có khối mềm (dùng với vật liệu vc)
-// (mức "Nhẹ" dùng khối ít mặt hơn để TV vẽ kịp)
-const SPH_HI = shade(new THREE.SphereGeometry(1, 36, 24), 0.74, 1.04, 0.9);
-const SPH_LO = shade(new THREE.SphereGeometry(1, 20, 14), 0.74, 1.04, 0.9);
-const SPHS_HI = new THREE.SphereGeometry(1, 16, 12);
-const SPHS_LO = new THREE.SphereGeometry(1, 10, 8);
-const CAP_ARM = shade(new THREE.CapsuleGeometry(0.085, 0.22, 5, 14), 0.8, 1.02);
-const CAP_LEG = shade(new THREE.CapsuleGeometry(0.1, 0.16, 5, 14), 0.78, 1.02);
-const CAP_EAR = shade(new THREE.CapsuleGeometry(0.085, 0.36, 5, 14), 0.82, 1.04);
-const CAP_TAIL = shade(new THREE.CapsuleGeometry(0.065, 0.2, 5, 12), 0.82, 1.02);
-const CONE = shade(new THREE.ConeGeometry(1, 1, 20, 4), 0.8, 1.04);
-const SMILE = new THREE.TorusGeometry(0.055, 0.017, 8, 18, Math.PI);
-const TOOTH = new THREE.BoxGeometry(0.1, 0.07, 0.03);
+// kích thước đầu (bán trục elip) — mặt, mắt, miệng được "dán" theo bề mặt này
+const HA = 0.46, HB = 0.42, HC = 0.42;
+const HEAD_Y = 1.12;
+const DARK = 0x2a1636;
+
+// ---------- hình khối cơ bản (theo mức đồ hoạ) ----------
+const GEO = {};
+function geos() {
+  const t = hi() ? 'h' : 'l';
+  if (GEO[t]) return GEO[t];
+  const q = t === 'h';
+  GEO[t] = {
+    sph: new THREE.SphereGeometry(1, q ? 32 : 18, q ? 22 : 12),
+    sm: new THREE.SphereGeometry(1, q ? 16 : 10, q ? 12 : 8),
+    arm: new THREE.CapsuleGeometry(0.085, 0.22, q ? 5 : 3, q ? 14 : 8),
+    leg: new THREE.CapsuleGeometry(0.1, 0.16, q ? 5 : 3, q ? 14 : 8),
+    ear: new THREE.CapsuleGeometry(0.085, 0.36, q ? 5 : 3, q ? 14 : 8),
+    tail: new THREE.CapsuleGeometry(0.065, 0.2, q ? 4 : 3, q ? 12 : 8),
+    thin: new THREE.CapsuleGeometry(0.008, 0.11, 2, 5),
+    brow: new THREE.CapsuleGeometry(0.018, 0.075, 2, q ? 8 : 6),
+    cone: new THREE.ConeGeometry(1, 1, q ? 20 : 12, 2),
+    arc: new THREE.TorusGeometry(0.07, 0.018, 6, q ? 16 : 10, Math.PI),
+    smile: new THREE.TorusGeometry(0.062, 0.019, 6, q ? 18 : 10, Math.PI),
+    half: new THREE.CircleGeometry(1, q ? 24 : 14, Math.PI, Math.PI),
+    disc: new THREE.CircleGeometry(1, q ? 24 : 14),
+    ring: new THREE.TorusGeometry(1, 0.16, q ? 10 : 6, q ? 28 : 16),
+    tooth: new THREE.BoxGeometry(0.042, 0.052, 0.02),
+  };
+  return GEO[t];
+}
 const SHADOW = new THREE.PlaneGeometry(1.3, 1.3);
-const RIM = new THREE.TorusGeometry(0.34, 0.05, 6, 18);
 let shadowMat = null;
+
+// Một phần thân: bản sao hình khối, tô màu theo đỉnh (sáng dần lên trên), đặt vị trí / xoay / co giãn
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+function P(geo, hex, pos, scale, rot, lo = 0.8, top = 1.03) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  g.computeBoundingBox();
+  const y0 = g.boundingBox.min.y, h = Math.max(1e-6, g.boundingBox.max.y - y0);
+  _c.setHex(hex);
+  const pa = g.attributes.position, n = pa.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const t = (pa.getY(i) - y0) / h, v = lo + (top - lo) * t;
+    col[i * 3] = _c.r * v * (0.95 + 0.05 * t); col[i * 3 + 1] = _c.g * v * (0.97 + 0.03 * t); col[i * 3 + 2] = _c.b * v;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  _p.set(...(pos || [0, 0, 0]));
+  _q.setFromEuler(_e.set(...(rot || [0, 0, 0])));
+  if (Array.isArray(scale)) _s.set(...scale); else _s.setScalar(scale == null ? 1 : scale);
+  g.applyMatrix4(_m.compose(_p, _q, _s));
+  return g;
+}
+const bake = (parts) => { const g = mergeGeometries(parts, false); for (const p of parts) p.dispose(); return g; };
+
+// "Dán" một hình phẳng (đang nằm ở z = 0) lên bề mặt elip tâm c, bán trục r; giữ độ lệch z ban đầu làm lớp
+function conform(g, c, r, eps) {
+  const pa = g.attributes.position, na = g.attributes.normal, nv = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++) {
+    const x = pa.getX(i) - c[0], y = pa.getY(i) - c[1];
+    const k = Math.max(0.03, 1 - (x / r[0]) ** 2 - (y / r[1]) ** 2);
+    const z = r[2] * Math.sqrt(k);
+    pa.setZ(i, c[2] + z + eps + pa.getZ(i));
+    nv.set(x / (r[0] * r[0]), y / (r[1] * r[1]), z / (r[2] * r[2])).normalize();
+    na.setXYZ(i, nv.x, nv.y, nv.z);
+  }
+  return g;
+}
+const surfZ = (c, r, x, y) => c[2] + r[2] * Math.sqrt(Math.max(0.03, 1 - ((x - c[0]) / r[0]) ** 2 - ((y - c[1]) / r[1]) ** 2));
 
 // Viền trắng kiểu sticker quanh ảnh nhân vật
 function stickerCanvas(img) {
@@ -55,86 +112,168 @@ export class Character {
     this.root = new THREE.Group();
     this.pivot = new THREE.Group();
     this.root.add(this.pivot);
+    this.own = [];
     this.phase = Math.random() * 6;
     this.time = Math.random() * 5;
     this.blinkT = 1 + Math.random() * 3;
+    this.winkT = 2 + Math.random() * 4;
     this.spin = 0;
     this.baseYaw = 0;
     this.wasStumble = false;
+    this.override = null; // biểu cảm tạm thời { mouth, eyes, brows, until }
+    this.mouthK = 'grin';
     if (!shadowMat) shadowMat = basic(0xffffff, { map: blobTexture(), transparent: true, depthWrite: false });
     const sh = new THREE.Mesh(SHADOW, shadowMat);
-    sh.userData.noShadow = true;
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.03;
     sh.renderOrder = 1;
+    sh.userData.noShadow = true;
     this.root.add(sh);
     this.shadow = sh;
     if (def.img) this._buildImage(def); else this._buildMesh(def);
-    this.headY = def.img ? this.spriteH + 0.15 : 1.62;
+    this.headY = def.img ? this.spriteH + 0.15 : 1.68;
     this._buildDizzy();
     shadowize(this.root);
   }
 
+  _mesh(parent, geo, mat, pos) {
+    const m = new THREE.Mesh(geo, mat);
+    if (pos) m.position.set(pos[0], pos[1], pos[2]);
+    parent.add(m);
+    this.own.push(geo);
+    return m;
+  }
+
   _buildMesh(def) {
+    const G = geos();
+    const fur = soft(0xffffff, { vc: true, rough: 0.66, rimK: 1.5 });
+    const shiny = gloss(0xffffff, { vc: true, rough: 0.2 });
+    const K = def.kind;
     const body = new THREE.Group();
     this.pivot.add(body);
     this.body = body;
-    const SPH = hi() ? SPH_HI : SPH_LO, SPH_S = hi() ? SPHS_HI : SPHS_LO;
-    // lông / da: mịn, hơi nhám, viền sáng rõ; chi tiết nhỏ (mắt, mũi, giày) bóng hơn
-    const fur = (color) => soft(color, { vc: true, rough: 0.66, rimK: 1.5 });
-    const add = (parent, geo, color, pos, scale, rot, mat) => {
-      const m = new THREE.Mesh(geo, mat || fur(color));
-      m.position.set(pos[0], pos[1], pos[2]);
-      if (scale) m.scale.set(scale[0], scale[1], scale[2]);
-      if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-      parent.add(m);
-      return m;
-    };
-    const sph = (parent, color, pos, scale, mat) => add(parent, mat ? SPH_S : SPH, color, pos, scale, null, mat);
-    const shiny = (color, rough = 0.2) => gloss(color, { rough });
 
-    // thân & bụng
-    sph(body, def.color, [0, 0.6, 0], [0.36, 0.4, 0.33]);
-    sph(body, def.belly, [0, 0.57, 0.13], [0.26, 0.3, 0.23]);
-    // đầu to tròn
+    // ---------------- thân ----------------
+    const bodyFur = [
+      P(G.sph, def.color, [0, 0.58, 0], [0.34, 0.37, 0.31], null, 0.74, 1.04),
+      P(G.sph, def.belly, [0, 0.55, 0.12], [0.25, 0.28, 0.22], null, 0.86, 1.04),
+    ];
+    const bodyGloss = [];
+    if (K === 'cat') { // vòng cổ đỏ có chuông vàng
+      bodyGloss.push(P(G.ring, 0xff4d6a, [0, 0.9, 0], [0.205, 0.205, 0.2], [Math.PI / 2, 0, 0], 0.85, 1.05));
+      bodyGloss.push(P(G.sm, 0xffc93d, [0, 0.85, 0.215], 0.055, null, 0.75, 1.1));
+    } else if (K === 'bear') { // khăn quàng xanh
+      bodyFur.push(P(G.ring, def.accent, [0, 0.9, 0], [0.205, 0.205, 0.24], [Math.PI / 2, 0, 0], 0.85, 1.05));
+      bodyFur.push(P(G.cone, def.accent, [0, 0.79, 0.2], [0.15, 0.2, 0.06], [Math.PI, 0, 0], 0.85, 1.05));
+      bodyFur.push(P(G.sph, def.color, [0, 0.42, -0.31], 0.09));
+    } else if (K === 'bunny') {
+      bodyFur.push(P(G.sph, 0xffffff, [0, 0.42, -0.31], 0.13, null, 0.85, 1.03));
+    } else if (K === 'dino') { // gai lưng
+      for (const [y, z, r] of [[0.88, -0.27, 0.09], [0.66, -0.35, 0.085], [0.44, -0.35, 0.075]]) {
+        bodyFur.push(P(G.cone, def.accent, [0, y, z], [r, r * 1.8, r * 0.6], [Math.atan2(z, y - 0.6), 0, 0], 0.85, 1.08));
+      }
+    }
+    this._mesh(body, bake(bodyFur), fur);
+    if (bodyGloss.length) this._mesh(body, bake(bodyGloss), shiny);
+
+    // ---------------- đầu ----------------
     const head = new THREE.Group();
-    head.position.set(0, 1.1, 0);
+    head.position.set(0, HEAD_Y, 0);
     body.add(head);
     this.head = head;
-    sph(head, def.color, [0, 0, 0], [0.42, 0.39, 0.39]);
-    this.eyes = [];
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Group();
-      eye.position.set(0.15 * s, 0.03, 0.31);
-      head.add(eye);
-      this.eyes.push(eye);
-      // mắt to, bóng, có hai đốm sáng
-      sph(eye, 0xffffff, [0, 0, 0], [0.108, 0.128, 0.07], shiny(0xffffff, 0.25));
-      sph(eye, 0x2b1d3a, [0.008 * s, -0.008, 0.04], [0.08, 0.098, 0.045], shiny(0x2b1d3a, 0.08));
-      const hl = sph(eye, 0xffffff, [0.03, 0.04, 0.078], [0.03, 0.03, 0.02], basic(0xffffff));
-      const hl2 = sph(eye, 0xffffff, [-0.028, -0.035, 0.08], [0.014, 0.014, 0.01], basic(0xffffff));
-      hl.userData.noShadow = hl2.userData.noShadow = true;
-      // má hồng mờ
-      const blush = sph(head, 0xff8fb1, [0.25 * s, -0.115, 0.285], [0.075, 0.048, 0.03], soft(0xff7fa8, { transparent: true, opacity: 0.55, depthWrite: false, rough: 0.9, rimK: 0 }));
-      blush.renderOrder = 1;
-    }
-    const smile = add(head, SMILE, 0x6a2c47, [0, -0.13, 0.37], null, [0, 0, Math.PI], soft(0x6a2c47, { rough: 0.5 }));
-
-    // đặc điểm từng loài
-    if (def.kind === 'cat') {
+    const hc = [0, 0, 0], hr = [HA, HB, HC];
+    const headFur = [P(G.sph, def.color, [0, 0, 0], [HA, HB, HC], null, 0.74, 1.05)];
+    const headGloss = [];
+    let mouthC = [0, -0.155], mouthS = [0.085, 0.072], mc = hc, mr = hr; // tâm & cỡ miệng, bề mặt để dán miệng
+    if (K === 'cat') {
       for (const s of [-1, 1]) {
-        add(head, CONE, def.color, [0.24 * s, 0.37, -0.02], [0.14, 0.3, 0.1], [0, 0, -0.35 * s]);
-        add(head, CONE, 0xffb3c7, [0.235 * s, 0.35, 0.035], [0.075, 0.18, 0.03], [0, 0, -0.35 * s]);
+        headFur.push(P(G.cone, def.color, [0.26 * s, 0.38, -0.02], [0.16, 0.31, 0.11], [0, 0, -0.36 * s], 0.85, 1.05));
+        headFur.push(P(G.cone, 0xffb3c7, [0.252 * s, 0.355, 0.04], [0.085, 0.19, 0.03], [0, 0, -0.36 * s], 0.9, 1.05));
+        headFur.push(P(G.sm, def.belly, [0.055 * s, -0.085, surfZ(hc, hr, 0.055, -0.085) - 0.025], [0.08, 0.062, 0.055], null, 0.9, 1.04));
+        for (const [dy, a] of [[-0.07, 0.12], [-0.1, -0.1]]) headFur.push(P(G.thin, 0x8a5a3a, [0.2 * s, dy, surfZ(hc, hr, 0.2, dy) - 0.005], 1, [0, -0.3 * s, Math.PI / 2 + a * s], 1, 1));
       }
-      sph(head, 0xff7aa2, [0, -0.05, 0.39], [0.04, 0.03, 0.03], shiny(0xff7aa2));
-      const tail = new THREE.Group();
-      tail.position.set(0, 0.42, -0.28);
-      body.add(tail);
-      this.tail = tail;
-      add(tail, CAP_TAIL, def.color, [0, 0.08, -0.1], null, [-0.9, 0, 0]);
-      add(tail, CAP_TAIL, def.color, [0, 0.3, -0.2], null, [-0.2, 0, 0]);
-      sph(tail, 0xffffff, [0, 0.46, -0.21], [0.075, 0.075, 0.075]);
-    } else if (def.kind === 'bunny') {
+      headGloss.push(P(G.sm, 0xff6f9a, [0, -0.045, surfZ(hc, hr, 0, -0.045) + 0.012], [0.038, 0.028, 0.026], null, 0.85, 1.1));
+      mouthC = [0, -0.165];
+    } else if (K === 'bunny') {
+      for (const s of [-1, 1]) headFur.push(P(G.sm, 0xffffff, [0.052 * s, -0.085, surfZ(hc, hr, 0.052, -0.085) - 0.022], [0.072, 0.058, 0.05], null, 0.9, 1.04));
+      headGloss.push(P(G.sm, 0xff5c8a, [0, -0.045, surfZ(hc, hr, 0, -0.045) + 0.014], [0.042, 0.032, 0.028], null, 0.85, 1.1));
+      for (const s of [-1, 1]) headGloss.push(P(G.tooth, 0xffffff, [0.023 * s, -0.172, surfZ(hc, hr, 0.023, -0.172) + 0.01], 1, [-0.3, 0, 0], 0.95, 1));
+      mouthC = [0, -0.168];
+    } else if (K === 'bear') {
+      for (const s of [-1, 1]) {
+        headFur.push(P(G.sph, def.color, [0.28 * s, 0.29, -0.03], [0.14, 0.14, 0.085]));
+        headFur.push(P(G.sph, def.belly, [0.28 * s, 0.29, 0.035], [0.08, 0.08, 0.05], null, 0.9, 1.05));
+      }
+      mc = [0, -0.11, 0.3]; mr = [0.18, 0.13, 0.12];
+      headFur.push(P(G.sph, def.belly, mc, mr, null, 0.86, 1.05));
+      headGloss.push(P(G.sm, 0x3a2350, [0, -0.055, surfZ(mc, mr, 0, -0.055) + 0.01], [0.066, 0.048, 0.04], null, 0.85, 1.25));
+      mouthC = [0, -0.17]; mouthS = [0.08, 0.066];
+    } else if (K === 'dino') {
+      const spikes = [[0.4, -0.05, 0.1], [0.3, -0.26, 0.09], [0.12, -0.37, 0.075]];
+      for (const [y, z, r] of spikes) headFur.push(P(G.cone, def.accent, [0, y, z], [r, r * 1.8, r * 0.6], [Math.atan2(z, y), 0, 0], 0.85, 1.08));
+      for (const s of [-1, 1]) headGloss.push(P(G.sm, 0x2b1d3a, [0.065 * s, -0.05, surfZ(hc, hr, 0.065, -0.05)], [0.022, 0.017, 0.012], null, 1, 1));
+      mouthC = [0, -0.13]; mouthS = [0.1, 0.075];
+    }
+    this._mesh(head, bake(headFur), fur);
+    if (headGloss.length) this._mesh(head, bake(headGloss), shiny);
+    // má hồng (mờ, dán lên mặt)
+    const blush = bake([-1, 1].map((s) => conform(P(G.disc, 0xffffff, [0.27 * s, -0.115, 0], [0.075, 0.048, 1], null, 1, 1), hc, hr, 0.004)));
+    const bm = this._mesh(head, blush, soft(0xff7fa8, { transparent: true, opacity: 0.55, depthWrite: false, rough: 0.9, rimK: 0 }));
+    bm.renderOrder = 1;
+    bm.userData.noShadow = true;
+
+    // mắt: lòng trắng bóng, tròng màu, con ngươi, hai đốm sáng
+    this.eyes = []; this.closed = [];
+    const ex = 0.165, ey = -0.005;
+    for (const s of [-1, 1]) {
+      const ez = surfZ(hc, hr, ex, ey) - 0.022;
+      const eye = this._mesh(head, bake([
+        P(G.sm, 0xffffff, [0, 0, 0], [0.112, 0.13, 0.06], null, 0.9, 1.02),
+        P(G.sm, def.iris, [0, -0.01, 0.03], [0.088, 0.1, 0.04], null, 0.62, 1.2),
+        P(G.sm, 0x1d1030, [0, -0.014, 0.05], [0.052, 0.062, 0.03], null, 1, 1),
+      ]), shiny, [s * ex, ey, ez]);
+      eye.rotation.y = s * 0.3;
+      const hl = this._mesh(eye, bake([
+        P(G.sm, 0xffffff, [-0.03, 0.044, 0.074], [0.03, 0.034, 0.016], null, 1, 1),
+        P(G.sm, 0xffffff, [0.032, -0.042, 0.076], [0.015, 0.015, 0.01], null, 1, 1),
+      ]), basic(0xffffff, { vertexColors: true }));
+      hl.userData.noShadow = true;
+      this.eyes.push(eye);
+      // mắt nhắm kiểu cười (^ ^) / nháy mắt
+      const arc = this._mesh(head, P(G.arc, DARK, [0, 0, 0], [1, 0.85, 1], null, 1, 1), shiny, [s * ex, ey - 0.01, ez + 0.05]);
+      arc.rotation.y = s * 0.3;
+      arc.visible = false;
+      this.closed.push(arc);
+    }
+    // lông mày
+    const browCol = new THREE.Color(def.color).multiplyScalar(0.42).getHex(); // màu lông sẫm, mềm hơn màu đen
+    const brows = bake([-1, 1].map((s) => P(G.brow, browCol, [s * 0.165, 0, surfZ(hc, hr, 0.165, 0.158) - 0.004], [0.8, 0.9, 0.8], [0, s * 0.3, Math.PI / 2 + s * 0.06], 1, 1)));
+    this.brows = this._mesh(head, brows, shiny, [0, 0.158, 0]);
+
+    // miệng: cười mở (lưỡi hồng), cười tươi, chữ O, cười khép
+    const mz = surfZ(mc, mr, mouthC[0], mouthC[1]);
+    const mk = (parts) => {
+      const g = bake(parts.map((p) => conform(p, mc, mr, 0.004)));
+      g.translate(-mouthC[0], -mouthC[1], -mz);
+      return g;
+    };
+    const openGeo = (k) => mk([
+      P(G.half, 0x5a1530, [mouthC[0], mouthC[1], 0], [mouthS[0] * k, mouthS[1] * k, 1], null, 1, 1),
+      P(G.half, 0xff7a9a, [mouthC[0], mouthC[1] - mouthS[1] * k * 0.55, 0.002], [mouthS[0] * k * 0.55, mouthS[1] * k * 0.38, 1], null, 1, 1),
+    ]);
+    this.mouths = {
+      open: this._mesh(head, openGeo(1), shiny, [mouthC[0], mouthC[1], mz]),
+      wide: this._mesh(head, openGeo(1.32), shiny, [mouthC[0], mouthC[1], mz]),
+      o: this._mesh(head, mk([
+        P(G.disc, 0x5a1530, [mouthC[0], mouthC[1] - 0.01, 0], [0.042, 0.05, 1], null, 1, 1),
+        P(G.half, 0xff7a9a, [mouthC[0], mouthC[1] - 0.03, 0.002], [0.026, 0.02, 1], null, 1, 1),
+      ]), shiny, [mouthC[0], mouthC[1], mz]),
+      grin: this._mesh(head, P(G.smile, 0x6a2c47, [0, 0.03, 0], 1, [0, 0, Math.PI], 1, 1), shiny, [mouthC[0], mouthC[1], mz + 0.006]),
+    };
+    for (const k in this.mouths) this.mouths[k].visible = k === 'grin';
+
+    // tai thỏ (chuyển động riêng), có nơ ở tai phải
+    if (K === 'bunny') {
       this.ears = [];
       for (const s of [-1, 1]) {
         const ear = new THREE.Group();
@@ -142,58 +281,58 @@ export class Character {
         ear.rotation.z = -0.14 * s;
         head.add(ear);
         this.ears.push(ear);
-        add(ear, CAP_EAR, def.color, [0, 0.26, 0], [1, 1, 0.7]);
-        add(ear, CAP_EAR, 0xffd1e1, [0, 0.26, 0.045], [0.55, 0.82, 0.35]);
+        const parts = [P(G.ear, def.color, [0, 0.27, 0], [1, 1, 0.7]), P(G.ear, 0xffd1e1, [0, 0.27, 0.045], [0.55, 0.82, 0.35], null, 0.9, 1.05)];
+        if (s > 0) {
+          parts.push(P(G.sm, def.accent, [-0.055, 0.12, 0.07], [0.07, 0.05, 0.035], [0, 0, 0.35]));
+          parts.push(P(G.sm, def.accent, [0.055, 0.12, 0.07], [0.07, 0.05, 0.035], [0, 0, -0.35]));
+          parts.push(P(G.sm, def.accent, [0, 0.12, 0.085], 0.032));
+        }
+        this._mesh(ear, bake(parts), fur);
       }
-      sph(head, 0xff6f9a, [0, -0.05, 0.39], [0.045, 0.035, 0.03], shiny(0xff6f9a));
-      add(head, TOOTH, 0xffffff, [0, -0.205, 0.345], null, null, shiny(0xffffff, 0.3));
-      smile.position.y = -0.15;
-      sph(body, 0xffffff, [0, 0.42, -0.33], [0.13, 0.13, 0.13]);
-    } else if (def.kind === 'bear') {
-      for (const s of [-1, 1]) {
-        sph(head, def.color, [0.27 * s, 0.28, -0.03], [0.13, 0.13, 0.08]);
-        sph(head, def.belly, [0.27 * s, 0.28, 0.03], [0.075, 0.075, 0.05]);
-      }
-      sph(head, def.belly, [0, -0.12, 0.31], [0.17, 0.12, 0.11]);
-      sph(head, 0x3a2350, [0, -0.07, 0.415], [0.06, 0.045, 0.04], shiny(0x3a2350, 0.12));
-      smile.position.set(0, -0.17, 0.41);
-      sph(body, def.color, [0, 0.42, -0.32], [0.09, 0.09, 0.09]);
-    } else if (def.kind === 'dino') {
-      const spikes = [[0.4, -0.05, 0.1, head], [0.3, -0.26, 0.09, head], [0.12, -0.37, 0.075, head], [0.88, -0.26, 0.09, body], [0.66, -0.36, 0.085, body], [0.44, -0.36, 0.075, body]];
-      for (const [y, z, r, parent] of spikes) {
-        add(parent, CONE, def.accent, [0, y, z], [r, r * 1.8, r * 0.6], [Math.atan2(z - (parent === body ? 0 : 0), parent === body ? y - 0.6 : y), 0, 0]);
-      }
-      for (const s of [-1, 1]) sph(head, 0x2b1d3a, [0.07 * s, -0.06, 0.38], [0.022, 0.018, 0.015], shiny(0x2b1d3a));
+    }
+    // đuôi
+    if (K === 'cat') {
+      const tail = new THREE.Group();
+      tail.position.set(0, 0.42, -0.28);
+      body.add(tail);
+      this.tail = tail;
+      this._mesh(tail, bake([
+        P(G.tail, def.color, [0, 0.08, -0.1], 1, [-0.9, 0, 0]),
+        P(G.tail, def.color, [0, 0.3, -0.2], 1, [-0.2, 0, 0]),
+        P(G.sph, 0xffffff, [0, 0.46, -0.21], 0.075),
+      ]), fur);
+    } else if (K === 'dino') {
       const tail = new THREE.Group();
       tail.position.set(0, 0.42, -0.25);
       body.add(tail);
       this.tail = tail;
-      add(tail, CONE, def.color, [0, -0.08, -0.3], [0.17, 0.62, 0.17], [-1.85, 0, 0]);
+      this._mesh(tail, P(G.cone, def.color, [0, -0.08, -0.3], [0.17, 0.62, 0.17], [-1.85, 0, 0], 0.8, 1.04), fur);
     }
 
     // mũ kính tròn (đội khi xuống Đại Dương hoặc lên Vũ Trụ)
     const helm = new THREE.Group();
-    const tall = def.kind === 'bunny';
-    const dome = new THREE.Mesh(SPH, glass(0xdff6ff, 0.1, 0.8));
-    dome.scale.set(0.6, tall ? 0.9 : 0.6, 0.6);
+    const tall = K === 'bunny';
+    const dome = new THREE.Mesh(G.sph, glass(0xdff6ff, 0.1, 0.8));
+    dome.scale.set(0.64, tall ? 0.95 : 0.62, 0.62);
     dome.position.y = tall ? 0.27 : 0.03;
     dome.renderOrder = 2;
     helm.add(dome);
-    const shine = new THREE.Mesh(SPH_S, basic(0xffffff, { transparent: true, opacity: 0.7, depthWrite: false }));
+    const shine = new THREE.Mesh(G.sm, basic(0xffffff, { transparent: true, opacity: 0.7, depthWrite: false }));
     shine.scale.set(0.09, 0.17, 0.04);
-    shine.position.set(0.3, 0.3, 0.44);
+    shine.position.set(0.33, 0.3, 0.46);
     shine.rotation.z = -0.5;
     shine.renderOrder = 3;
     helm.add(shine);
-    const rim = new THREE.Mesh(RIM, gloss(0xffffff, { rough: 0.2, metal: 0.3 }));
+    const rim = new THREE.Mesh(G.ring, gloss(0xffffff, { rough: 0.2, metal: 0.3 }));
+    rim.scale.set(0.37, 0.37, 0.3);
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = -0.36;
+    rim.position.y = -0.38;
     helm.add(rim);
     helm.visible = false;
     head.add(helm);
     this.helmet = helm;
 
-    // tay chân + giày thể thao
+    // tay (kèm bàn tay tròn) & chân (kèm giày bóng đế trắng)
     this.arms = [];
     this.legs = [];
     for (const s of [-1, 1]) {
@@ -201,16 +340,17 @@ export class Character {
       sh.position.set(0.3 * s, 0.82, 0);
       body.add(sh);
       this.arms.push(sh);
-      add(sh, CAP_ARM, def.color, [0.03 * s, -0.15, 0], null, [0, 0, 0.18 * s]);
-      sph(sh, def.belly, [0.06 * s, -0.3, 0], [0.085, 0.085, 0.085]);
+      this._mesh(sh, bake([P(G.arm, def.color, [0.03 * s, -0.15, 0], 1, [0, 0, 0.18 * s]), P(G.sph, def.belly, [0.06 * s, -0.3, 0], 0.088, null, 0.85, 1.04)]), fur);
       const hip = new THREE.Group();
       hip.position.set(0.15 * s, 0.34, 0);
       body.add(hip);
       this.legs.push(hip);
-      add(hip, CAP_LEG, def.color, [0, -0.12, 0]);
-      // giày thể thao bóng, đế trắng
-      sph(hip, def.shoe, [0, -0.27, 0.06], [0.12, 0.08, 0.17], gloss(def.shoe, { rough: 0.3 }));
-      sph(hip, 0xffffff, [0, -0.31, 0.06], [0.125, 0.03, 0.175], gloss(0xffffff, { rough: 0.35 }));
+      this._mesh(hip, P(G.leg, def.color, [0, -0.12, 0]), fur);
+      this._mesh(hip, bake([
+        P(G.sph, def.shoe, [0, -0.27, 0.06], [0.125, 0.085, 0.175], null, 0.75, 1.08),
+        P(G.sph, 0xffffff, [0, -0.315, 0.06], [0.13, 0.032, 0.18], null, 0.9, 1),
+        P(G.sm, 0xffffff, [0, -0.25, 0.2], [0.05, 0.03, 0.03], null, 1, 1),
+      ]), shiny);
     }
   }
 
@@ -228,7 +368,7 @@ export class Character {
     const mat = basic(0xffffff, { map: tex, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     plane.position.y = h / 2;
-    plane.castShadow = true; // tấm ảnh vẫn đổ bóng đúng hình cắt (bóng dùng alphaTest của ảnh)
+    plane.castShadow = true; // tấm ảnh vẫn đổ bóng đúng hình cắt
     body.add(plane);
     this.sprite = plane;
     this.spriteH = h;
@@ -251,9 +391,9 @@ export class Character {
     this.dizzy = g;
   }
 
-  // Bảng tên nhỏ trên đầu (đối thủ) hoặc mũi tên vàng (người chơi)
+  // Bảng tên nhỏ trên đầu (đối thủ)
   setTag(text, color) {
-    if (this.tag) { this.root.remove(this.tag); this.tag = null; }
+    if (this.tag) { this.root.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); this.tag = null; }
     if (!text) return;
     const { tex, aspect } = textTexture(text, { font: '800 56px "Baloo 2", sans-serif', bg: color, color: '#ffffff', pad: 26, radius: 44 });
     const sp = new THREE.Sprite(bendMaterial(new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false })));
@@ -268,11 +408,12 @@ export class Character {
     if (this.helmet) this.helmet.visible = themeId === 'ocean' || themeId === 'space';
   }
 
+  // Mũi tên trên đầu (người chơi)
   setMarker(on, color = 0xffd23f) {
     if (on && (!this.marker || this.markerColor !== color)) {
       if (this.marker) this.root.remove(this.marker);
       this.markerColor = color;
-      const m = new THREE.Mesh(CONE, gloss(color, { vc: true, rough: 0.25, emissive: color, emissiveIntensity: 0.35 }));
+      const m = new THREE.Mesh(geos().cone, gloss(color, { rough: 0.25, emissive: color, emissiveIntensity: 0.35 }));
       m.scale.set(0.16, 0.26, 0.16);
       m.rotation.x = Math.PI;
       m.userData.noShadow = true;
@@ -284,17 +425,42 @@ export class Character {
 
   setFacing(f) { this.baseYaw = f === 'away' && !this.def.img ? Math.PI : 0; }
 
-  // st: { mode: 'run'|'idle'|'cheer'|'clap', speed, air, slide, stumble, laneV }
+  // Biểu cảm tạm thời: mouth 'open' | 'wide' | 'o' | 'grin'; eyes 'open' | 'happy' | 'winkL' | 'winkR'
+  express(mouth, eyes = 'open', brows = 0, dur = 0.8) {
+    this.override = { mouth, eyes, brows, until: this.time + dur };
+  }
+
+  _busyFace() { return !!this.override && this.time < this.override.until; } // đang có biểu cảm tạm thời
+
+  _face(mouth, eyes, brows, dt, mouthOpen = 1) {
+    if (!this.mouths) return;
+    if (this.override && this.time < this.override.until) ({ mouth, eyes, brows } = this.override);
+    // chớp mắt ngẫu nhiên khi đang mở mắt
+    this.blinkT -= dt;
+    const blink = this.blinkT < 0.12;
+    if (this.blinkT < 0) this.blinkT = 2.2 + Math.random() * 3;
+    if (mouth !== this.mouthK) { this.mouthK = mouth; for (const k in this.mouths) this.mouths[k].visible = k === mouth; }
+    const m = this.mouths[mouth];
+    m.scale.y = damp(m.scale.y, mouthOpen, 14, dt);
+    const shut = [eyes === 'happy' || eyes === 'winkL', eyes === 'happy' || eyes === 'winkR'];
+    for (let i = 0; i < 2; i++) {
+      this.eyes[i].visible = !shut[i];
+      this.closed[i].visible = shut[i];
+      this.eyes[i].scale.y = shut[i] ? 1 : blink ? 0.12 : damp(this.eyes[i].scale.y, brows > 0.5 ? 1.12 : 1, 12, dt);
+    }
+    this.brows.position.y = damp(this.brows.position.y, 0.158 + brows * 0.035, 10, dt);
+  }
+
+  // st: { mode: 'run'|'idle'|'cheer'|'clap'|'wave'|'dance', speed, air, slide, stumble, laneV, y, yaw,
+  //       (dance) beat, energy, armL, armR, lean, squat, handsUp, move, freeze, happy }
   animate(dt, st) {
     const mode = st.mode || 'idle';
     const speed = st.speed || 0;
     const stumble = st.stumble || 0;
     this.time += dt;
-    if (stumble > 0 && !this.wasStumble) this.spin = Math.PI * 2;
+    if (stumble > 0 && !this.wasStumble) { this.spin = Math.PI * 2; this.express('o', 'open', 1, 1.1); }
     this.wasStumble = stumble > 0;
     this.spin = damp(this.spin, 0, 4.5, dt);
-    this.pivot.rotation.y = this.baseYaw + this.spin + (st.yaw || 0);
-    this.pivot.rotation.z = damp(this.pivot.rotation.z, clamp(-(st.laneV || 0) * 0.05, -0.32, 0.32), 10, dt);
     this.dizzy.visible = stumble > 0;
     if (stumble > 0) this.dizzy.rotation.y += dt * 7;
     if (this.marker) this.marker.position.y = this.headY + 0.45 + Math.abs(Math.sin(this.time * 4)) * 0.18;
@@ -302,47 +468,111 @@ export class Character {
     this.shadow.scale.setScalar(clamp(1 - (st.y || 0) * 0.25, 0.5, 1) * (hi() ? 0.85 : 1));
     this.shadow.position.y = 0.03 - (st.y || 0);
 
+    if (st.freeze) { // đứng im như tượng: giữ nguyên tư thế
+      this._face('grin', 'open', 0.6, dt);
+      return;
+    }
+    this.pivot.rotation.y = this.baseYaw + this.spin + (st.yaw || 0);
     const amp = mode === 'run' ? clamp(0.35 + speed / 14, 0.3, 1.25) : 0;
     this.phase += dt * (mode === 'run' ? 1.3 + speed * 0.12 : 0) * Math.PI * 2;
     const s = Math.sin(this.phase);
     if (this.def.img) return this._animImage(dt, st, mode, amp, s);
 
-    let by = 0, bx = 0, ll = 0, rl = 0, la = 0, ra = 0, armZ = 0;
+    // tư thế đích: thân (by, bx, bz), chân (ll, rl), tay (ax*, az* = giơ sang ngang), đầu (hx, hz)
+    let by = 0, bx = 0, bz = clamp(-(st.laneV || 0) * 0.05, -0.32, 0.32), ll = 0, rl = 0, axL = 0, axR = 0, azL = 0.1, azR = 0.1, hx = 0, hz = 0;
+    let mouth = 'grin', eyes = 'open', mo = 1, k = 1;
+    const brows = 0;
     if (mode === 'run') {
-      if (st.slide) { ll = -1.35; rl = -1.2; la = 0.7; ra = 0.7; by = -0.3; bx = -0.95; armZ = 0.4; }
-      else if (st.air) { ll = -1.0; rl = -0.3; la = -0.5; ra = -0.5; armZ = 1.9; bx = 0.08; }
-      else { ll = s * 0.95 * amp; rl = -ll; la = -s * 0.85 * amp; ra = -la; by = Math.abs(s) * 0.07 * amp; bx = 0.13 * amp; armZ = 0.1; }
+      mouth = 'open';
+      if (st.slide) { ll = -1.35; rl = -1.2; axL = axR = 0.7; by = -0.3; bx = -0.95; azL = azR = 0.4; }
+      else if (st.air) { ll = -1.0; rl = -0.3; axL = axR = -0.5; azL = azR = 1.9; bx = 0.08; mouth = 'wide'; }
+      else { ll = s * 0.95 * amp; rl = -ll; axL = -s * 0.85 * amp; axR = -axL; by = Math.abs(s) * 0.07 * amp; bx = 0.13 * amp; hx = -0.1 * amp; }
     } else if (mode === 'cheer') {
       const c = Math.sin(this.time * 9);
       by = Math.max(0, c) * 0.32;
-      armZ = 2.5 + c * 0.3;
+      azL = azR = 2.3 + c * 0.2;
       ll = rl = -0.35 * Math.max(0, c);
+      mouth = 'wide'; eyes = 'happy';
     } else if (mode === 'clap') {
       const c = Math.sin(this.time * 15);
-      la = ra = -1.15;
-      armZ = -0.38 - 0.18 * c;
+      axL = axR = -1.15;
+      azL = azR = -0.38 - 0.18 * c;
       by = 0.02 * Math.abs(c);
+      mouth = 'wide';
+    } else if (mode === 'wave') {
+      const w = Math.sin(this.time * 8);
+      azR = 2.25 + w * 0.3; axR = -0.25;
+      azL = 0.15 + Math.sin(this.time * 2) * 0.05;
+      by = Math.abs(Math.sin(this.time * 4)) * 0.025;
+      bz = Math.sin(this.time * 2) * 0.06;
+      hz = Math.sin(this.time * 2 + 0.6) * 0.1;
+      mouth = 'wide';
+      this.winkT -= dt;
+      if (this.winkT < 0) { this.winkT = 2.5 + Math.random() * 3; if (!this._busyFace()) this.express('wide', Math.random() < 0.5 ? 'winkL' : 'winkR', 0, 0.45); }
+    } else if (mode === 'dance') {
+      ({ by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mo } = this._dancePose(st));
+      mouth = st.happy ? 'wide' : 'open'; eyes = st.happy ? 'happy' : 'open';
+      k = 1.6; // động tác nhảy dứt khoát hơn
     } else {
       by = Math.sin(this.time * 2.2) * 0.015;
-      la = Math.sin(this.time * 1.6) * 0.08;
-      ra = -la;
+      axL = Math.sin(this.time * 1.6) * 0.08;
+      axR = -axL;
+      this.winkT -= dt;
+      if (this.winkT < 0) { this.winkT = 4 + Math.random() * 4; if (!this._busyFace()) this.express('open', Math.random() < 0.6 ? 'open' : 'winkR', 0, 0.6); }
     }
     const b = this.body;
-    b.position.y = damp(b.position.y, by, 18, dt);
-    b.rotation.x = damp(b.rotation.x, bx, 12, dt);
+    b.position.y = damp(b.position.y, by, 18 * k, dt);
+    b.rotation.x = damp(b.rotation.x, bx, 12 * k, dt);
+    this.pivot.rotation.z = damp(this.pivot.rotation.z, bz, 10 * k, dt);
     this.legs[0].rotation.x = damp(this.legs[0].rotation.x, ll, 22, dt);
     this.legs[1].rotation.x = damp(this.legs[1].rotation.x, rl, 22, dt);
-    this.arms[0].rotation.x = damp(this.arms[0].rotation.x, la, 18, dt);
-    this.arms[1].rotation.x = damp(this.arms[1].rotation.x, ra, 18, dt);
-    this.arms[0].rotation.z = damp(this.arms[0].rotation.z, -armZ, 12, dt);
-    this.arms[1].rotation.z = damp(this.arms[1].rotation.z, armZ, 12, dt);
-    if (this.tail) this.tail.rotation.y = Math.sin(this.time * (mode === 'run' ? 9 : 4)) * 0.35;
-    if (this.ears) this.ears.forEach((e, i) => { e.rotation.x = -0.3 * amp + Math.sin(this.phase + i) * 0.12 * amp; });
-    this.head.rotation.x = damp(this.head.rotation.x, mode === 'run' && !st.slide ? -0.1 * amp : 0, 8, dt);
-    this.blinkT -= dt;
-    const closed = this.blinkT < 0.12;
-    if (this.blinkT < 0) this.blinkT = 2.2 + Math.random() * 3;
-    for (const e of this.eyes) e.scale.y = closed ? 0.15 : 1;
+    this.arms[0].rotation.x = damp(this.arms[0].rotation.x, axL, 18, dt);
+    this.arms[1].rotation.x = damp(this.arms[1].rotation.x, axR, 18, dt);
+    this.arms[0].rotation.z = damp(this.arms[0].rotation.z, -azL, 12 * k, dt);
+    this.arms[1].rotation.z = damp(this.arms[1].rotation.z, azR, 12 * k, dt);
+    if (this.tail) this.tail.rotation.y = Math.sin(this.time * (mode === 'run' || mode === 'dance' ? 9 : 4)) * 0.35;
+    if (this.ears) this.ears.forEach((e, i) => { e.rotation.x = -0.3 * amp + Math.sin(this.phase + i) * 0.12 * amp + (mode === 'dance' ? Math.sin((st.beat || 0) * Math.PI * 2 + i) * 0.15 : 0); });
+    this.head.rotation.x = damp(this.head.rotation.x, hx, 8, dt);
+    this.head.rotation.z = damp(this.head.rotation.z, hz, 8, dt);
+    this._face(mouth, eyes, brows, dt, mo);
+  }
+
+  // Tư thế nhảy: theo nhịp nhạc (beat), độ hăng (energy), động tác mẫu (move) hoặc bắt chước bé (armL/armR/lean/squat)
+  _dancePose(st) {
+    const ph = st.beat || 0, e = clamp(st.energy == null ? 1 : st.energy, 0, 1);
+    const bt = ph - Math.floor(ph);
+    const pulse = 0.5 - 0.5 * Math.cos(bt * Math.PI * 2);
+    const sw = Math.sin(ph * Math.PI);
+    const o = {
+      by: -0.05 * pulse * (0.35 + 0.65 * e), bx: 0.04, bz: sw * 0.1 * (0.3 + 0.7 * e),
+      ll: -0.45 * e * Math.max(0, sw), rl: -0.45 * e * Math.max(0, -sw), // bước nhún chân theo nhịp
+      axL: -0.25, axR: -0.25, azL: 0.45 + Math.max(0, sw) * 0.6 * e, azR: 0.45 + Math.max(0, -sw) * 0.6 * e,
+      hx: 0.05 * pulse, hz: -sw * 0.12 * e, mo: 0.75 + 0.35 * Math.abs(sw),
+    };
+    const mv = st.move;
+    const lean = mv === 'left' ? -1 : mv === 'right' ? 1 : clamp(st.lean || 0, -1, 1);
+    if (Math.abs(lean) > 0.05) {
+      o.bz = -lean * 0.4; // nghiêng về đúng phía bé nghiêng trên màn hình
+      if (lean < 0) { o.azR = 1.3 + 0.9 * -lean; o.azL = 0.5; } else { o.azL = 1.3 + 0.9 * lean; o.azR = 0.5; }
+      o.hz = -lean * 0.15;
+    }
+    if (mv === 'up' || st.handsUp) { o.azL = o.azR = 2.42 + Math.sin(ph * Math.PI * 2) * 0.1; o.axL = o.axR = -0.1; }
+    const sq = mv === 'squat' ? 1 : clamp(st.squat || 0, 0, 1);
+    if (sq > 0) {
+      o.by = -0.22 * sq; o.ll = o.rl = -1.15 * sq; o.bx = 0.22 * sq;
+      o.axL = o.axR = -1.3 * sq; o.azL = o.azR = 0.25;
+    }
+    if (mv === 'jump' || st.air) { o.azL = o.azR = 2.2; o.ll = -0.8; o.rl = -0.35; o.mo = 1.25; }
+    if (mv === 'stomp') {
+      const r = Math.sin(this.time * 11);
+      o.ll = r * 0.9; o.rl = -o.ll; o.axL = -r * 0.85; o.axR = -o.axL; o.azL = o.azR = 0.35; o.by = Math.abs(r) * 0.05;
+    }
+    // bắt chước góc tay thật của bé (khi có hình que từ camera)
+    if (mv == null && !st.handsUp && sq <= 0) {
+      if (st.armL != null) o.azL = clamp(st.armL, -0.2, 2.5); // tay giơ cao vẫn chếch ra ngoài, không lẫn vào đầu
+      if (st.armR != null) o.azR = clamp(st.armR, -0.2, 2.5);
+    }
+    return o;
   }
 
   _animImage(dt, st, mode, amp, s) {
@@ -351,12 +581,18 @@ export class Character {
       if (st.slide) { sy = 0.6; rx = -0.5; }
       else if (st.air) { sy = 1.07; }
       else { by = Math.abs(s) * 0.13 * amp; rz = s * 0.1 * amp; sy = 1 - (1 - Math.abs(s)) * 0.05 * amp; }
-    } else if (mode === 'cheer') {
+    } else if (mode === 'cheer' || mode === 'wave') {
       const c = Math.sin(this.time * 9);
-      by = Math.max(0, c) * 0.35;
+      by = Math.max(0, c) * (mode === 'cheer' ? 0.35 : 0.12);
       rz = Math.sin(this.time * 4) * 0.08;
     } else if (mode === 'clap') {
       rz = Math.sin(this.time * 7) * 0.07;
+    } else if (mode === 'dance') {
+      const ph = st.beat || 0, e = clamp(st.energy == null ? 1 : st.energy, 0, 1);
+      const lean = st.move === 'left' ? -1 : st.move === 'right' ? 1 : (st.lean || 0);
+      by = Math.abs(Math.sin(ph * Math.PI)) * 0.12 * (0.3 + 0.7 * e);
+      rz = -lean * 0.3 + Math.sin(ph * Math.PI) * 0.06 * e;
+      sy = st.move === 'squat' || st.squat ? 0.62 : 1 + (st.move === 'up' || st.handsUp ? 0.08 : 0);
     } else {
       sy = 1 + Math.sin(this.time * 2.2) * 0.02;
     }
@@ -368,25 +604,28 @@ export class Character {
   }
 
   dispose() {
-    this.root.traverse((o) => {
-      if (o.isSprite && o.material.map) { o.material.map.dispose(); o.material.dispose(); }
-      if (o === this.sprite) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); }
-    });
+    for (const g of this.own) g.dispose();
+    this.own = [];
+    if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); this.tag = null; }
+    if (this.sprite) { this.sprite.material.map.dispose(); this.sprite.material.dispose(); this.sprite.geometry.dispose(); }
   }
 }
 
-// Hình đại diện SVG nhỏ cho thanh tiến trình / danh sách
+// Hình đại diện SVG nhỏ cho thanh tiến trình / danh sách (mắt to có tròng màu, miệng cười mở)
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 export function avatarSVG(def) {
   if (def.img) return `<img alt="" src="${def.image}">`;
-  const c = def.css;
+  const c = def.css, ink = '#3a2350', ir = hex(def.iris || 0x3a2350), bel = hex(def.belly || 0xffffff);
   const ears = {
-    cat: `<path d="M14 22 L18 4 L30 16Z M50 22 L46 4 L34 16Z" fill="${c}" stroke="#3a2350" stroke-width="3" stroke-linejoin="round"/>`,
-    bunny: `<ellipse cx="23" cy="8" rx="6" ry="13" fill="${c}" stroke="#3a2350" stroke-width="3"/><ellipse cx="41" cy="8" rx="6" ry="13" fill="${c}" stroke="#3a2350" stroke-width="3"/>`,
-    bear: `<circle cx="14" cy="16" r="8" fill="${c}" stroke="#3a2350" stroke-width="3"/><circle cx="50" cy="16" r="8" fill="${c}" stroke="#3a2350" stroke-width="3"/>`,
-    dino: `<path d="M26 10 L32 0 L38 10Z" fill="#ff8c42" stroke="#3a2350" stroke-width="3" stroke-linejoin="round"/>`,
+    cat: `<path d="M12 24 L15 3 L30 15Z M52 24 L49 3 L34 15Z" fill="${c}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><path d="M16 18 L17 9 L24 15Z M48 18 L47 9 L40 15Z" fill="#ffb3c7"/>`,
+    bunny: `<ellipse cx="22" cy="10" rx="6.5" ry="13" fill="${c}" stroke="${ink}" stroke-width="3"/><ellipse cx="42" cy="10" rx="6.5" ry="13" fill="${c}" stroke="${ink}" stroke-width="3"/><ellipse cx="22" cy="11" rx="3" ry="8" fill="#ffd1e1"/><ellipse cx="42" cy="11" rx="3" ry="8" fill="#ffd1e1"/>`,
+    bear: `<circle cx="13" cy="17" r="8.5" fill="${c}" stroke="${ink}" stroke-width="3"/><circle cx="51" cy="17" r="8.5" fill="${c}" stroke="${ink}" stroke-width="3"/><circle cx="13" cy="17" r="4" fill="${bel}"/><circle cx="51" cy="17" r="4" fill="${bel}"/>`,
+    dino: `<path d="M25 13 L32 1 L39 13Z" fill="#ff8c42" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`,
   }[def.kind] || '';
-  return `<svg viewBox="0 0 64 64" aria-hidden="true">${ears}<circle cx="32" cy="36" r="24" fill="${c}" stroke="#3a2350" stroke-width="3"/>` +
-    `<circle cx="24" cy="34" r="4.5" fill="#2b1d3a"/><circle cx="40" cy="34" r="4.5" fill="#2b1d3a"/><circle cx="25.5" cy="32.5" r="1.5" fill="#fff"/><circle cx="41.5" cy="32.5" r="1.5" fill="#fff"/>` +
-    `<circle cx="17" cy="43" r="4" fill="#ff8fb1" opacity=".8"/><circle cx="47" cy="43" r="4" fill="#ff8fb1" opacity=".8"/>` +
-    `<path d="M27 44 Q32 49 37 44" fill="none" stroke="#6a2c47" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const muzzle = def.kind === 'bear' ? `<ellipse cx="32" cy="46" rx="9" ry="6.5" fill="${bel}"/>` : '';
+  const eye = (x) => `<ellipse cx="${x}" cy="35" rx="6" ry="7" fill="#fff" stroke="${ink}" stroke-width="1.5"/><ellipse cx="${x}" cy="36" rx="4.6" ry="5.4" fill="${ir}"/><ellipse cx="${x}" cy="36.5" rx="2.6" ry="3.2" fill="#1d1030"/><circle cx="${x - 1.6}" cy="33.4" r="1.6" fill="#fff"/>`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${ears}<circle cx="32" cy="37" r="24" fill="${c}" stroke="${ink}" stroke-width="3"/>${muzzle}` +
+    eye(23) + eye(41) +
+    `<ellipse cx="15" cy="45" rx="4.2" ry="2.8" fill="#ff8fb1" opacity=".8"/><ellipse cx="49" cy="45" rx="4.2" ry="2.8" fill="#ff8fb1" opacity=".8"/>` +
+    `<path d="M26.5 46.5 Q32 53.5 37.5 46.5 Z" fill="#5a1530" stroke="#5a1530" stroke-width="1.6" stroke-linejoin="round"/><path d="M29.2 49.6 Q32 52.2 34.8 49.6 Q32 48.4 29.2 49.6Z" fill="#ff7a9a"/></svg>`;
 }
