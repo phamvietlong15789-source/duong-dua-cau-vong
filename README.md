@@ -190,7 +190,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
-npm run build        # đóng gói src/ -> docs/js/game.js và docs/js/controller.js
+npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
 npm test             # kiểm tra bộ nhận diện động tác bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
