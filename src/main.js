@@ -4,6 +4,7 @@ import qrcode from 'qrcode-generator';
 import { World, LANES, THEMES, THEME_IDS } from './game/world.js';
 import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
 import { Race } from './game/race.js';
+import { Dance, MOVES } from './game/dance.js';
 import { RaceView } from './game/raceview.js';
 import { Particles } from './game/fx.js';
 import { setTier } from './game/materials.js';
@@ -97,8 +98,10 @@ const app = {
   chars: [], charSel: [0, 1], pickSlot: 0, charCache: new Map(),
   race: null, racers: [], prep: null, countT: 0, lastSec: 0, finishT: 0, doneT: 0, pauseReason: null,
   absentT: 0, backT: 0, stepsAtStart: [0, 0], time: 0, shake: 0, tutDone: false, upload: null, cheerT: 0,
+  dance: null, kidChars: [], backChars: [], kidFx: [], danceT: 0, danceRun: false, danceEndT: 0,
 };
-const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false });
+// phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
+const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false });
 const keys = [newKeys(), newKeys()];
 const camMode = () => app.mode === 'local' || app.mode === 'phone';
 const duoKeys = () => app.mode === 'keys' && nPlayers() === 2;
@@ -188,6 +191,12 @@ function clearStage() { for (const c of [...stage.children]) stage.remove(c); }
 
 // ---------------- Chuyển màn hình ----------------
 function go(name, opts) {
+  if (!['dance', 'pause'].includes(name)) {
+    sound.stopDance();
+    world.music.live = false;
+    world.music.freeze = false;
+    document.body.classList.remove('freeze');
+  }
   app.screen = name;
   ui.show(name, opts);
   document.body.classList.toggle('posebox', camMode());
@@ -197,6 +206,8 @@ function go(name, opts) {
 
 function goHome() {
   app.pauseReason = null;
+  app.dance = null;
+  app.danceRun = false;
   $('speed').classList.remove('on');
   showLineup();
   go('title');
@@ -210,7 +221,8 @@ function showLineup() {
   CHARACTERS.forEach((d, i) => {
     const ch = charObj(d);
     ch.setFacing('camera'); ch.setTag(null); ch.setMarker(false);
-    ch.root.position.set((i - 1.5) * 2.2, 0, 0);
+    ch.root.position.set((i - 1.5) * 1.9, 0, -Math.abs(i - 1.5) * 0.45);
+    ch.root.rotation.y = 0;
     stage.add(ch.root);
   });
   app.scene = 'lineup';
@@ -507,7 +519,7 @@ function normKey(e) {
     case 'w': case 'W': return 'p1up';
     case 's': case 'S': return 'p1down';
     case 'e': case 'E': return 'p1boost';
-    case '1': case '2': case '3': return 'n' + e.key;
+    case '1': case '2': case '3': case '4': return 'n' + e.key;
     default: break;
   }
   if (e.keyCode === 23 || e.keyCode === 66) return 'ok';
@@ -530,6 +542,14 @@ addEventListener('pointerdown', () => sound.unlock(), { passive: true });
 
 function handleKey(k, repeat) {
   sound.unlock();
+  if (app.screen === 'dance') { // màn nhảy: mỗi phím là một động tác ngắn
+    if (k === 'back' || k === 'pause') { pauseRace('manual'); return; }
+    if (repeat) return;
+    let i = duoKeys() ? 1 : 0, kk = k;
+    if (k.startsWith('p1')) { if (!duoKeys()) return; i = 0; kk = k.slice(2); }
+    danceKey(i, kk);
+    return;
+  }
   const playing = app.screen === 'race' || app.screen === 'prep';
   if (k.startsWith('p1')) {
     // phím A D W S E: bé trái khi 2 bé chơi bằng bàn phím
@@ -571,7 +591,7 @@ function back() {
   const s = app.screen;
   if (modalOpen()) { closeUpload(); return true; }
   if (s === 'title' || s === 'loading') return false;
-  if (s === 'race') { pauseRace('manual'); return true; }
+  if (s === 'race' || s === 'dance') { pauseRace('manual'); return true; }
   if (s === 'pause') { resumeRace(); return true; }
   if (s === 'phone' || s === 'camera' || s === 'keys') { go('control'); return true; }
   if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else gotoWorlds(); return true; }
@@ -718,6 +738,8 @@ const HINTS = {
 const HINT_DUO = 'Hai bé cùng đứng vào trước camera nhé!';
 
 function setupRace() {
+  app.dance = null;
+  app.danceRun = false;
   syncWorld();
   const n = nPlayers();
   const th = theme();
@@ -749,8 +771,9 @@ function setupRace() {
 }
 
 function startPrep(quick) {
-  setupRace();
-  const steps = !camMode() ? [] : (settings.tutorial === '1' && !quick && !app.tutDone ? STEPS : STEPS.slice(0, 1));
+  const stage = !!theme().stage;
+  if (stage) setupDance(); else setupRace();
+  const steps = !camMode() ? [] : (!stage && settings.tutorial === '1' && !quick && !app.tutDone ? STEPS : STEPS.slice(0, 1));
   app.prep = { steps, i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false] };
   app.countT = 0;
   if (!steps.length) { startCountdown(); return; }
@@ -778,7 +801,7 @@ function updatePrep(dt) {
   const p = app.prep;
   const st = p && p.steps[p.i];
   if (!st) return;
-  const n = app.race.players.length;
+  const n = app.dance ? app.dance.n : app.race.players.length;
   p.t += dt;
   if (p.doneT > 0) { p.doneT -= dt; if (p.doneT <= 0) nextStep(); return; }
   let all = true, prog = 0;
@@ -805,7 +828,8 @@ function updatePrep(dt) {
     sound.play('good');
     $('coach').classList.add('done');
     $('coach-title').textContent = pick(PRAISE);
-    for (const P of app.race.players) sparkle.emit(16, { x: world.trackX[P.track] + P.x, y: 1.4, z: -P.d, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: theme().sparkle });
+    const spots = app.dance ? app.kidChars.map((ch) => ch.root.position) : app.race.players.map((P) => ({ x: world.trackX[P.track] + P.x, z: -P.d }));
+    for (const q of spots) sparkle.emit(16, { x: q.x, y: 1.4, z: q.z, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: theme().sparkle });
   } else if (p.t > 15 && st.id !== 'stand') {
     nextStep();
   } else if (p.t > 9 && st.id !== 'stand' && Math.floor(p.t) !== Math.floor(p.t - dt)) {
@@ -828,6 +852,7 @@ function skipPrep() {
 
 // ---------------- Đếm ngược, đua, tạm dừng ----------------
 function startCountdown() {
+  if (app.dance) { startDanceShow(); return; }
   app.countT = 3.999;
   app.lastSec = 4;
   app.prep = null;
@@ -871,12 +896,16 @@ function gatherInput(i) {
 }
 
 function pauseRace(reason) {
-  if (app.screen !== 'race' || app.pauseReason) return;
-  const R = app.race;
-  if (!R || R.allPlayersFinished) return;
+  if (app.pauseReason) return;
+  if (app.screen === 'dance') { if (!app.dance || app.dance.done) return; }
+  else {
+    if (app.screen !== 'race') return;
+    const R = app.race;
+    if (!R || R.allPlayersFinished) return;
+  }
   app.pauseReason = reason;
   app.backT = 0;
-  const duo = R.players.length === 2;
+  const duo = nPlayers() === 2;
   const T = {
     manual: ['Tạm dừng', 'Nghỉ một chút rồi chơi tiếp nhé!'],
     absent: duo ? ['Các bé ơi, đủ hai bạn chưa?', 'Cả hai bé cùng đứng trước camera, game sẽ tự chạy tiếp.'] : ['Bé ơi, bé đâu rồi?', 'Hãy quay lại đứng trước camera, game sẽ tự chạy tiếp.'],
@@ -892,6 +921,15 @@ function resumeRace() {
   app.pauseReason = null;
   app.absentT = 0;
   app.sync = [true, true];
+  if (app.dance) {
+    app.dance.rewindToBar();
+    app.danceT = app.dance.t;
+    sound.danceResync();
+    go('dance');
+    sound.play('go');
+    dshout(0, 'Nhảy tiếp nào!');
+    return;
+  }
   go('race');
   sound.play('go');
   shout(0, 'Chạy tiếp nào!');
@@ -1145,17 +1183,353 @@ function updatePodium(dt) {
   if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 6, y: 6.5, z, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
 }
 
+
+// ================= Sân Khấu Nhảy =================
+const KEYHINT = { up: 'Bấm OK / Enter', left: 'Bấm ◀', right: 'Bấm ▶', squat: 'Bấm ▼', jump: 'Bấm ▲', stomp: 'Bấm liên tục nhiều phím' };
+const KEYHINT2 = { up: 'Bé trái: E · Bé phải: Enter', left: 'Bé trái: A · Bé phải: ◀', right: 'Bé trái: D · Bé phải: ▶', squat: 'Bé trái: S · Bé phải: ▼', jump: 'Bé trái: W · Bé phải: ▲', stomp: 'Bấm liên tục nhiều phím' };
+
+function setupDance() {
+  syncWorld();
+  const n = nPlayers();
+  app.dance = new Dance({ players: n, length: settings.length, seed: (Math.random() * 1e9) | 0 });
+  app.danceRun = false;
+  app.danceT = 0;
+  app.danceEndT = 0;
+  view.clear();
+  if (view.start) view.start.visible = false;
+  clearStage();
+  const pdefs = [app.chars[app.charSel[0]]];
+  if (n === 2) pdefs.push(app.chars[app.charSel[1]]);
+  const others = CHARACTERS.filter((c) => !pdefs.includes(c)).sort(() => Math.random() - 0.5).slice(0, 2);
+  app.kidChars = pdefs.map((def, i) => {
+    const ch = charObj(def, '#k' + i);
+    ch.setFacing('camera'); ch.setTag(null); ch.setMarker(n === 2, PCOLOR[i]);
+    ch.root.position.set(n === 2 ? (i ? 1.35 : -1.35) : 0, 0, 0.4);
+    stage.add(ch.root);
+    return ch;
+  });
+  app.backChars = others.map((def, i) => {
+    const ch = charObj(def, '#b' + i);
+    ch.setFacing('camera'); ch.setTag(null); ch.setMarker(false);
+    ch.root.position.set((i ? 1 : -1) * (n === 2 ? 3.7 : 2.7), 0, -1.6);
+    stage.add(ch.root);
+    return ch;
+  });
+  app.kidFx = pdefs.map(() => ({ hop: 0, hopV: 0 }));
+  keys[0] = newKeys(); keys[1] = newKeys();
+  app.scene = 'dance';
+  app.pauseReason = null;
+  app.absentT = 0;
+  sparkle.clear(); puffs.clear(); confetti.clear();
+  setupDanceHUD();
+}
+
+function startDanceShow() {
+  app.prep = null;
+  app.countT = 0;
+  go('dance');
+  app.danceT = 0;
+  app.danceRun = true;
+  for (let i = 0; i < 2; i++) { app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false; }
+  sound.startDance(app.dance.show);
+  if (settings.music !== '1') ui.toast('Nhạc nền đang tắt — bật “Nhạc nền” trong Cài đặt để nhảy theo nhạc nhé!', 4500);
+}
+
+function danceKey(i, k) {
+  const K = keys[i];
+  K.act = Math.min(1.6, K.act + 0.5);
+  if (k === 'left' || k === 'right') { K.leanDir = k === 'left' ? -1 : 1; K.leanT = 0.7; }
+  else if (k === 'up') K.jumpQ = true;
+  else if (k === 'down') K.squatT = 0.8;
+  else if (k === 'ok' || k === 'boost') K.upT = 0.9;
+}
+
+// trạng thái động tác của bé i cho màn nhảy (camera, điện thoại hoặc bàn phím)
+function danceInput(i, dt) {
+  const c = app.ctls[i], K = keys[i];
+  if (!camMode()) {
+    K.act = Math.max(0, K.act - dt * 1.3); K.leanT -= dt; K.squatT -= dt; K.upT -= dt;
+    const jumped = K.jumpQ;
+    K.jumpQ = false;
+    const lean = K.leanT > 0 ? K.leanDir : 0;
+    return { present: true, run: Math.min(1, K.act), laneX: lean, lane: lean, crouch: K.squatT > 0, handsUp: K.upT > 0, air: false, jumped, still: K.act < 0.12 };
+  }
+  let jumped = false, raised = false;
+  if (c.jumpSeq !== app.lastJump[i]) { jumped = c.jumpSeq > app.lastJump[i]; app.lastJump[i] = c.jumpSeq; }
+  if (c.boostSeq !== app.lastBoost[i]) { raised = c.boostSeq > app.lastBoost[i]; app.lastBoost[i] = c.boostSeq; }
+  return { present: c.present, run: c.run, laneX: c.laneX, lane: c.lane, crouch: c.crouch, handsUp: c.handsUp, air: c.air, jumped, raised };
+}
+
+// góc giơ tay (sang ngang/lên cao) của bé từ hình que: [tay bên trái màn hình, tay bên phải màn hình]
+function armAngles(pts) {
+  if (!pts) return [null, null];
+  const ok = (k) => pts[k] && pts[k][2] > 0.5;
+  if (!ok(1) || !ok(2)) return [null, null];
+  const LS = pts[1], RS = pts[2];
+  const sw = Math.max(0.03, Math.abs(RS[0] - LS[0]));
+  const sy = (LS[1] + RS[1]) / 2;
+  const hy = ok(7) && ok(8) ? (pts[7][1] + pts[8][1]) / 2 : sy + sw * 1.4;
+  const torso = Math.max(0.04, hy - sy);
+  const ang = (S, Wr, out) => (Wr && Wr[2] > 0.5 ? Math.atan2((out * (Wr[0] - S[0])) / (sw * 1.6), (Wr[1] - S[1]) / (torso * 1.05)) : null);
+  return [ang(LS, pts[5], -1), ang(RS, pts[6], 1)];
+}
+
+const dbt = {};
+function dbanner(icon, text, ms = 2300) {
+  const el = $('dbanner');
+  $('dbanner-ic').innerHTML = ICONS[icon] || '';
+  $('dbanner-t').textContent = text;
+  el.classList.add('on');
+  clearTimeout(dbt.b);
+  dbt.b = setTimeout(() => el.classList.remove('on'), ms);
+}
+function bigD(t, ms = 0) {
+  const el = $('dcount');
+  el.textContent = t;
+  el.classList.toggle('on', !!t);
+  clearTimeout(dbt.c);
+  if (t && ms) dbt.c = setTimeout(() => el.classList.remove('on'), ms);
+}
+function dshout(i, t, ms = 1100) {
+  const el = $('dshout' + i);
+  el.textContent = t;
+  el.classList.add('on');
+  clearTimeout(dbt['s' + i]);
+  dbt['s' + i] = setTimeout(() => el.classList.remove('on'), ms);
+}
+function moveCard(move) {
+  const el = $('movecard');
+  if (!move) { el.classList.remove('on', 'ok'); return; }
+  const M = MOVES[move];
+  $('mc-ic').innerHTML = ICONS[M.icon];
+  $('mc-t').textContent = M.t;
+  $('mc-sub').textContent = camMode() ? M.sub : (duoKeys() ? KEYHINT2 : KEYHINT)[move];
+  el.classList.remove('ok');
+  el.classList.add('on');
+}
+const dhud = [{}, {}];
+function setupDanceHUD() {
+  const D = app.dance;
+  for (let i = 0; i < D.n; i++) {
+    $('dc' + i + '-av').innerHTML = avatarSVG(app.chars[app.charSel[i]]);
+    dhud[i] = { stars: -1, meter: -1 };
+  }
+  for (const i of [0, 1]) $('dshout' + i).classList.remove('on');
+  $('dbanner').classList.remove('on');
+  moveCard(null);
+  bigD('');
+  document.body.classList.remove('freeze');
+  for (const el of $('beatbar').children) el.classList.remove('on');
+  updateDanceHUD();
+}
+function updateDanceHUD() {
+  const D = app.dance;
+  if (!D) return;
+  D.players.forEach((P, i) => {
+    const h = dhud[i];
+    if (P.stars !== h.stars) {
+      if (h.stars >= 0) $('dc' + i + '-stars').parentElement.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 220 });
+      h.stars = P.stars; $('dc' + i + '-stars').textContent = P.stars;
+    }
+    const m = Math.round(P.energy * 100);
+    if (m !== h.meter) { h.meter = m; $('dc' + i + '-meter').firstElementChild.style.width = m + '%'; }
+  });
+  const bar = $('beatbar');
+  bar.classList.toggle('off', D.freezing);
+  const bi = D.freezing || !app.danceRun ? -1 : ((Math.floor(D.beat) % 4) + 4) % 4;
+  [...bar.children].forEach((el, k) => el.classList.toggle('on', k === bi && D.beat - Math.floor(D.beat) < 0.45));
+  if (D.move) $('mc-bar').style.width = Math.round((1 - D.slotProg) * 100) + '%';
+}
+
+function handleDanceEvent(e) {
+  const D = app.dance;
+  const kid = (i) => app.kidChars[i] && app.kidChars[i].root.position;
+  const burst = (i, n, colors) => { const q = kid(i); if (q) sparkle.emit(n, { x: q.x, y: 1.9, z: q.z, spread: 0.5, speed: 3.4, up: 2, life: 0.8, size: 0.55, gravity: 2.5, colors }); };
+  switch (e.t) {
+    case 'section': {
+      const s = e.s;
+      document.body.classList.toggle('freeze', s.type === 'freeze');
+      if (s.type !== 'follow') moveCard(null);
+      if (s.type === 'intro') dbanner('music', 'Sẵn sàng nhảy nào!', 3000);
+      else if (s.type === 'free') {
+        if (s.after === 'intro') { bigD('NHẢY!', 800); sound.play('go'); }
+        dbanner('music', s.finale ? 'Nhảy hết mình nào!' : s.after === 'freeze' ? 'Nhảy tiếp nào!' : 'Nhảy tự do theo nhạc!');
+      } else if (s.type === 'freeze') {
+        sound.play('freeze');
+        bigD('ĐỨNG IM!');
+        $('dbanner').classList.remove('on');
+      } else if (s.type === 'follow') dbanner('star', 'Làm theo bạn thú nhé!');
+      else if (s.type === 'pose') { dbanner('star', 'Tạo dáng thật đẹp nào!', 2600); for (const ch of app.kidChars) ch.express('wide', 'happy', 0, 2.5); }
+      break;
+    }
+    case 'count': bigD(String(e.n), 450); sound.play('count'); break;
+    case 'move': moveCard(e.move); break;
+    case 'star': burst(e.p, 3, theme().sparkle); break;
+    case 'streak':
+      sound.play('good');
+      dshout(e.p, pick(['Siêu quá!', 'Nhảy đẹp ghê!', 'Đúng nhịp luôn!']));
+      burst(e.p, 18, CONFETTI);
+      break;
+    case 'moveOk':
+      sound.play('yay');
+      dshout(e.p, pick(PRAISE));
+      burst(e.p, 20, CONFETTI);
+      app.kidChars[e.p] && app.kidChars[e.p].express('wide', 'happy', 0, 0.9);
+      if (D.players.every((P) => P.slotOk)) $('movecard').classList.add('ok');
+      break;
+    case 'moveMiss': dshout(e.p, pick(['Lần sau nhé!', 'Cố lên nào!']), 900); break;
+    case 'freezeOk':
+      sound.play('yay');
+      dshout(e.p, pick(['Giỏi quá! Như bức tượng!', 'Đứng im siêu giỏi!']), 1500);
+      burst(e.p, 24, [0xffffff, 0x9fe8ff, 0xffe066]);
+      break;
+    case 'freezeFail':
+      sound.play('oops');
+      dshout(e.p, 'Ối, động đậy rồi!', 1400);
+      app.kidChars[e.p] && app.kidChars[e.p].express('o', 'open', 1, 1.2);
+      break;
+    case 'resume': bigD(''); document.body.classList.remove('freeze'); break;
+    case 'end':
+      app.danceRun = false;
+      app.danceEndT = 0.0001;
+      sound.play('flash');
+      document.body.classList.add('flash');
+      setTimeout(() => document.body.classList.remove('flash'), 140);
+      moveCard(null);
+      dbanner('star', 'Tuyệt vời!', 1500);
+      for (let i = 0; i < 4; i++) confetti.emit(40, { x: (Math.random() - 0.5) * 8, y: 6, z: -1, spread: 5, speed: 5, up: 3, life: 2.6, size: 0.32, gravity: 4, drag: 1.2, colors: CONFETTI });
+      break;
+    default: break;
+  }
+}
+
+function updateDanceScene(dt, now) {
+  const D = app.dance;
+  if (!D) return;
+  const n = D.n, useCam = camMode(), paused = !!app.pauseReason;
+  const here = activeCtls().every((c) => c.present);
+  // tự tạm dừng khi không thấy bé hoặc mất điện thoại
+  if (app.screen === 'dance' && app.danceRun && useCam && !paused) {
+    const lost = app.mode === 'phone' && (!host.connected || now - app.lastCtlAt > 2500);
+    if (lost) pauseRace('phone');
+    else if (!here) { app.absentT += dt; if (app.absentT > 1.6) pauseRace('absent'); }
+    else app.absentT = 0;
+  }
+  if (app.pauseReason) {
+    if (app.pauseReason !== 'manual') {
+      const okNow = here && (app.mode !== 'phone' || (host.connected && now - app.lastCtlAt < 1000));
+      app.backT = okNow ? app.backT + dt : 0;
+      if (app.backT > 0.8) resumeRace();
+    }
+    return;
+  }
+  if (app.screen === 'prep') updatePrep(dt);
+  const inputs = [];
+  for (let i = 0; i < n; i++) inputs.push(danceInput(i, dt));
+  if (app.danceRun && app.screen === 'dance') {
+    // đồng hồ bài nhảy: theo đồng hồ âm thanh khi có (khớp nhạc), không thì theo khung hình
+    app.danceT += dt;
+    sound.danceTick(app.danceT);
+    const ac = sound.danceClock();
+    if (ac != null && Math.abs(ac - app.danceT) < 0.3) app.danceT = ac;
+    for (const e of D.update(app.danceT, dt, inputs)) handleDanceEvent(e);
+  }
+  if (app.danceEndT > 0) { app.danceEndT += dt; if (app.danceEndT > 1.7 && app.screen === 'dance') showDanceResults(); }
+
+  const live = app.danceRun;
+  const beat = live ? D.beat : app.time * 1.6;
+  const fz = live && D.freezing;
+  const fb = fz ? D.sec.b0 : beat;
+  const kick = Math.pow(1 - (beat - Math.floor(beat)), 3);
+  const lvl = D.players.reduce((a, P) => a + P.energy, 0) / n;
+  Object.assign(world.music, { live, beat, kick: fz ? 0 : kick, level: 0.45 + 0.55 * lvl, freeze: fz });
+  // nhân vật của bé: bắt chước bé (tay, nghiêng, ngồi, nhảy) theo nhịp nhạc
+  app.kidChars.forEach((ch, i) => {
+    const c = inputs[i], P = D.players[i], fx = app.kidFx[i];
+    if (c.jumped && fx.hop <= 0) { fx.hopV = 3.4; fx.hop = 0.001; }
+    if (fx.hop > 0) { fx.hopV -= 13 * dt; fx.hop = Math.max(0, fx.hop + fx.hopV * dt); }
+    ch.root.position.y = fx.hop;
+    const [aL, aR] = useCam ? armAngles(app.pts[i]) : [null, null];
+    if (!live) { ch.animate(dt, { mode: app.danceEndT > 0 ? 'cheer' : 'idle' }); return; }
+    ch.animate(dt, {
+      mode: 'dance', beat: fb, energy: fz ? clamp(c.run * 1.4, 0, 1) : clamp(Math.max(c.run, P.energy * 0.75), 0.15, 1),
+      armL: aL, armR: aR, lean: c.laneX, squat: c.crouch ? 1 : 0, handsUp: c.handsUp, air: fx.hop > 0.05, happy: P.happyT > 0,
+    });
+  });
+  // bạn thú làm mẫu: nhảy theo nhạc, làm động tác mẫu, đứng im khi nhạc dừng
+  app.backChars.forEach((ch, i) => {
+    let move = null, y = 0;
+    if (live && D.sec && D.sec.type === 'follow') move = D.move;
+    if (live && D.sec && D.sec.type === 'pose') move = i ? 'up' : 'right';
+    if (move === 'jump') y = Math.max(0, Math.sin((beat - Math.floor(beat)) * Math.PI)) * 0.45;
+    ch.root.position.y = y;
+    if (!live) { ch.animate(dt, { mode: app.danceEndT > 0 ? 'clap' : 'idle' }); return; }
+    ch.animate(dt, { mode: 'dance', beat: beat + i * 0.5, energy: 1, move, air: y > 0.05, freeze: fz && beat - D.sec.b0 > 0.3 });
+  });
+  // camera nhún nhẹ theo nhịp
+  const duo = n === 2;
+  cam.position.set(Math.sin(app.time * 0.25) * 0.4, (duo ? 1.95 : 1.78) + (fz ? 0 : kick * 0.03 * lvl), (duo ? 6.7 : 5.8) - (fz ? 0 : kick * 0.06 * lvl));
+  cam.lookAt(0, duo ? 1.3 : 1.25, -1);
+  setFov(duo ? 58 : 55);
+  if (app.screen === 'dance') updateDanceHUD();
+}
+
+const tileD = (icon, value, label) => `<div><span class="ic">${ICONS[icon]}</span><b>${esc(value)}</b><small>${esc(label)}</small></div>`;
+function showDanceResults() {
+  const D = app.dance;
+  const duo = D.n === 2;
+  const P = D.players;
+  $('res-medal').innerHTML = ICONS.star;
+  $('res-medal').style.background = '#ffc93d';
+  if (duo) {
+    $('res-title').textContent = 'Hai bé nhảy giỏi quá!';
+    $('res-sub').textContent = 'Cả hai bé đều là ngôi sao sân khấu!';
+    $('res-stats').innerHTML = tileD('star', P[0].stars, 'sao của bé trái') + tileD('star', P[1].stars, 'sao của bé phải') + tileD('check', `${P[0].moves + P[1].moves}/${P[0].movesTotal + P[1].movesTotal}`, 'động tác đúng');
+  } else {
+    const p = P[0];
+    const good = p.movesTotal ? p.moves / p.movesTotal : 1;
+    $('res-title').textContent = good >= 0.7 ? 'Bé nhảy giỏi quá!' : good >= 0.35 ? 'Bé nhảy vui quá!' : 'Bé đã nhảy hết bài!';
+    const parts = [];
+    if (p.movesTotal) parts.push(`làm theo đúng ${p.moves}/${p.movesTotal} động tác`);
+    if (p.freezeTotal) parts.push(`đứng im giỏi ${p.freezeOk}/${p.freezeTotal} lần`);
+    $('res-sub').textContent = parts.length ? 'Bé ' + parts.join(', ') + '!' : 'Bé đã nhảy thật vui!';
+    $('res-stats').innerHTML = tileD('star', p.stars, 'ngôi sao') + tileD('hands', `${p.moves}/${p.movesTotal}`, 'động tác đúng') + tileD('stand', `${p.freezeOk}/${p.freezeTotal}`, 'lần đứng im');
+  }
+  $('res-list').innerHTML = P.map((p, i) => {
+    const def = app.chars[app.charSel[i]];
+    const who = def.name + (duo ? ' (' + PNAME[i].toLowerCase() + ')' : ' (bé)');
+    return `<li class="me p${i}"><span class="pl">${ICONS.star}</span><span class="av">${avatarSVG(def)}</span>${esc(who)}<small>${p.stars} sao</small></li>`;
+  }).join('');
+  app.scene = 'danceEnd';
+  document.body.classList.remove('freeze');
+  moveCard(null);
+  go('results', { focus: '[data-act=again]' });
+}
+
+function updateDanceEnd(dt) {
+  const wide = innerWidth / innerHeight > 1.34;
+  const fx = wide ? 3.0 : 0;
+  cam.position.set(fx, 1.9, 6.4);
+  cam.lookAt(fx, 1.25, -1);
+  setFov(56);
+  for (const ch of app.kidChars) { ch.root.position.y = 0; ch.animate(dt, { mode: 'cheer' }); }
+  for (const ch of app.backChars) { ch.root.position.y = 0; ch.animate(dt, { mode: 'clap' }); }
+  Object.assign(world.music, { live: false, freeze: false });
+  if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 7, y: 6, z: -1, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
+}
+
 // ---------------- Cảnh menu ----------------
 function updateLineup(dt) {
   const t = app.time;
-  cam.position.set(Math.sin(t * 0.18) * 1.4, 1.95, 7.6);
-  cam.lookAt(0, 1.05, 0);
-  setFov(60);
-  app.cheerT -= dt;
-  if (app.cheerT < 0) { app.cheerT = 2.5; app.cheerWho = Math.floor(Math.random() * 4); app.cheerUntil = t + 1.4; }
+  // các bạn thú đứng to ở giữa màn hình, lần lượt vẫy tay chào; thỉnh thoảng cùng nhảy cẫng lên
+  cam.position.set(Math.sin(t * 0.2) * 0.35, 1.38, 5.4);
+  cam.lookAt(0, 1.16, 0);
+  setFov(56);
+  const all = t % 10 > 8.6;
+  const waver = Math.floor(t / 1.9) % 4;
   CHARACTERS.forEach((d, i) => {
     const ch = app.charCache.get(d.id);
-    if (ch) ch.animate(dt, { mode: i === app.cheerWho && t < app.cheerUntil ? 'cheer' : 'idle' });
+    if (ch) ch.animate(dt, { mode: all ? 'cheer' : i === waver ? 'wave' : 'idle', yaw: -(i - 1.5) * 0.14 });
   });
 }
 function updateCharsScene(dt) {
@@ -1170,7 +1544,7 @@ function updateCharsScene(dt) {
 let poseLabel = '';
 function updatePoseBox() {
   if (!document.body.classList.contains('posebox')) return;
-  const vis = ['race', 'prep', 'pause'].includes(app.screen);
+  const vis = ['race', 'dance', 'prep', 'pause'].includes(app.screen);
   const n = nPlayers();
   if (app.mode === 'local' && (vis || app.screen === 'camera') && app.ptsDirty) {
     if (app.screen === 'camera') drawFrame($('cam-cv'), true);
@@ -1210,12 +1584,18 @@ function frame(now) {
   pollLocal(now);
   updatePoseBox();
   // con trỏ bàn tay trong menu: bé nào giơ tay thì bé đó chọn
-  const pointer = camMode() && !['race', 'loading', 'prep'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
+  const pointer = camMode() && !['race', 'dance', 'loading', 'prep'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
   if (pointer) ui.updateHand(pointer.cursor, dt); else ui.hideHand();
   if (app.scene === 'lineup') updateLineup(dt);
   else if (app.scene === 'chars') updateCharsScene(dt);
   else if (app.scene === 'race') updateRaceScene(dt, now);
   else if (app.scene === 'podium') updatePodium(dt);
+  else if (app.scene === 'dance') updateDanceScene(dt, now);
+  else if (app.scene === 'danceEnd') updateDanceEnd(dt);
+  // lấp lánh bay lên quanh sân khấu
+  if (theme().ambient === 'sparkle' && Math.random() < dt * 5) {
+    sparkle.emit(1, { x: (Math.random() - 0.5) * 14, y: 0.4 + Math.random() * 4, z: -1 - Math.random() * 6, spread: 0.2, speed: 0.3, up: 0.6, life: 1.8, size: 0.4, gravity: -0.25, drag: 0.4, colors: theme().sparkle });
+  }
   // bong bóng nổi lên quanh camera (Đại Dương)
   if (theme().ambient === 'bubbles' && Math.random() < dt * 9) {
     puffs.emit(1, { x: cam.position.x + (Math.random() - 0.5) * 28, y: 0.2 + Math.random() * 2, z: cam.position.z - 5 - Math.random() * 45, spread: 0.1, speed: 0.2, up: 1.4, life: 3.4, size: 0.34, gravity: -0.7, drag: 0.2, colors: [0xffffff, 0xd9f7ff] });
@@ -1225,7 +1605,7 @@ function frame(now) {
   T.frames++;
   if (!T.skipRender) renderer.render(world.scene, cam);
   // tự giảm độ phân giải nếu máy yếu (chế độ Tự động)
-  if (settings.quality === 'auto' && app.scene === 'race' && app.screen === 'race') {
+  if (settings.quality === 'auto' && ((app.scene === 'race' && app.screen === 'race') || (app.scene === 'dance' && app.screen === 'dance'))) {
     fpsAcc += dt; fpsN++;
     if (fpsAcc > 2.5) {
       const fps = fpsN / fpsAcc;
@@ -1268,6 +1648,7 @@ Object.assign(T, {
   app, settings, act, handleKey, detector, host, trackers, tracker: trackers[0], world, view,
   setCtl(s, i = 0) { app.ctls[i] = Object.assign(blankCtl(), s); app.lastCtlAt = performance.now(); },
   finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
-  renderer,
+  renderer, cam, stage, charObj, CHARACTERS,
+  danceSeek(b) { if (app.dance) { app.danceT = b * app.dance.spb; sound.danceResync(); } },
 });
-Object.defineProperties(T, { quality: { get: () => quality }, fps: { get: () => fpsT } });
+Object.defineProperties(T, { quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance } });
