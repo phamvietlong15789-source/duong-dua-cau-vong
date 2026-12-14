@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Đường Đua Cầu Vồng</title>
-<meta name="claude:search" content="Game vận động 3D cho trẻ em, điều khiển bằng cơ thể qua camera: chạy tại chỗ, nghiêng để đổi làn, nhảy, ngồi xổm, và sân khấu nhảy theo nhạc có trò đứng im khi nhạc dừng. Nhân vật mèo, thỏ, gấu, khủng long hoạt hình 3D dễ thương, bốn màn cầu vồng, đại dương, vũ trụ, sân khấu. Thể loại endless runner, dance game, exergame.">
+<meta name="claude:search" content="Game vận động 3D cho trẻ em, điều khiển bằng cơ thể qua camera: chạy tại chỗ, nghiêng để đổi làn, nhảy, ngồi xổm, và sân khấu nhảy theo nhạc có trò đứng im khi nhạc dừng. Nhân vật mèo, thỏ, gấu, khủng long hoạt hình 3D dễ thương, bốn màn cầu vồng, đại dương, vũ trụ, sân khấu, và màn tập động tác có bạn thú làm mẫu. Thể loại endless runner, dance game, exergame.">
 <meta name="theme-color" content="#4fb0ff">
 <link rel="icon" href="icon.png">
 <style>
@@ -351,6 +351,66 @@ body[data-players="2"] #dshout0{right:50%}
 body[data-players="2"] #dshout1{left:50%}
 #dshout0,#dshout1{top:30%}
 @media (max-aspect-ratio:4/3){.worlds{grid-template-columns:repeat(2,minmax(0,1fr))}.world svg{aspect-ratio:16/8}.movecard{min-width:0;width:92vw}.dbanner{font-size:2.4rem}}
+
+/* ---------- màn Tập động tác (1.5) ---------- */
+.orange{--c:#ff8a1c;--d:#d4660a;--l:#ffc58a}
+#s-tut{justify-content:space-between;padding:2vh 2vw 2.6vh}
+.tut-head{display:flex;flex-direction:column;align-items:center}
+.tut-steps i{width:4.4rem;height:4.4rem;color:#7d6a92}
+.tut-steps svg{width:2.8rem;height:2.8rem}
+.tut-steps i.on{color:var(--ink);transform:scale(1.12)}
+.tut-steps i.ok{color:#fff}
+.tut-steps i.miss{background:#f6d4e1;color:#b0798f}
+.tut-card{width:min(70rem,72vw);padding:1rem 1.6rem;gap:1.4rem}
+#s-tut .coach-steps{margin-bottom:.9rem}
+#s-tut .coach-ic{width:8rem;height:8rem}
+#s-tut .coach-ic svg{width:5.8rem;height:5.8rem}
+.tut-txt{flex:1;min-width:0}
+.tut-n{display:inline-block;font-weight:800;font-size:1.45rem;line-height:1.5;color:#fff;background:var(--purple);border-radius:999px;padding:0 1.1rem;margin-bottom:.15rem}
+#tut-title{font-size:3rem}
+#tut-sub{font-size:1.8rem;color:#5d4a75;margin:.2rem 0 .6rem}
+#tut-sub.tip{display:inline-block;color:#6b3f00;background:#fff1a8;border-radius:1rem;padding:.15rem .9rem;animation:tipbob 1.1s ease-in-out infinite alternate}
+@keyframes tipbob{from{transform:translateY(0)}to{transform:translateY(-.25rem)}}
+.tut-foot{display:flex;flex-direction:column;align-items:center;gap:1.1rem}
+.tut-figs{display:flex;gap:1.2rem}
+.tut-fig{position:relative;width:19rem;border:.35rem solid #fff;border-radius:1.6rem;overflow:hidden;background:linear-gradient(#fffdf8,#f3eafb);box-shadow:0 .6rem 1.4rem rgba(58,35,80,.3)}
+body[data-players="2"] .tut-fig{width:16.5rem}
+.tut-fig.me{background:rgba(255,255,255,.92)}
+.tut-fig canvas{display:block;width:100%;height:auto}
+.tut-fig .lbl{position:absolute;left:.6rem;top:.5rem;font-weight:800;font-size:1.5rem;line-height:1.5;color:#fff;background:#ff8a1c;padding:0 .9rem;border-radius:999px}
+.tut-fig.me .lbl{background:var(--pink)}
+.tut-fig .cap{display:block;padding:.15rem .4rem .3rem;text-align:center;font-weight:800;font-size:1.5rem;line-height:1.3;background:#fff;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tut-fig.me .cap{color:#6f5a86}
+.tut-btns{display:flex;gap:1rem}
+.tut-btns .btn{font-size:1.5rem;padding:.5rem 1.4rem .45rem}
+.tut-praise{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);font:800 8.5rem/1 'Baloo 2',sans-serif;color:#fff;-webkit-text-stroke:.55rem #ff5c8a;paint-order:stroke fill;text-shadow:0 .7rem 0 rgba(58,35,80,.22);opacity:0;pointer-events:none;white-space:nowrap}
+.tut-praise.on{animation:tpraise 1.15s ease-out}
+@keyframes tpraise{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+.tut-done,.tut-keys{display:none}
+body[data-tut=done] #s-tut .tut-head,body[data-tut=done] #s-tut .tut-foot,body[data-tut=keys] #s-tut .tut-head,body[data-tut=keys] #s-tut .tut-foot{display:none}
+body[data-tut=done] #s-tut .tut-done{display:block}
+body[data-tut=keys] #s-tut .tut-keys{display:block}
+.tut-done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(74rem,92vw);text-align:center;padding:2rem 2.4rem 2.4rem}
+.tut-done h2{font-size:4.4rem;margin:0;color:#6b2fb8}
+.tut-done p{font-size:2.1rem;margin:.4rem 0 1.4rem}
+.tut-list{display:flex;justify-content:center;gap:1.1rem;margin:1.2rem 0 .4rem}
+.tut-list i{position:relative;width:6.4rem;height:6.4rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#efe6f7;color:#a796ba}
+.tut-list i svg{width:4rem;height:4rem}
+.tut-list i.ok{background:linear-gradient(135deg,#35c46a,#7ad86a);color:#fff;animation:pop .5s}
+.tut-list i.ok::after{content:'✓';position:absolute;right:-.3rem;bottom:-.3rem;width:2.5rem;height:2.5rem;border-radius:50%;background:#fff;color:var(--green);font-weight:800;font-size:1.7rem;line-height:2.5rem;text-align:center;box-shadow:0 .2rem .4rem rgba(58,35,80,.25)}
+.tut-keys{position:absolute;right:3vw;top:50%;transform:translateY(-50%);width:min(56rem,50vw);text-align:center;padding:1.6rem 2rem 2rem}
+.tut-keys h2{margin:0;font-size:3rem}
+.tut-ksub{margin:.1rem 0 .8rem;font-size:1.5rem;color:#6f5a86}
+.tut-ktab{display:flex;flex-direction:column;gap:.45rem;margin-bottom:1.4rem;text-align:left}
+.tut-ktab>div{display:grid;grid-template-columns:4.4rem 1fr auto;align-items:center;gap:1rem;padding:.4rem .8rem;border-radius:1.2rem;transition:background .2s,transform .2s}
+.tut-ktab>div.on{background:#fff1a8;transform:scale(1.03)}
+.tut-ktab .ic{width:4.4rem;height:4.4rem;border-radius:50%;background:linear-gradient(135deg,#9b5de5,#ff5c8a);color:#fff;display:flex;align-items:center;justify-content:center}
+.tut-ktab .ic svg{width:3rem;height:3rem}
+.tut-ktab b{font-size:1.9rem}
+.tut-ktab .k{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+.tut-ktab .k small{font-size:1.35rem;color:#6f5a86;font-weight:800;margin-left:.4rem}
+.tut-ktab kbd{min-width:3.6rem;height:3.6rem;font-size:1.6rem}
+@media (max-aspect-ratio:4/3){.tut-keys{width:92vw;right:4vw;top:auto;bottom:3vh;transform:none}.tut-fig{width:19rem}}
 </style>
 </head>
 <body data-screen="loading">
@@ -390,6 +450,7 @@ body[data-players="2"] #dshout1{left:50%}
   <div class="menu">
     <button class="btn xl pink" data-act="play"><span data-icon="play"></span>Chơi ngay</button>
     <div class="row">
+      <button class="btn orange" data-act="tut"><span data-icon="run"></span>Tập động tác</button>
       <button class="btn blue" data-act="chars"><span data-icon="smile"></span>Nhân vật</button>
       <button class="btn purple" data-act="control"><span data-icon="camera"></span>Điều khiển</button>
       <button class="btn green" data-act="settings"><span data-icon="gear"></span>Cài đặt</button>
@@ -536,7 +597,7 @@ body[data-players="2"] #dshout1{left:50%}
       <div class="opt"><span>Độ dài mỗi lượt</span><div class="seg" data-key="length"><button data-v="short">Ngắn ~1 phút</button><button data-v="medium">Vừa ~2 phút</button><button data-v="long">Dài ~3 phút</button></div></div>
       <div class="opt"><span>Đối thủ (khi đua)</span><div class="seg" data-key="diff"><button data-v="easy">Dễ</button><button data-v="normal">Vừa</button><button data-v="hard">Khó</button></div></div>
       <div class="opt"><span>Độ nhạy chuyển động</span><div class="seg" data-key="sens"><button data-v="high">Nhạy</button><button data-v="normal">Vừa</button><button data-v="low">Ít nhạy</button></div></div>
-      <div class="opt"><span>Tập thử trước khi chơi</span><div class="seg" data-key="tutorial"><button data-v="1">Có</button><button data-v="0">Không</button></div></div>
+      <div class="opt"><span>Tập động tác khi mở game</span><div class="seg" data-key="tutorial"><button data-v="1">Có</button><button data-v="0">Không</button></div></div>
       <div class="opt"><span>Nhạc nền</span><div class="seg" data-key="music"><button data-v="1">Bật</button><button data-v="0">Tắt</button></div></div>
       <div class="opt"><span>Hiệu ứng âm thanh</span><div class="seg" data-key="sfx"><button data-v="1">Bật</button><button data-v="0">Tắt</button></div></div>
       <div class="opt"><span>Đồ hoạ</span><div class="seg" data-key="quality"><button data-v="auto">Tự động</button><button data-v="high">Đẹp</button><button data-v="low">Nhẹ (TV yếu)</button></div></div>
@@ -560,10 +621,14 @@ body[data-players="2"] #dshout1{left:50%}
       <div><h3><span data-icon="camera"></span>Đặt camera</h3><ul><li>Camera cao ngang bụng, cách bé 2–3 m.</li><li>Thấy cả người, phòng đủ sáng.</li><li>Chơi 1 bé: chỉ một bạn đứng trong khung hình.</li></ul></div>
       <div><h3><span data-icon="shield"></span>An toàn cho bé</h3><ul><li>Dọn trống khoảng 2 × 2 m (3 × 2 m nếu 2 bé), không có cạnh bàn, đồ dễ vỡ.</li><li>Sàn không trơn, chơi chân trần hoặc giày thể thao.</li><li>Người lớn ở bên cạnh, nghỉ uống nước sau 2–3 lượt.</li></ul></div>
     </div>
-    <p style="margin:0 0 .4rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy tự do theo nhạc để gom sao; khi thẻ động tác hiện lên thì làm theo bạn thú (giơ tay, nghiêng, ngồi, bật nhảy, dậm chân); nhạc dừng thì đứng im như tượng!</p>
-    <p style="margin:0 0 .4rem;font-size:1.5rem"><b>Hai bé cùng chơi:</b> chọn “2 bé cùng chơi” ở màn hình chọn màn chơi. Hai bé đứng cạnh nhau, cách nhau một sải tay; bé đứng bên trái điều khiển nhân vật bên trái.</p>
+    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc để gom sao, làm theo động tác của bạn thú, nhạc dừng thì đứng im như tượng!</p>
+    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Hai bé:</b> chọn “2 bé cùng chơi” khi chọn màn; đứng cách nhau một sải tay, bé bên trái điều khiển nhân vật bên trái.</p>
+    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Tập động tác:</b> lần đầu mỗi khi mở game, bạn thú làm mẫu từng động tác để bé tập theo (bấm nút dưới đây để tập lại).</p>
     <p style="margin:0 0 1rem;font-size:1.4rem;color:#6f5a86">Hình ảnh camera chỉ được xử lý ngay trên thiết bị, không gửi đi đâu.</p>
-    <button class="btn pink xl" data-act="back"><span data-icon="check"></span>Đã hiểu</button>
+    <div class="row">
+      <button class="btn pink xl" data-act="back"><span data-icon="check"></span>Đã hiểu</button>
+      <button class="btn orange xl" data-act="tut"><span data-icon="run"></span>Tập động tác</button>
+    </div>
   </div>
 </section>
 
@@ -573,6 +638,45 @@ body[data-players="2"] #dshout1{left:50%}
     <div class="coach-ic" id="coach-ic"></div>
     <div style="flex:1"><b id="coach-title">Đứng thẳng nhé!</b><small id="coach-sub"></small><div class="coach-who"><span id="cw0">Bé trái</span><span id="cw1">Bé phải</span></div><div class="bar"><i id="coach-bar"></i></div></div>
     <button class="btn ghost" data-act="prep-skip">Bỏ qua<span data-icon="right"></span></button>
+  </div>
+</section>
+
+<section class="screen" id="s-tut">
+  <div class="tut-head">
+    <div class="coach-steps tut-steps" id="tut-steps"></div>
+    <div class="panel coach tut-card" id="tut-card">
+      <div class="coach-ic" id="tut-ic"></div>
+      <div class="tut-txt">
+        <span class="tut-n" id="tut-n">Động tác 1/7</span>
+        <b id="tut-title">Đứng thẳng, nhìn vào màn hình</b>
+        <small id="tut-sub"></small>
+        <div class="coach-who"><span id="tw0">Bé trái</span><span id="tw1">Bé phải</span></div>
+        <div class="bar"><i id="tut-bar"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="tut-praise" id="tut-praise"></div>
+  <div class="tut-foot">
+    <div class="tut-figs">
+      <div class="tut-fig demo"><canvas id="tut-demo" width="320" height="240"></canvas><span class="lbl">Mẫu</span><span class="cap" id="tut-cap"></span></div>
+      <div class="tut-fig me"><canvas id="tut-me" width="320" height="240"></canvas><span class="lbl" id="tut-me-l">Bé</span><span class="cap" id="tut-see"></span></div>
+    </div>
+    <div class="tut-btns">
+      <button class="btn ghost" data-act="tut-next">Động tác tiếp<span data-icon="right"></span></button>
+      <button class="btn ghost" data-act="tut-skip">Bỏ qua, chọn màn<span data-icon="right"></span></button>
+    </div>
+  </div>
+  <div class="panel tut-done" id="tut-done">
+    <h2 id="tut-done-t">Bé đã sẵn sàng!</h2>
+    <div class="tut-list" id="tut-list"></div>
+    <p id="tut-done-s"></p>
+    <button class="btn green xl" data-act="tut-go"><span data-icon="play"></span>Chọn màn chơi</button>
+  </div>
+  <div class="panel tut-keys" id="tut-keys">
+    <h2>Chơi bằng remote / bàn phím</h2>
+    <p class="tut-ksub">Bạn thú làm mẫu, dòng sáng lên là phím của động tác đó</p>
+    <div class="tut-ktab" id="tut-ktab"></div>
+    <button class="btn green xl" data-act="tut-go"><span data-icon="play"></span>Chọn màn chơi</button>
   </div>
 </section>
 
@@ -638,6 +742,6 @@ body[data-players="2"] #dshout1{left:50%}
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
 <noscript><p style="position:fixed;inset:auto 0 2rem;text-align:center;color:#fff">Cần bật JavaScript để chơi.</p></noscript>
-<script type="module" src="js/game.js?v=4e59edb1cf"></script>
+<script type="module" src="js/game.js?v=36d129de39"></script>
 </body>
 </html>
