@@ -56,6 +56,17 @@ export function basic(color, extra = {}) {
   return bendMaterial(new THREE.MeshBasicMaterial({ color, ...extra }));
 }
 
+// Vật liệu trong suốt (mũ kính, bong bóng)
+export function glass(color = 0xdff6ff, opacity = 0.25) {
+  const key = 'g' + color + '/' + opacity;
+  let m = cache.get(key);
+  if (!m) {
+    m = bendMaterial(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    cache.set(key, m);
+  }
+  return m;
+}
+
 export const outlineMat = bendMaterial(new THREE.MeshBasicMaterial({ color: 0x3a2350, side: THREE.BackSide }));
 
 // Hình ngôi sao 5 cánh (dùng cho sao thu thập, sao chóng mặt)

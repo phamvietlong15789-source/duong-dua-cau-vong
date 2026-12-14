@@ -1,14 +1,14 @@
-// Luật cuộc đua: sinh đường đua, vật lý chạy/nhảy/trượt, va chạm nhẹ nhàng, đối thủ máy, xếp hạng
+// Luật cuộc đua: sinh đường đua, vật lý chạy/nhảy/trượt, va chạm nhẹ nhàng, đối thủ máy, xếp hạng.
+// Hỗ trợ 1 hoặc 2 bé (mỗi bé một đường riêng, vật cản giống hệt nhau) và luật riêng theo chủ đề.
 import { LANES } from './world.js';
 import { clamp, damp, rng } from '../shared/util.js';
 
 export const MIN_SPEED = 2.5;
 export const MAX_SPEED = 15;
 export const BOOST_ADD = 6.5;
-const JUMP_V = 8.6;
-const GRAV = 24;
 export const STARS_FOR_BOOST = 8;
 export const LENGTHS = { short: 650, medium: 1300, long: 1950 };
+export const FULL = 9; // vật cản chắn cả 3 làn
 const GAPS = { easy: [38, 50], normal: [30, 42], hard: [24, 34] };
 const RIVAL_BASE = { easy: [8.6, 10.2], normal: [10.4, 12.2], hard: [12.2, 13.8] };
 const RIVAL_SKILL = { easy: [0.55, 0.8], normal: [0.7, 0.9], hard: [0.82, 0.97] };
@@ -17,71 +17,96 @@ const WEIGHTS = {
   normal: { fullLog: 2, fullBar: 2, log: 2, bar: 2, boxes2: 2, box: 2, stars: 1, mixed: 1 },
   hard: { fullLog: 1, fullBar: 1, log: 2, bar: 2, boxes2: 3, box: 1, stars: 1, mixed: 2 },
 };
-const FULL = 9; // vật cản chắn cả 3 làn
+const NO_INPUT = { lane: 0, run: 0, jump: false, crouch: false, boost: false };
 
-function makeRacer(def, isPlayer, lane, d) {
+function makeRacer(def, isPlayer, lane, d, track) {
   return {
-    def, isPlayer, lane, d, x: LANES[lane + 1], laneV: 0, y: 0, vy: 0, speed: 0, slideT: 0, stumbleT: 0, invulnT: 0, boostT: 0,
-    jumpBuf: 0, finished: false, finishTime: 0, ai: null,
+    def, isPlayer, lane, d, track, idx: 0, x: LANES[lane + 1], laneV: 0, y: 0, vy: 0, speed: 0, slideT: 0, stumbleT: 0, invulnT: 0, boostT: 0,
+    jumpBuf: 0, finished: false, finishTime: 0, ai: null, meter: 0, starCount: 0, bumps: 0,
   };
 }
 
 export class Race {
-  constructor({ length = 'short', difficulty = 'easy', seed = Date.now() & 0xffff, playerDef, rivalDefs }) {
+  constructor({ length = 'short', difficulty = 'easy', seed = Date.now() & 0xffff, playerDefs, rivalDefs, physics, bounces = false }) {
     this.length = LENGTHS[length] || LENGTHS.short;
     this.diff = GAPS[difficulty] ? difficulty : 'easy';
     this.rand = rng(seed);
+    this.grav = (physics && physics.grav) || 24;
+    this.jumpV = (physics && physics.jumpV) || 8.6;
+    this.airT = (2 * this.jumpV) / this.grav; // thời gian trên không của một cú nhảy
+    this.apex = (this.jumpV * this.jumpV) / (2 * this.grav); // độ cao cú nhảy
+    this.bounceV = Math.sqrt(2 * this.grav * 3.3); // bong bóng nâng lên cao ~3,3 m
+    this.hasBounces = !!bounces;
     this.time = 0;
     this.started = false;
     this.practice = true;
     this.stars = [];
     this.obstacles = [];
     this.pads = [];
-    this.meter = 0;
-    this.starCount = 0;
-    this.bumps = 0;
-    this.player = makeRacer(playerDef, true, 0, 0);
-    const slots = [[-1, 1], [1, 1], [-1, 3.6], [1, 3.6]];
-    this.racers = [this.player];
-    rivalDefs.forEach((def, i) => {
-      const [lane, d] = slots[i % slots.length];
-      const r = makeRacer(def, false, lane, d);
+    this.bounces = [];
+    this.players = playerDefs.map((def, t) => makeRacer(def, true, 0, 0, t));
+    this.tracks = this.players.length;
+    this.player = this.players[0];
+    this.racers = [...this.players];
+    const addRival = (def, lane, d, track) => {
+      const r = makeRacer(def, false, lane, d, track);
       const [b0, b1] = RIVAL_BASE[this.diff];
       const [k0, k1] = RIVAL_SKILL[this.diff];
       r.ai = { base: b0 + this.rand() * (b1 - b0), skill: k0 + this.rand() * (k1 - k0), ph: this.rand() * 6, wob: 0.4 + this.rand() * 0.5, lastO: null, ok: true, dodge: lane, wander: 2 + this.rand() * 3 };
       this.racers.push(r);
-    });
+    };
+    if (this.tracks === 1) {
+      const slots = [[-1, 1], [1, 1], [-1, 3.6], [1, 3.6]];
+      rivalDefs.forEach((def, i) => addRival(def, slots[i % 4][0], slots[i % 4][1], 0));
+    } else {
+      // 2 bé: mỗi đường có thêm một bạn thú chạy ở làn ngoài
+      rivalDefs.slice(0, 2).forEach((def, i) => addRival(def, i === 0 ? -1 : 1, 1, i));
+    }
+    this.racers.forEach((r, i) => { r.idx = i; });
     this._generate();
   }
 
   _generate() {
     const R = this.rand, L = this.length;
     const [g0, g1] = GAPS[this.diff];
-    const W = WEIGHTS[this.diff];
-    const names = Object.keys(W);
-    const total = names.reduce((a, k) => a + W[k], 0);
-    const pick = () => { let r = R() * total; for (const k of names) { r -= W[k]; if (r < 0) return k; } return 'stars'; };
+    const Wt = { ...WEIGHTS[this.diff], bubble: this.hasBounces ? 2 : 0 };
+    const names = Object.keys(Wt);
+    const total = names.reduce((a, k) => a + Wt[k], 0);
+    const pick = () => { let r = R() * total; for (const k of names) { r -= Wt[k]; if (r < 0) return k; } return 'stars'; };
     const lane = () => Math.floor(R() * 3) - 1;
     const other = (a) => { const opts = [-1, 0, 1].filter((l) => l !== a); return opts[Math.floor(R() * opts.length)]; };
-    const ob = (d, l, type) => this.obstacles.push({ d, lane: l, type, hit: 0, hitT: -9, color: Math.floor(R() * 5) });
-    const line = (d0, l, n, h = 0.9, step = 2.2) => { for (let i = 0; i < n; i++) this.stars.push({ d: d0 + i * step, lane: l, h, taken: false }); };
-    const arc = (d, l) => { [[-2.6, 1.3], [-1.2, 2.0], [0, 2.3], [1.2, 2.0], [2.6, 1.3]].forEach(([dd, h]) => this.stars.push({ d: d + dd, lane: l, h, taken: false })); };
+    const ob = (d, l, type) => this.obstacles.push({ d, lane: l, type, hit: 0, passed: 0, hitT: [-9, -9], color: Math.floor(R() * 5) });
+    const star = (d, l, h) => this.stars.push({ d, lane: l, h, taken: 0 });
+    const line = (d0, l, n, h = 0.9, step = 2.2) => { for (let i = 0; i < n; i++) star(d0 + i * step, l, h); };
+    // vòng cung sao phía trên vật cản, kéo giãn theo độ cao và độ dài cú nhảy của chủ đề
+    const hs = this.apex / 1.54, ts = this.airT / 0.717;
+    const arc = (d, l) => { [[-2.6, 1.3], [-1.2, 2.0], [0, 2.3], [1.2, 2.0], [2.6, 1.3]].forEach(([dd, h]) => star(d + dd * ts, l, 0.9 + (h - 0.9) * hs)); };
     const intro = ['fullLog', 'fullBar', 'box'];
+    if (this.hasBounces) intro.push('bubble');
     let d = 48, k = 0;
     while (d < L - 30) {
       const pat = k < intro.length ? intro[k] : pick();
       switch (pat) {
         case 'fullLog': ob(d, FULL, 'log'); arc(d, lane()); break;
-        case 'fullBar': { ob(d, FULL, 'bar'); line(d - 4.4, lane(), 5, 0.55); break; }
+        case 'fullBar': ob(d, FULL, 'bar'); line(d - 4.4, lane(), 5, 0.55); break;
         case 'log': { const a = lane(); ob(d, a, 'log'); arc(d, a); line(d - 8, other(a), 4); break; }
         case 'bar': { const a = lane(); ob(d, a, 'bar'); line(d - 4.4, a, 5, 0.55); break; }
         case 'boxes2': { const free = k < intro.length ? 1 : lane(); for (const l of [-1, 0, 1]) if (l !== free) ob(d, l, 'box'); line(d - 6, free, 5); break; }
         case 'box': { const a = k < intro.length ? 0 : lane(); ob(d, a, 'box'); line(d - 6, other(a), 5); break; }
         case 'mixed': { const ls = [-1, 0, 1].sort(() => R() - 0.5); ob(d, ls[0], 'log'); ob(d, ls[1], 'bar'); ob(d, ls[2], 'box'); arc(d, ls[0]); break; }
-        default: { let l = lane(); for (let i = 0; i < 9; i++) { if (i % 3 === 0 && i) l = other(l); this.stars.push({ d: d - 8 + i * 2.2, lane: l, h: 0.9, taken: false }); } }
+        case 'bubble': {
+          // bong bóng nâng: giẫm lên là bay cao, sao xếp theo đường bay
+          const a = k < intro.length ? 0 : lane();
+          this.bounces.push({ d, lane: a, used: 0, popT: [-9, -9] });
+          const T = (2 * this.bounceV) / this.grav;
+          for (let i = 1; i <= 6; i++) { const t = (T * i) / 7; star(d + 10 * t, a, Math.max(0.9, this.bounceV * t - 0.5 * this.grav * t * t + 0.8)); }
+          line(d - 7, a, 3);
+          break;
+        }
+        default: { let l = lane(); for (let i = 0; i < 9; i++) { if (i % 3 === 0 && i) l = other(l); star(d - 8 + i * 2.2, l, 0.9); } }
       }
       const gap = g0 + R() * (g1 - g0);
-      if (k % 4 === 2) this.pads.push({ d: d + gap * 0.5, lane: lane() });
+      if (k % 4 === 2) this.pads.push({ d: d + gap * 0.5, lane: lane(), used: 0 });
       d += gap;
       k++;
     }
@@ -91,76 +116,95 @@ export class Race {
 
   start() { this.started = true; this.practice = false; this.time = 0; }
 
-  // input: { lane, run (0..1), jump (bool), crouch (bool), boost (bool) }
-  update(dt, input) {
+  // inputs: mảng (mỗi bé một phần tử) { lane, run (0..1), jump, crouch, boost }
+  update(dt, inputs) {
     const ev = [];
     if (this.started) this.time += dt;
-    const P = this.player;
-    // --- người chơi ---
-    P.lane = clamp(input.lane | 0, -1, 1);
-    let want = MIN_SPEED + (MAX_SPEED - MIN_SPEED) * clamp(input.run, 0, 1);
-    if (input.jump) P.jumpBuf = 0.28;
-    if (P.jumpBuf > 0 && P.y <= 0.01 && P.stumbleT <= 0) {
-      P.vy = JUMP_V; P.jumpBuf = 0; P.slideT = 0; ev.push('jump');
-    }
-    P.jumpBuf -= dt;
-    if (input.crouch) {
-      if (P.y > 0.3) P.vy = Math.min(P.vy, -9); // đang trên không thì đáp nhanh
-      else { if (P.slideT <= 0) ev.push('slide'); P.slideT = Math.max(P.slideT, P.slideT > 0 ? 0.25 : 0.85); }
-    }
-    if (input.boost && !this.practice) {
-      if (this.meter >= 1) { this.meter = 0; P.boostT = 3.2; ev.push('boost'); }
-      else ev.push('needstars');
-    }
-    if (P.slideT > 0) want *= 0.92;
-    this._physics(P, dt, this.started && !P.finished ? want : (P.finished ? Math.max(4, P.speed * 0.98) : want));
+    const duo = this.tracks === 2;
+    // --- các bé ---
+    this.players.forEach((P, i) => {
+      const input = inputs[i] || NO_INPUT;
+      P.lane = clamp(input.lane | 0, -1, 1);
+      let want = MIN_SPEED + (MAX_SPEED - MIN_SPEED) * clamp(input.run, 0, 1);
+      if (input.jump) P.jumpBuf = 0.28;
+      if (P.jumpBuf > 0 && P.y <= 0.01 && P.stumbleT <= 0) {
+        P.vy = this.jumpV; P.jumpBuf = 0; P.slideT = 0; ev.push({ t: 'jump', p: i });
+      }
+      P.jumpBuf -= dt;
+      if (input.crouch) {
+        if (P.y > 0.3) P.vy = Math.min(P.vy, -9); // đang trên không thì đáp nhanh
+        else { if (P.slideT <= 0) ev.push({ t: 'slide', p: i }); P.slideT = Math.max(P.slideT, P.slideT > 0 ? 0.25 : 0.85); }
+      }
+      if (input.boost && !this.practice) {
+        if (P.meter >= 1) { P.meter = 0; P.boostT = 3.2; ev.push({ t: 'boost', p: i }); }
+        else ev.push({ t: 'needstars', p: i });
+      }
+      if (P.slideT > 0) want *= 0.92;
+      if (duo && this.started) {
+        // giữ hai bé chạy gần nhau: bé đi sau được trợ lực, bé dẫn đầu chậm lại một chút
+        const O = this.players[1 - i];
+        if (!O.finished && !P.finished) {
+          const gap = O.d - P.d;
+          if (gap > 1) want *= 1 + clamp((gap - 1) / 8, 0, 0.4);
+          else if (gap < -3) { want *= 1 - clamp((-gap - 3) / 8, 0, 0.45); if (gap < -10) want = Math.min(want, O.speed + 0.3); }
+        }
+      }
+      this._physics(P, dt, this.started && !P.finished ? want : (P.finished ? Math.max(4, P.speed * 0.98) : want));
+    });
 
     // --- đối thủ máy ---
-    for (let i = 1; i < this.racers.length; i++) {
-      const R = this.racers[i];
-      this._ai(R, dt);
-    }
+    for (const R of this.racers) if (!R.isPlayer) this._ai(R, dt);
 
     if (!this.started) return ev;
 
-    // --- va chạm, sao, đệm tăng tốc ---
-    for (let i = 0; i < this.racers.length; i++) {
-      const R = this.racers[i];
-      const bit = 1 << i;
+    // --- va chạm, đệm tăng tốc, bong bóng nâng ---
+    for (const R of this.racers) {
+      const bit = 1 << R.idx;
       for (const o of this.obstacles) {
         if (o.d < R.d - 1) continue;
         if (o.d > R.d + 1) break;
         if (o.hit & bit || Math.abs(o.d - R.d) > 0.75) continue;
         if (o.lane !== FULL && Math.abs(R.x - LANES[o.lane + 1]) > 1.15) continue;
-        const clear = o.type === 'log' ? R.y > 0.42 : o.type === 'bar' ? R.slideT > 0 : false;
+        const clear = o.type === 'log' ? R.y > 0.42 : o.type === 'bar' ? (R.slideT > 0 || R.y > 1.95) : R.y > 2.05;
         if (clear) {
-          if (R.isPlayer && !(o.passed)) { o.passed = true; ev.push('nice'); }
+          if (R.isPlayer && !(o.passed & bit)) { o.passed |= bit; ev.push({ t: 'nice', p: R.track }); }
           continue;
         }
         if (R.invulnT > 0) continue;
-        o.hit |= bit; o.hitT = this.time;
+        o.hit |= bit; o.hitT[R.track] = this.time;
         R.stumbleT = 1.0; R.invulnT = 1.6; R.boostT = 0; R.slideT = 0;
-        if (R.isPlayer) { this.bumps++; ev.push('bump'); }
+        if (R.isPlayer) { R.bumps++; ev.push({ t: 'bump', p: R.track }); }
       }
       for (const p of this.pads) {
         if (Math.abs(p.d - R.d) < 1.2 && Math.abs(R.x - LANES[p.lane + 1]) < 1.1 && !(p.used & bit)) {
-          p.used = (p.used || 0) | bit;
+          p.used |= bit;
           R.boostT = Math.max(R.boostT, 1.6);
-          if (R.isPlayer) ev.push('pad');
+          if (R.isPlayer) ev.push({ t: 'pad', p: R.track });
+        }
+      }
+      for (const b of this.bounces) {
+        if (Math.abs(b.d - R.d) < 1.0 && Math.abs(R.x - LANES[b.lane + 1]) < 1.1 && R.y < 0.3 && !(b.used & bit)) {
+          b.used |= bit; b.popT[R.track] = this.time;
+          R.vy = this.bounceV; R.slideT = 0; R.jumpBuf = 0;
+          if (R.isPlayer) ev.push({ t: 'bounce', p: R.track });
         }
       }
     }
-    for (const s of this.stars) {
-      if (s.d < P.d - 1.2) continue;
-      if (s.d > P.d + 1.2) break;
-      if (s.taken) continue;
-      const cy = P.slideT > 0 ? 0.45 : P.y + 0.8;
-      if (Math.abs(P.x - LANES[s.lane + 1]) < 1.05 && Math.abs(cy - s.h) < 1.0) {
-        s.taken = true; this.starCount++;
-        const before = this.meter;
-        this.meter = Math.min(1, this.meter + 1 / STARS_FOR_BOOST);
-        ev.push({ t: 'star', s });
-        if (before < 1 && this.meter >= 1) ev.push('meterfull');
+    // --- sao ---
+    for (const P of this.players) {
+      const bit = 1 << P.track;
+      for (const s of this.stars) {
+        if (s.d < P.d - 1.2) continue;
+        if (s.d > P.d + 1.2) break;
+        if (s.taken & bit) continue;
+        const cy = P.slideT > 0 ? 0.45 : P.y + 0.8;
+        if (Math.abs(P.x - LANES[s.lane + 1]) < 1.05 && Math.abs(cy - s.h) < 1.0) {
+          s.taken |= bit; P.starCount++;
+          const before = P.meter;
+          P.meter = Math.min(1, P.meter + 1 / STARS_FOR_BOOST);
+          ev.push({ t: 'star', p: P.track, s });
+          if (before < 1 && P.meter >= 1) ev.push({ t: 'meterfull', p: P.track });
+        }
       }
     }
     // --- về đích ---
@@ -168,7 +212,7 @@ export class Race {
       if (!R.finished && R.d >= this.length) {
         R.finished = true;
         R.finishTime = this.time - (R.d - this.length) / Math.max(1, R.speed);
-        if (R.isPlayer) ev.push('finish');
+        if (R.isPlayer) ev.push({ t: 'finish', p: R.track });
       }
     }
     return ev;
@@ -182,7 +226,7 @@ export class Race {
     const nx = damp(R.x, LANES[R.lane + 1], 11, dt);
     R.laneV = (nx - R.x) / Math.max(dt, 1e-3);
     R.x = nx;
-    R.vy -= GRAV * dt;
+    R.vy -= this.grav * dt;
     R.y += R.vy * dt;
     if (R.y <= 0) { R.y = 0; R.vy = 0; }
     R.slideT -= dt; R.stumbleT -= dt; R.invulnT -= dt; R.boostT -= dt;
@@ -191,7 +235,7 @@ export class Race {
   _ai(R, dt) {
     const ai = R.ai;
     if (this.practice || !this.started) { this._physics(R, dt, 0); return; }
-    const P = this.player;
+    const P = this.players[R.track] || this.player;
     const gap = P.d - R.d;
     let want = ai.base * (1 + clamp(gap / 70, -0.3, 0.25)) * (1 + 0.06 * Math.sin(this.time * ai.wob + ai.ph));
     if (P.finished) want = ai.base;
@@ -213,7 +257,7 @@ export class Race {
     }
     if (o && ai.ok) {
       const dist = o.d - R.d;
-      if (o.type === 'log' && dist < 1.6 + R.speed * 0.33 && R.y <= 0.01) { R.vy = JUMP_V; R.slideT = 0; }
+      if (o.type === 'log' && dist < 1.2 + R.speed * this.airT * 0.5 && R.y <= 0.01) { R.vy = this.jumpV; R.slideT = 0; }
       if (o.type === 'bar' && dist < 2.4 + R.speed * 0.12) R.slideT = Math.max(R.slideT, 0.5);
       if (o.type === 'box' && dist < 12) R.lane = ai.dodge;
     }
@@ -227,8 +271,7 @@ export class Race {
     this._physics(R, dt, want);
   }
 
-  rank() {
-    const P = this.player;
+  rank(P = this.player) {
     let r = 1;
     for (const R of this.racers) {
       if (R === P) continue;
@@ -237,6 +280,8 @@ export class Race {
     }
     return r;
   }
+
+  get allPlayersFinished() { return this.players.every((p) => p.finished); }
 
   // Thứ hạng cuối: ai chưa về đích thì ước tính thời gian về
   results() {

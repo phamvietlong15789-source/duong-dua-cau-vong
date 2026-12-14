@@ -1,6 +1,6 @@
 // Nhân vật dễ thương tự thiết kế (dựng từ khối 3D) + nhân vật từ ảnh tải lên (dạng sticker)
 import * as THREE from 'three';
-import { toon, outlineMat, bendMaterial, starGeometry, blobTexture, textTexture } from './materials.js';
+import { toon, glass, outlineMat, bendMaterial, starGeometry, blobTexture, textTexture } from './materials.js';
 import { clamp, damp } from '../shared/util.js';
 
 export const CHARACTERS = [
@@ -19,6 +19,7 @@ const CONE = new THREE.ConeGeometry(1, 1, 14);
 const SMILE = new THREE.TorusGeometry(0.055, 0.017, 6, 14, Math.PI);
 const TOOTH = new THREE.BoxGeometry(0.1, 0.07, 0.03);
 const SHADOW = new THREE.PlaneGeometry(1.3, 1.3);
+const RIM = new THREE.TorusGeometry(0.34, 0.05, 6, 18);
 let shadowMat = null;
 
 // Viền trắng kiểu sticker quanh ảnh nhân vật
@@ -155,6 +156,26 @@ export class Character {
       add(tail, CONE, def.color, [0, -0.08, -0.3], [0.17, 0.62, 0.17], [-1.85, 0, 0], 1.12);
     }
 
+    // mũ kính tròn (đội khi xuống Đại Dương hoặc lên Vũ Trụ)
+    const helm = new THREE.Group();
+    const tall = def.kind === 'bunny';
+    const dome = new THREE.Mesh(SPH, glass(0xdff6ff, 0.22));
+    dome.scale.set(0.6, tall ? 0.9 : 0.6, 0.6);
+    dome.position.y = tall ? 0.27 : 0.03;
+    helm.add(dome);
+    const shine = new THREE.Mesh(SPH, glass(0xffffff, 0.6));
+    shine.scale.set(0.09, 0.17, 0.04);
+    shine.position.set(0.3, 0.3, 0.44);
+    shine.rotation.z = -0.5;
+    helm.add(shine);
+    const rim = new THREE.Mesh(RIM, toon(0xffffff));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.36;
+    helm.add(rim);
+    helm.visible = false;
+    head.add(helm);
+    this.helmet = helm;
+
     // tay chân + giày thể thao
     this.arms = [];
     this.legs = [];
@@ -233,9 +254,15 @@ export class Character {
     this.tag = sp;
   }
 
-  setMarker(on) {
-    if (on && !this.marker) {
-      const m = new THREE.Mesh(CONE, toon(0xffd23f));
+  setGear(themeId) {
+    if (this.helmet) this.helmet.visible = themeId === 'ocean' || themeId === 'space';
+  }
+
+  setMarker(on, color = 0xffd23f) {
+    if (on && (!this.marker || this.markerColor !== color)) {
+      if (this.marker) this.root.remove(this.marker);
+      this.markerColor = color;
+      const m = new THREE.Mesh(CONE, toon(color));
       m.scale.set(0.16, 0.26, 0.16);
       m.rotation.x = Math.PI;
       const o = new THREE.Mesh(CONE, outlineMat);

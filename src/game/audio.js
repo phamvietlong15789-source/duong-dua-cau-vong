@@ -10,6 +10,22 @@ const SONGS = {
     bass: [48, 43, 45, 41],
     lead: 'square', leadVol: 0.07, drums: true,
   },
+  // Đại Dương: nhịp nhàng như sóng (Fa trưởng ngũ cung)
+  ocean: {
+    bpm: 116,
+    melody: [65, 69, 72, 74, 72, 69, 65, 0, 67, 70, 74, 77, 74, 70, 67, 0, 69, 72, 77, 81, 77, 72, 69, 0, 72, 74, 77, 74, 72, 69, 67, 0,
+      77, 74, 72, 69, 72, 74, 77, 0, 79, 77, 74, 70, 74, 77, 79, 0, 81, 77, 72, 69, 72, 77, 81, 0, 79, 77, 74, 72, 69, 67, 65, 0],
+    bass: [41, 46, 41, 48, 41, 46, 45, 48],
+    lead: 'triangle', leadVol: 0.11, drums: true,
+  },
+  // Vũ Trụ: hợp âm rải lấp lánh (La thứ)
+  space: {
+    bpm: 126,
+    melody: [69, 76, 81, 76, 84, 81, 76, 72, 65, 72, 77, 72, 81, 77, 72, 69, 72, 79, 84, 79, 88, 84, 79, 76, 67, 74, 79, 74, 83, 79, 74, 71,
+      81, 0, 84, 0, 88, 84, 81, 76, 77, 0, 81, 0, 84, 81, 77, 72, 84, 0, 88, 0, 91, 88, 84, 79, 83, 0, 79, 0, 74, 79, 83, 86],
+    bass: [45, 41, 48, 43],
+    lead: 'sine', leadVol: 0.13, drums: true,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -99,6 +115,10 @@ export class Sound {
         this.noise(0.7, { vol: 0.12, freq: 3000, q: 0.7 });
         break;
       case 'pad': this.tone(400, 0.45, { type: 'sawtooth', vol: 0.08, slide: 900 }); break;
+      case 'bounce':
+        this.tone(240, 0.5, { vol: 0.3, slide: 760 });
+        [0, 0.07, 0.15, 0.24].forEach((d, i) => this.tone(900 + i * 260, 0.07, { vol: 0.12, slide: 300, delay: d }));
+        break;
       case 'count': this.tone(660, 0.2, { type: 'square', vol: 0.12 }); break;
       case 'go':
         this.tone(988, 0.5, { type: 'square', vol: 0.12 });
