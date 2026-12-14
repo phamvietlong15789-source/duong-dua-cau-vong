@@ -304,6 +304,7 @@ function onPhoneStatus(s) {
       $('phone-next').disabled = true;
     }
   }
+  if (s === 'pairing') setStatus('phone-status', 'Đã thấy điện thoại, đang nối… (hai thiết bị nên dùng chung một mạng Wi-Fi)');
   if (s === 'waiting' && app.wasConnected) { app.wasConnected = false; ui.toast('Mất kết nối điện thoại — mở lại trang trên điện thoại để nối lại.', 4000); }
   if (s === 'connected') {
     app.wasConnected = true;

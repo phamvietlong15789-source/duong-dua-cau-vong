@@ -48,14 +48,17 @@ async function start() {
   $('v-start').hidden = true;
   $('v-live').hidden = false;
   link = new ControllerLink({ code, onMessage, onStatus });
-  link.connect();
   requestWake();
   $('load').hidden = false;
   const loading = detector.load((f) => { $('bar').style.width = Math.round(f * 100) + '%'; });
-  try {
-    await detector.startCamera($('video'), facing);
-  } catch (e) {
-    $('load-t').textContent = cameraErrorText(e);
+  loading.catch(() => {});
+  // Mở camera TRƯỚC rồi mới nối với TV: sau khi được cấp quyền camera, trình duyệt mới cho
+  // hai thiết bị thấy địa chỉ mạng nội bộ của nhau, nhờ đó nối trực tiếp qua Wi-Fi ổn định hơn.
+  let camErr = null;
+  try { await detector.startCamera($('video'), facing); } catch (e) { camErr = e; }
+  link.connect();
+  if (camErr) {
+    $('load-t').textContent = cameraErrorText(camErr);
     $('bar').parentElement.hidden = true;
     return;
   }
@@ -73,6 +76,7 @@ function onStatus(s) {
   else if (s === 'notfound') { pill('s-tv', 'Không thấy TV với mã này — kiểm tra lại mã', 'err'); pill('pill', 'Chưa kết nối', 'err'); }
   else if (s === 'lost') { pill('s-tv', 'Mất kết nối, đang thử lại…', 'err'); pill('pill', 'Đang thử lại', 'err'); }
   else if (s === 'neterror') { pill('s-tv', 'Lỗi mạng, đang thử lại…', 'err'); pill('pill', 'Lỗi mạng', 'err'); }
+  else if (s === 'slow') { pill('s-tv', 'Chưa nối được — điện thoại và TV nên dùng chung Wi-Fi. Đang thử lại…', 'err'); pill('pill', 'Đang thử lại', 'err'); }
 }
 
 function onMessage(m) {
