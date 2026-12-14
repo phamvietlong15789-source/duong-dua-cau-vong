@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Điện thoại làm camera · Đường Đua Cầu Vồng</title>
+<meta name="theme-color" content="#4fb0ff">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:'Baloo 2';font-weight:600;font-display:swap;src:url(fonts/baloo-2-vietnamese-600-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Baloo 2';font-weight:600;font-display:swap;src:url(fonts/baloo-2-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Baloo 2';font-weight:600;font-display:swap;src:url(fonts/baloo-2-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Baloo 2';font-weight:800;font-display:swap;src:url(fonts/baloo-2-vietnamese-800-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Baloo 2';font-weight:800;font-display:swap;src:url(fonts/baloo-2-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Baloo 2';font-weight:800;font-display:swap;src:url(fonts/baloo-2-latin-ext-800-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--ink:#3a2350;--pink:#ff5c8a;--blue:#3d8bfd;--green:#35c46a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:linear-gradient(#4fb0ff,#9fd8ff 55%,#ffe3f0);color:var(--ink);font:600 16px/1.4 'Baloo 2',system-ui,sans-serif;padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.logo{font-weight:800;font-size:20px;color:#fff;line-height:1.2;text-shadow:1px 0 0 var(--ink),-1px 0 0 var(--ink),0 1px 0 var(--ink),0 -1px 0 var(--ink),0 2px 0 var(--ink)}
+.logo b{padding-top:.15em;text-shadow:none;background:linear-gradient(90deg,#ff5c5c,#ffa53d,#ffd23f,#4fcf70,#3d8bfd,#9b5de5);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:3px 12px;font-weight:800;font-size:14px;box-shadow:0 3px 0 rgba(58,35,80,.12)}
+.pill.ok{background:#dcfbe6;color:#16753a}.pill.err{background:#ffe1ea;color:#b4234f}
+.card{background:#fffdf8;border:4px solid #fff;border-radius:22px;box-shadow:0 5px 0 rgba(58,35,80,.12),0 12px 26px rgba(58,35,80,.22);padding:18px}
+h1{font:800 26px/1.15 'Baloo 2',sans-serif;margin:0 0 8px}
+p{margin:0 0 12px}
+label{display:block;font-weight:800;margin:6px 0 14px}
+input[type=text]{display:block;width:100%;margin-top:6px;font:800 30px 'Baloo 2',sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center;padding:8px;border-radius:16px;border:3px solid #e3d6f0;background:#fff;color:var(--pink)}
+.btn{--c:var(--blue);--d:#2563c9;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:800 18px/1.1 'Baloo 2',sans-serif;padding:11px 16px 9px;color:#fff;background:var(--c);border:3px solid #fff;border-radius:999px;box-shadow:0 4px 0 var(--d);cursor:pointer;min-height:48px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--d)}
+.btn:disabled{opacity:.45}
+.btn svg{width:22px;height:22px}
+.pink{--c:var(--pink);--d:#d63a6b}.green{--c:var(--green);--d:#23964d}.ghost{--c:#fff;--d:#e3d6f0;color:var(--ink)}
+.xl{width:100%;font-size:24px;min-height:60px}
+.err{color:#b4234f;font-weight:800;margin:10px 0 0}
+.err:empty{display:none}
+.priv{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#6f5a86;margin:12px 0 0}
+.priv svg{flex:none;width:20px;height:20px;color:var(--green)}
+.cam{position:relative;border-radius:20px;overflow:hidden;border:4px solid #fff;background:#2a1f3d;aspect-ratio:3/4;max-height:58vh;margin:0 auto;box-shadow:0 8px 20px rgba(58,35,80,.25)}
+@media (orientation:landscape){.cam{aspect-ratio:4/3;max-height:62vh}.live{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}}
+.cam canvas{width:100%;height:100%;display:block}
+.hint{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(255,255,255,.93);border-radius:14px;padding:6px 10px;font-weight:800;text-align:center}
+.hint:empty{display:none}
+.load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(42,31,61,.75);color:#fff;font-weight:800;text-align:center;padding:16px}
+.load[hidden]{display:none}
+.bar{width:80%;height:14px;border-radius:9px;background:rgba(255,255,255,.3);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5c5c,#ffa53d,#ffd23f,#4fcf70,#3d8bfd,#9b5de5);transition:width .2s}
+.state{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,56px);gap:6px;justify-content:center;margin:6px 0 10px}
+.pad .btn{min-height:0;padding:0;font-size:16px}
+.pad .ok{grid-column:2;grid-row:2;border-radius:50%}
+.pad .up{grid-column:2;grid-row:1}.pad .down{grid-column:2;grid-row:3}.pad .left{grid-column:1;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.pad .back{grid-column:1;grid-row:3;font-size:13px}.pad .pause{grid-column:3;grid-row:3;font-size:13px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tools .btn{font-size:14px;padding:8px 6px;flex-direction:column;gap:2px;border-radius:16px;min-height:62px;white-space:normal;text-align:center;line-height:1.1}
+.tip{font-size:14px;color:#3a2350;background:rgba(255,255,255,.8);border-radius:14px;padding:8px 12px;margin:12px 0 0}
+.modal{position:fixed;inset:0;background:rgba(58,35,80,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal[hidden]{display:none}
+.modal img{display:block;max-width:100%;max-height:40vh;margin:0 auto 10px;border-radius:14px;background:repeating-conic-gradient(#f3ecfa 0 25%,#fff 0 50%) 0 0/16px 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-weight:800;padding:8px 16px;border-radius:999px;opacity:0;transition:.25s;max-width:92vw;text-align:center;z-index:9}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+</style>
+</head>
+<body>
+<header><div class="logo">Đường Đua <b>Cầu Vồng</b></div><span class="pill" id="pill">Chưa kết nối</span></header>
+
+<section id="v-start" class="card">
+  <h1>Điện thoại làm camera</h1>
+  <p>Điện thoại sẽ nhận diện động tác của bé (chạy, nhảy, nghiêng, ngồi) và gửi lệnh sang TV.</p>
+  <label>Mã đang hiện trên TV<input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="ABC 234"></label>
+  <button class="btn pink xl" id="go">Bắt đầu</button>
+  <p class="err" id="err"></p>
+  <p class="priv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Hình ảnh camera chỉ xử lý ngay trên điện thoại này, không gửi đi đâu. Chỉ có lệnh điều khiển được gửi sang TV.</p>
+</section>
+
+<section id="v-live" class="live" hidden>
+  <div>
+    <div class="cam"><canvas id="cv" width="480" height="640"></canvas><div class="hint" id="hint"></div>
+      <div class="load" id="load"><span id="load-t">Đang tải bộ nhận diện chuyển động…</span><div class="bar"><i id="bar"></i></div></div>
+    </div>
+    <div class="state"><span class="pill" id="s-tv">TV: đang kết nối…</span><span class="pill" id="s-kid">Chưa thấy bé</span></div>
+  </div>
+  <div>
+    <div class="pad" aria-label="Điều khiển menu trên TV">
+      <button class="btn ghost up" data-k="up" aria-label="Lên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></button>
+      <button class="btn ghost left" data-k="left" aria-label="Trái"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="btn pink ok" data-k="ok">OK</button>
+      <button class="btn ghost right" data-k="right" aria-label="Phải"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="btn ghost down" data-k="down" aria-label="Xuống"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>
+      <button class="btn ghost back" data-k="back">Quay lại</button>
+      <button class="btn ghost pause" data-k="pause">Tạm dừng</button>
+    </div>
+    <div class="tools">
+      <button class="btn" id="flip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M17.5 3v4h-4M6.5 21v-4h4"/></svg>Đổi camera</button>
+      <button class="btn green" id="calib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M12 10l-5 3M12 10l5 3M12 15l-3 6M12 15l3 6"/></svg>Hiệu chỉnh lại</button>
+      <button class="btn pink" id="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 15l-5-5-8.5 9.5"/></svg>Gửi ảnh nhân vật</button>
+    </div>
+    <p class="tip">Dựng điện thoại trước mặt bé, cách 2–3 m, thấy cả người từ đầu đến chân. Giữ trang này mở trong lúc chơi.</p>
+  </div>
+</section>
+
+<div class="modal" id="m-img" hidden>
+  <div class="card" style="max-width:420px;width:100%">
+    <h1>Gửi nhân vật sang TV</h1>
+    <img id="img-prev" alt="Ảnh nhân vật">
+    <label>Tên nhân vật<input type="text" id="img-name" maxlength="16" value="Bạn Mới" style="font-size:20px;letter-spacing:0;text-transform:none;color:var(--ink)"></label>
+    <div class="row">
+      <button class="btn green" id="img-send">Gửi sang TV</button>
+      <button class="btn ghost" id="img-bg">Giữ nền ảnh</button>
+      <button class="btn ghost" id="img-cancel">Huỷ</button>
+    </div>
+  </div>
+</div>
+<video id="video" playsinline muted></video>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/controller.js"></script>
+</body>
+</html>
