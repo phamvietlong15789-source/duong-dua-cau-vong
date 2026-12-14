@@ -5,9 +5,10 @@ import { World, LANES, THEMES, THEME_IDS } from './game/world.js';
 import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
 import { Race } from './game/race.js';
 import { Dance, MOVES } from './game/dance.js';
+import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
 import { RaceView } from './game/raceview.js';
 import { Particles } from './game/fx.js';
-import { setTier } from './game/materials.js';
+import { setTier, soft, gloss } from './game/materials.js';
 import { Sound } from './game/audio.js';
 import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
@@ -97,8 +98,9 @@ const app = {
   sync: [true, true], lastJump: [0, 0], lastBoost: [0, 0],
   chars: [], charSel: [0, 1], pickSlot: 0, charCache: new Map(),
   race: null, racers: [], prep: null, countT: 0, lastSec: 0, finishT: 0, doneT: 0, pauseReason: null,
-  absentT: 0, backT: 0, stepsAtStart: [0, 0], time: 0, shake: 0, tutDone: false, upload: null, cheerT: 0,
+  absentT: 0, backT: 0, stepsAtStart: [0, 0], time: 0, shake: 0, upload: null, cheerT: 0,
   dance: null, kidChars: [], backChars: [], kidFx: [], danceT: 0, danceRun: false, danceEndT: 0,
+  tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
 const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false });
@@ -201,7 +203,7 @@ function go(name, opts) {
   ui.show(name, opts);
   document.body.classList.toggle('posebox', camMode());
   host.send({ t: 'screen', s: name });
-  if (['title', 'control', 'settings', 'help', 'chars', 'worlds', 'results'].includes(name)) sound.startMusic('menu');
+  if (['title', 'control', 'settings', 'help', 'chars', 'worlds', 'results', 'tut'].includes(name)) sound.startMusic('menu');
 }
 
 function goHome() {
@@ -470,7 +472,7 @@ function onPhoneMsg(m) {
     host.send({ t: 'sens', v: settings.sens });
     host.send({ t: 'players', n: nPlayers() });
     host.send({ t: 'screen', s: app.screen });
-    if (app.screen === 'prep') host.send({ t: 'calib' });
+    if (app.screen === 'prep' || app.screen === 'tut') host.send({ t: 'calib' });
     ui.toast('Điện thoại đã kết nối!');
     return;
   }
@@ -607,15 +609,27 @@ function modeReady() {
   if (app.mode === 'phone') return host.connected;
   return false;
 }
+// Bấm “Chơi ngay” (hoặc “Tập động tác”): chuẩn bị cách điều khiển, rồi tập động tác (nếu cần) và chọn màn chơi
+function startPlay(tut) {
+  app.flow = 'play';
+  if (tut) app.tutReq = true;
+  if (modeReady()) afterControls();
+  else if (app.mode === 'phone') { go('phone'); if (!host.peer) startHost(); }
+  else if (app.mode === 'local') { go('camera'); startLocal(); }
+  else go('control', { focus: storage.get('ddcv.mode', '') ? `[data-act=mode-${storage.get('ddcv.mode', '')}]` : undefined });
+}
+// Điều khiển đã sẵn sàng: lần chơi đầu sau khi mở game (hoặc khi bấm “Tập động tác”) thì vào màn tập trước
+function afterControls() {
+  const want = app.tutReq || (settings.tutorial === '1' && !app.tutSeen[app.mode]);
+  app.tutReq = false;
+  if (want) startTut(); else gotoWorlds();
+}
 function act(a, el) {
   switch (a) {
-    case 'play':
-      app.flow = 'play';
-      if (modeReady()) gotoWorlds();
-      else if (app.mode === 'phone') { go('phone'); if (!host.peer) startHost(); }
-      else if (app.mode === 'local') { go('camera'); startLocal(); }
-      else go('control', { focus: storage.get('ddcv.mode', '') ? `[data-act=mode-${storage.get('ddcv.mode', '')}]` : undefined });
-      break;
+    case 'play': startPlay(false); break;
+    case 'tut': startPlay(true); break; // nút “Tập động tác”: tập xong thì sang chọn màn chơi
+    case 'tut-next': tutNext(true); break;
+    case 'tut-skip': case 'tut-go': gotoWorlds(); break;
     case 'worlds': app.flow = 'play'; gotoWorlds(); break;
     case 'world':
       chooseWorld(el.dataset.w, true);
@@ -635,8 +649,8 @@ function act(a, el) {
       if (PREVIEW) break;
       if (app.mode !== 'local' || !detector.video) { setMode('local'); go('camera'); startLocal(); } else go('camera');
       break;
-    case 'mode-keys': setMode('keys'); go('keys'); break;
-    case 'ctl-next': if (app.flow === 'play') gotoWorlds(); else goHome(); break;
+    case 'mode-keys': setMode('keys'); if (!app.tutReq) app.tutSeen.keys = true; go('keys'); break; // vừa xem bảng phím rồi
+    case 'ctl-next': if (app.flow === 'play') afterControls(); else goHome(); break;
     case 'phone-retry': startHost(); break;
     case 'cam-retry': setMode('local'); startLocal(); break;
     case 'char-prev': cycleChar(-1); break;
@@ -717,15 +731,8 @@ function setSetting(key, v) {
 }
 
 // ---------------- Tập thử & hiệu chỉnh ----------------
-const STEPS = [
-  { id: 'stand', icon: 'stand', title: 'Đứng thẳng, nhìn vào màn hình', sub: 'Đứng yên một chút để máy nhận ra bé nhé', min: 1.4, check: (c) => c.calibrated && c.present, prog: (c) => c.calibProgress },
-  { id: 'run', icon: 'run', title: 'Chạy tại chỗ thật nhanh!', sub: 'Nhấc gối lên cao, đánh tay thật mạnh', check: (c, s, dt) => (s.acc = (s.acc || 0) + (c.run > 0.45 ? dt : 0)) > 1.2, prog: (c, s) => (s.acc || 0) / 1.2 },
-  { id: 'left', icon: 'leanL', title: 'Nghiêng sang TRÁI', sub: 'Hoặc bước một bước sang trái', check: (c) => c.lane === -1 },
-  { id: 'right', icon: 'leanR', title: 'Nghiêng sang PHẢI', sub: 'Hoặc bước một bước sang phải', check: (c) => c.lane === 1 },
-  { id: 'jump', icon: 'jump', title: 'Bật NHẢY thật cao!', sub: 'Để nhảy qua vật cản thấp', check: (c, s) => c.jumpSeq > s.j0 },
-  { id: 'crouch', icon: 'crouch', title: 'NGỒI xổm xuống!', sub: 'Để chui qua cổng', check: (c) => c.crouch },
-  { id: 'hands', icon: 'hands', title: 'Giơ 2 TAY lên cao!', sub: 'Để tăng tốc khi gom đủ sao', check: (c, s) => c.boostSeq > s.b0 },
-];
+// Trước mỗi lượt chơi chỉ còn bước đứng thẳng để máy hiệu chỉnh; các động tác khác bé tập ở màn “Tập động tác”
+const STEPS = TUT_STEPS.slice(0, 1);
 const PRAISE = ['Giỏi quá!', 'Tuyệt vời!', 'Đúng rồi!', 'Siêu ghê!', 'Chuẩn luôn!'];
 const HINTS = {
   noperson: 'Bé ơi, đứng vào trước camera nhé!',
@@ -773,7 +780,7 @@ function setupRace() {
 function startPrep(quick) {
   const stage = !!theme().stage;
   if (stage) setupDance(); else setupRace();
-  const steps = !camMode() ? [] : (!stage && settings.tutorial === '1' && !quick && !app.tutDone ? STEPS : STEPS.slice(0, 1));
+  const steps = camMode() ? STEPS : [];
   app.prep = { steps, i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false] };
   app.countT = 0;
   if (!steps.length) { startCountdown(); return; }
@@ -839,10 +846,8 @@ function updatePrep(dt) {
 function nextStep() {
   const p = app.prep;
   p.i++; p.t = 0; p.s = [{}, {}]; p.ok = [false, false];
-  if (p.i >= p.steps.length) {
-    if (p.steps.length > 1) app.tutDone = true;
-    startCountdown();
-  } else renderCoach();
+  if (p.i >= p.steps.length) startCountdown();
+  else renderCoach();
 }
 function skipPrep() {
   if (!app.prep) return;
@@ -1518,6 +1523,255 @@ function updateDanceEnd(dt) {
   if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 7, y: 6, z: -1, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
 }
 
+// ================= Màn Tập động tác =================
+// Bạn thú làm mẫu từng động tác (kèm hình que mẫu), nhân vật của bé bắt chước bé, máy chấm từng động tác;
+// tập xong (hoặc bỏ qua) thì sang chọn màn chơi. Chơi bằng bàn phím: chỉ hiện bảng phím.
+const KEY_ROWS = [
+  { m: 'lr', icon: 'leanL', t: 'Nghiêng · đổi làn', k1: '◀ ▶', k2: ['A D', '◀ ▶'] },
+  { m: 'jump', icon: 'jump', t: 'Bật nhảy', k1: '▲', k2: ['W', '▲'] },
+  { m: 'crouch', icon: 'crouch', t: 'Ngồi xổm · chui cổng', k1: '▼', k2: ['S', '▼'] },
+  { m: 'hands', icon: 'hands', t: 'Giơ tay · tăng tốc', k1: 'OK', k2: ['E', 'Enter'] },
+  { m: 'run', icon: 'run', t: 'Chạy', note: 'Tự chạy khi đua · bấm liên tục khi nhảy múa' },
+];
+const KEY_ROW_OF = { left: 'lr', right: 'lr', jump: 'jump', crouch: 'crouch', hands: 'hands', run: 'run' };
+const kbds = (s) => s.split(' ').map((x) => `<kbd>${esc(x)}</kbd>`).join('');
+
+function startTut() {
+  const keysMode = app.mode === 'keys';
+  app.flow = 'play';
+  app.tutSeen[app.mode] = true;
+  app.tut = {
+    keys: keysMode, n: keysMode ? 0 : nPlayers(), phase: keysMode ? 'keys' : 'steps',
+    i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false], res: TUT_STEPS.map(() => [false, false]),
+    endT: 0, demoT: 0, cheer: [0, 0], fx: [{ hop: 0, hopV: 0 }, { hop: 0, hopV: 0 }], sub: null, tip: null, cap: '', krow: '',
+  };
+  setupTutScene();
+  document.body.dataset.tut = app.tut.phase;
+  if (keysMode) renderTutKeys();
+  else { requestCalibration(); renderTutStep(); }
+  go('tut', { focus: keysMode ? '.tut-keys [data-act=tut-go]' : '[data-act=tut-next]' });
+}
+
+function setupTutScene() {
+  const U = app.tut, duo = U.n === 2;
+  clearStage();
+  applyWorld();
+  view.clear();
+  if (view.start) view.start.visible = false;
+  const kidDefs = [];
+  for (let i = 0; i < U.n; i++) kidDefs.push(app.chars[app.charSel[i]]);
+  // bạn làm mẫu: một bạn thú khác với nhân vật của bé
+  const demoDef = ['gau', 'khung', 'tho', 'meo'].map((id) => CHARACTERS.find((c) => c.id === id)).find((d) => d && !kidDefs.includes(d)) || CHARACTERS[0];
+  U.demo = charObj(demoDef, '#td');
+  U.demo.setFacing('camera'); U.demo.setMarker(false); U.demo.setTag(null);
+  U.demo.root.rotation.y = 0;
+  stage.add(U.demo.root);
+  U.podium = null;
+  if (duo) { // 2 bé: bạn làm mẫu đứng trên bục ở giữa, phía sau
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.32, 40), soft(0xff8a1c));
+    base.position.y = 0.16;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.05, 40), gloss(0xffd23f));
+    top.position.y = 0.33;
+    g.add(base, top);
+    g.position.set(0, 0, -3);
+    stage.add(g);
+    U.podium = g;
+  }
+  U.kids = kidDefs.map((def, i) => {
+    const ch = charObj(def, '#t' + i);
+    ch.setFacing('camera'); ch.setTag(null); ch.setMarker(duo, PCOLOR[i]);
+    ch.root.rotation.y = 0;
+    stage.add(ch.root);
+    return ch;
+  });
+  app.scene = 'tut';
+  sparkle.clear(); puffs.clear(); confetti.clear();
+}
+
+function renderTutStep() {
+  const U = app.tut, st = TUT_STEPS[U.i];
+  $('tut-card').classList.remove('done');
+  $('tut-ic').innerHTML = ICONS[st.icon];
+  $('tut-n').textContent = `Động tác ${U.i + 1}/${TUT_STEPS.length} · ${st.use}`;
+  $('tut-title').textContent = st.title;
+  setTutSub(st.sub, false);
+  $('tut-bar').style.width = '0%';
+  for (const i of [0, 1]) $('tw' + i).classList.remove('ok');
+  $('tut-steps').innerHTML = TUT_STEPS.map((x, k) => {
+    const cls = k < U.i ? (U.res[k].slice(0, U.n).every(Boolean) ? 'ok' : 'miss') : k === U.i ? 'on' : '';
+    return `<i class="${cls}">${ICONS[x.icon]}</i>`;
+  }).join('');
+  $('tut-me-l').textContent = U.n === 2 ? 'Hai bé' : 'Bé';
+  U.demoT = 0;
+}
+
+function setTutSub(text, tip) {
+  const U = app.tut;
+  if (U.sub === text && U.tip === tip) return;
+  U.sub = text; U.tip = tip;
+  const el = $('tut-sub');
+  el.textContent = text;
+  el.classList.toggle('tip', tip);
+}
+
+function tutPraise(text) {
+  const el = $('tut-praise');
+  el.textContent = text;
+  el.classList.remove('on');
+  void el.offsetWidth; // chạy lại hiệu ứng
+  el.classList.add('on');
+}
+
+// chấm động tác đang tập
+function updateTut(dt) {
+  const U = app.tut;
+  if (!U || U.phase !== 'steps') return;
+  if (U.doneT > 0) { U.doneT -= dt; if (U.doneT <= 0) tutNext(false); return; }
+  const st = TUT_STEPS[U.i], n = U.n;
+  const cs = app.ctls.slice(0, n);
+  const here = cs.every((c) => c.present);
+  if (here || st.id === 'stand') U.t += dt; // bé chưa đứng vào khung hình thì chưa tính giờ
+  let all = true, prog = 0;
+  for (let i = 0; i < n; i++) {
+    const c = app.ctls[i];
+    if (!U.s[i].init) U.s[i] = { init: true, j0: c.jumpSeq, b0: c.boostSeq };
+    const pass = U.t > (st.min || 0.4) && st.check(c, U.s[i], dt);
+    if (st.id === 'stand') U.ok[i] = pass;
+    else if (pass && !U.ok[i]) { U.ok[i] = true; U.cheer[i] = 0.9; if (n === 2) sound.play('select'); }
+    $('tw' + i).classList.toggle('ok', U.ok[i]);
+    prog += U.ok[i] ? 1 : (st.prog ? clamp(st.prog(c, U.s[i], app.pts[i]), 0, 1) : 0);
+    if (!U.ok[i]) all = false;
+  }
+  $('tut-bar').style.width = Math.round((all ? 1 : prog / n) * 100) + '%';
+  let sub = st.sub, tip = false;
+  if (!here) { sub = n === 2 ? HINT_DUO : HINTS.noperson; tip = true; }
+  else if (st.id === 'stand') { const bad = cs.find((c) => HINTS[c.hint]); if (bad) { sub = HINTS[bad.hint]; tip = true; } }
+  else if (U.t > 6 && st.tip) { sub = st.tip; tip = true; } // làm mãi chưa được: hiện mẹo
+  if (all) {
+    for (let i = 0; i < n; i++) U.res[U.i][i] = true;
+    U.doneT = 1.2;
+    $('tut-card').classList.add('done');
+    tutPraise(pick(PRAISE));
+    sound.play('good');
+    U.kids.forEach((ch, i) => {
+      U.cheer[i] = 1.1;
+      const q = ch.root.position;
+      sparkle.emit(18, { x: q.x, y: 1.4, z: q.z, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: theme().sparkle });
+    });
+  } else if (st.id !== 'stand' && U.t > 14) { // vẫn chưa được: động viên rồi sang động tác tiếp
+    for (let i = 0; i < n; i++) U.res[U.i][i] = U.ok[i];
+    U.doneT = 1.8;
+    sub = 'Không sao đâu, mình tập động tác tiếp nhé!'; tip = true;
+  }
+  setTutSub(sub, tip);
+}
+
+function tutNext(manual) {
+  const U = app.tut;
+  if (!U || U.phase !== 'steps') return;
+  if (manual) for (let i = 0; i < U.n; i++) U.res[U.i][i] = U.res[U.i][i] || U.ok[i];
+  U.i++; U.t = 0; U.doneT = 0; U.s = [{}, {}]; U.ok = [false, false];
+  if (U.i >= TUT_STEPS.length) finishTut(); else renderTutStep();
+}
+
+function finishTut() {
+  const U = app.tut, n = U.n, total = TUT_STEPS.length;
+  U.phase = 'done';
+  U.endT = 0;
+  document.body.dataset.tut = 'done';
+  const cnt = [0, 1].map((i) => U.res.filter((r) => r[i]).length);
+  $('tut-list').innerHTML = TUT_STEPS.map((x, k) => `<i class="${U.res[k].slice(0, n).every(Boolean) ? 'ok' : ''}">${ICONS[x.icon]}</i>`).join('');
+  $('tut-done-t').textContent = n === 2 ? 'Hai bé đã sẵn sàng!' : 'Bé đã sẵn sàng!';
+  $('tut-done-s').textContent = n === 2
+    ? `Bé trái làm được ${cnt[0]}/${total}, bé phải ${cnt[1]}/${total} động tác. Mình chọn màn chơi nhé!`
+    : `Bé làm được ${cnt[0]}/${total} động tác. Mình chọn màn chơi nhé!`;
+  sound.play('yay');
+  ui.setFocus(document.querySelector('.tut-done [data-act=tut-go]'), false);
+}
+
+function renderTutKeys() {
+  const duo = nPlayers() === 2;
+  $('tut-ktab').innerHTML = KEY_ROWS.map((r) => {
+    const keys = r.note ? `<small>${esc(r.note)}</small>` : duo ? `<small>Bé trái</small>${kbds(r.k2[0])}<small>Bé phải</small>${kbds(r.k2[1])}` : kbds(r.k1);
+    return `<div data-m="${r.m}"><span class="ic">${ICONS[r.icon]}</span><b>${esc(r.t)}</b><span class="k">${keys}</span></div>`;
+  }).join('');
+}
+
+// hình que mẫu (khung bên trái, cạnh hình que của bé)
+function drawTutDemo(d) {
+  const cv = $('tut-demo'), ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(58,35,80,.25)';
+  ctx.lineWidth = Math.max(2, w / 110);
+  ctx.setLineDash([w / 30, w / 45]);
+  ctx.beginPath(); ctx.moveTo(w * 0.14, h * GROUND_Y); ctx.lineTo(w * 0.86, h * GROUND_Y); ctx.stroke();
+  ctx.restore();
+  if (!d) return;
+  drawSkeleton(ctx, stickPoints(d.q, w / h), BONES, IDX, w, h, { lw: Math.max(4, w / 55), color: '#3a2350', glow: '#ffd23f' });
+  if (d.cap !== app.tut.cap) { app.tut.cap = d.cap; $('tut-cap').textContent = d.cap; }
+}
+
+function updateTutScene(dt) {
+  const U = app.tut;
+  if (!U) return;
+  if (app.screen === 'tut') updateTut(dt);
+  if (!T.holdDemo) U.demoT += dt; // holdDemo: chỉ dùng khi chụp ảnh kiểm thử
+  // bố cục: bạn làm mẫu bên trái, nhân vật của bé bên phải (2 bé: hai bên, bạn làm mẫu đứng bục ở giữa);
+  // hai khung hình que nằm cạnh nhau ở giữa phía dưới
+  const duo = U.n === 2, sw = Math.sin(app.time * 0.2) * 0.12;
+  const D = duo ? 4.4 : 3.9, fov = 50;
+  const half = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * (innerWidth / innerHeight) * D; // nửa bề ngang nhìn thấy
+  const sx = Math.min(2.0, half * 0.64);
+  cam.position.set(sw, 1.49, D);
+  cam.lookAt(sw, 1.49, 0);
+  setFov(fov);
+  if (duo) U.demo.root.position.set(0, 0.35, -3);
+  else U.demo.root.position.set(-sx, 0, 0);
+  U.kids.forEach((ch, i) => ch.root.position.set(duo && i === 0 ? -sx : sx, 0, 0));
+  // bạn thú làm mẫu
+  let id = null, t = U.demoT;
+  if (U.phase === 'steps') id = TUT_STEPS[U.i].id;
+  else if (U.phase === 'keys') {
+    id = KEY_DEMO[Math.floor(U.demoT / KEY_SLOT) % KEY_DEMO.length];
+    t = U.demoT % KEY_SLOT;
+    const row = KEY_ROW_OF[id];
+    if (row !== U.krow) {
+      U.krow = row;
+      for (const el of document.querySelectorAll('#tut-ktab > div')) el.classList.toggle('on', el.dataset.m === row);
+    }
+  }
+  const d = id ? demoFrame(id, t) : null;
+  U.demo.root.position.y += d ? d.y : 0;
+  // quay mặt về phía người xem (khi chạy thì quay nghiêng để thấy rõ gối và tay)
+  const faceYaw = (ch) => Math.atan2(cam.position.x - ch.root.position.x, cam.position.z - ch.root.position.z);
+  const dyaw = faceYaw(U.demo) + (id === 'run' ? 0.65 : 0);
+  U.demo.animate(dt, Object.assign(d ? d.anim : { mode: 'clap' }, { yaw: dyaw }));
+  if (!U.keys && app.screen === 'tut') drawTutDemo(d);
+  // nhân vật của bé bắt chước bé: giơ tay, nghiêng, ngồi, bật nhảy, chạy
+  U.kids.forEach((ch, i) => {
+    const c = danceInput(i, dt), fx = U.fx[i];
+    if (c.jumped && fx.hop <= 0) { fx.hopV = 3.4; fx.hop = 0.001; }
+    if (fx.hop > 0) { fx.hopV -= 13 * dt; fx.hop = Math.max(0, fx.hop + fx.hopV * dt); }
+    ch.root.position.y = fx.hop;
+    const yaw = faceYaw(ch);
+    if (U.phase === 'done' || U.cheer[i] > 0) { U.cheer[i] = Math.max(0, U.cheer[i] - dt); ch.animate(dt, { mode: 'cheer', yaw }); return; }
+    if (!c.present) { ch.animate(dt, { mode: 'idle', yaw }); return; }
+    if (c.run > 0.4 && !c.crouch && fx.hop <= 0) { ch.animate(dt, { mode: 'run', speed: 3 + c.run * 6, yaw: yaw - Math.sign(ch.root.position.x || 1) * 0.65 }); return; }
+    const [aL, aR] = armAngles(app.pts[i]);
+    ch.animate(dt, {
+      mode: 'dance', beat: app.time * 1.4, energy: clamp(c.run * 1.3, 0.08, 1), yaw,
+      armL: aL, armR: aR, lean: c.laneX, squat: c.crouch ? 1 : 0, handsUp: c.handsUp, air: fx.hop > 0.05,
+    });
+  });
+  if (U.phase === 'done') {
+    U.endT += dt;
+    if (Math.random() < dt * 2.5) confetti.emit(14, { x: (Math.random() - 0.5) * 7, y: 5.5, z: -0.5, spread: 3, speed: 3, up: 1, life: 2.4, size: 0.28, gravity: 3.5, drag: 1.4, colors: CONFETTI });
+    if (U.endT > 5.5 && app.screen === 'tut') gotoWorlds(); // tự sang chọn màn chơi
+  }
+}
+
 // ---------------- Cảnh menu ----------------
 function updateLineup(dt) {
   const t = app.time;
@@ -1551,6 +1805,7 @@ function updatePoseBox() {
     if (vis) drawFrame($('pose-cv'), true);
   } else if (app.mode === 'local' && app.screen === 'camera' && detector.video) drawFrame($('cam-cv'), true);
   if (app.mode === 'phone' && vis && app.ptsDirty) drawFrame($('pose-cv'), false);
+  if (app.screen === 'tut' && app.tut && !app.tut.keys && app.ptsDirty) drawFrame($('tut-me'), app.mode === 'local');
   app.ptsDirty = false;
   const cs = app.ctls.slice(0, n);
   const seen = cs.filter((c) => c.present).length;
@@ -1561,6 +1816,10 @@ function updatePoseBox() {
       else { const bad = cs.find((c) => HINTS[c.hint]); h = bad ? HINTS[bad.hint] : (n === 2 ? 'Thấy cả hai bé rồi!' : 'Thấy bé rồi!'); }
     }
     $('cam-hint').textContent = h;
+  }
+  if (app.screen === 'tut' && app.tut && !app.tut.keys) { // dòng chữ dưới khung hình que của bé
+    const t = n === 2 ? `Thấy ${seen}/2 bé` : seen ? (cs[0].fullBody ? 'Thấy bé ✓' : 'Lùi ra xa chút') : 'Chưa thấy bé';
+    if (t !== app.tut.see) { app.tut.see = t; $('tut-see').textContent = t; }
   }
   if (!vis) return;
   const lbl = n === 2 ? `Thấy ${seen}/2 bé` : (seen ? (cs[0].fullBody ? 'Thấy bé ✓' : 'Lùi ra xa chút') : 'Không thấy bé');
@@ -1584,7 +1843,7 @@ function frame(now) {
   pollLocal(now);
   updatePoseBox();
   // con trỏ bàn tay trong menu: bé nào giơ tay thì bé đó chọn
-  const pointer = camMode() && !['race', 'dance', 'loading', 'prep'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
+  const pointer = camMode() && !['race', 'dance', 'loading', 'prep', 'tut'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
   if (pointer) ui.updateHand(pointer.cursor, dt); else ui.hideHand();
   if (app.scene === 'lineup') updateLineup(dt);
   else if (app.scene === 'chars') updateCharsScene(dt);
@@ -1592,6 +1851,7 @@ function frame(now) {
   else if (app.scene === 'podium') updatePodium(dt);
   else if (app.scene === 'dance') updateDanceScene(dt, now);
   else if (app.scene === 'danceEnd') updateDanceEnd(dt);
+  else if (app.scene === 'tut') updateTutScene(dt);
   // lấp lánh bay lên quanh sân khấu
   if (theme().ambient === 'sparkle' && Math.random() < dt * 5) {
     sparkle.emit(1, { x: (Math.random() - 0.5) * 14, y: 0.4 + Math.random() * 4, z: -1 - Math.random() * 6, spread: 0.2, speed: 0.3, up: 0.6, life: 1.8, size: 0.4, gravity: -0.25, drag: 0.4, colors: theme().sparkle });
@@ -1650,5 +1910,6 @@ Object.assign(T, {
   finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
   renderer, cam, stage, charObj, CHARACTERS,
   danceSeek(b) { if (app.dance) { app.danceT = b * app.dance.spb; sound.danceResync(); } },
+  startTut, TUT_STEPS,
 });
-Object.defineProperties(T, { quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance } });
+Object.defineProperties(T, { quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut } });
