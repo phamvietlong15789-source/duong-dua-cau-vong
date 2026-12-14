@@ -20,6 +20,29 @@ export const SENS = {
   low: { lane: 0.7, laneOut: 0.45, e0: 0.4, e1: 1.6, jump: 0.16, jumpV: 0.8, crouch: 0.3, crouchOut: 0.2 },
 };
 
+// Chia các tư thế nhận được cho n người chơi. Với 2 bé: bé bên trái màn hình là bé 1, bên phải là bé 2.
+// lastX: vị trí ngang gần nhất của từng bé (để biết ai còn đứng lại khi chỉ thấy một người).
+export function assignPoses(poses, n, lastX) {
+  const list = [];
+  for (const lm of poses || []) {
+    if (!lm || lm.length < 29) continue;
+    const vis = (i) => (lm[i].visibility == null ? 1 : lm[i].visibility);
+    if (vis(11) < VIS || vis(12) < VIS) continue;
+    list.push({ lm, x: 1 - (lm[11].x + lm[12].x) / 2, w: Math.abs(lm[11].x - lm[12].x) + Math.abs(lm[11].y - lm[23].y) });
+  }
+  list.sort((a, b) => b.w - a.w); // người to nhất (gần camera nhất) đứng đầu
+  if (n <= 1) return [list.length ? list[0].lm : null];
+  const two = list.slice(0, 2);
+  if (two.length === 2) { two.sort((a, b) => a.x - b.x); return [two[0].lm, two[1].lm]; }
+  if (two.length === 1) {
+    const p = two[0];
+    const known = lastX && lastX[0] != null && lastX[1] != null;
+    const slot = known ? (Math.abs(p.x - lastX[0]) <= Math.abs(p.x - lastX[1]) ? 0 : 1) : (p.x < 0.5 ? 0 : 1);
+    return slot === 0 ? [p.lm, null] : [null, p.lm];
+  }
+  return [null, null];
+}
+
 export class MotionTracker {
   constructor() {
     this.f = {};
@@ -44,6 +67,7 @@ export class MotionTracker {
     this.present = false; this.absentTime = 9; this.presentTime = 0;
     this.cursor = null; this.hint = 'noperson'; this.fullBody = false; this.handsUp = false;
     this.dbg = {};
+    this.cx = null;
   }
 
   // Đứng yên khoảng 1 giây để lấy tư thế chuẩn
@@ -98,6 +122,7 @@ export class MotionTracker {
     this.fullBody = this.hipMode && kneesOk;
     const bodyY = this.hipMode ? hm.y : sm.y;
     const cx = sm.x;
+    this.cx = cx;
     const tilt = (LS.y - RS.y) / W;
 
     if (!this.base) {

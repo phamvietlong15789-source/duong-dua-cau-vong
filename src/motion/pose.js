@@ -45,6 +45,7 @@ export class PoseDetector {
     this.landmarker = null; this.video = null; this.stream = null;
     this.lastVideoTime = -1; this.lastTs = 0; this.errors = 0; this.delegate = '';
     this.fps = 0; this._fpsN = 0; this._fpsT = 0;
+    this.numPoses = 1;
   }
 
   get ready() { return !!this.landmarker; }
@@ -83,7 +84,7 @@ export class PoseDetector {
     const lm = await this.vision.PoseLandmarker.createFromOptions(this.fileset, {
       baseOptions: { modelAssetBuffer: this.model, delegate },
       runningMode: 'VIDEO',
-      numPoses: 1,
+      numPoses: this.numPoses,
       minPoseDetectionConfidence: 0.5,
       minPosePresenceConfidence: 0.5,
       minTrackingConfidence: 0.5,
@@ -92,6 +93,14 @@ export class PoseDetector {
     this.landmarker = lm;
     this.delegate = delegate;
     this.errors = 0;
+  }
+
+  // Số người cần nhận diện (1 hoặc 2 bé)
+  async setNumPoses(n) {
+    n = n === 2 ? 2 : 1;
+    if (n === this.numPoses) return;
+    this.numPoses = n;
+    if (this.landmarker) { try { await this.landmarker.setOptions({ numPoses: n }); } catch (e) { /* giữ cấu hình cũ */ } }
   }
 
   async startCamera(video, facing = 'user') {
@@ -123,7 +132,7 @@ export class PoseDetector {
     this.video = null;
   }
 
-  // Trả về: undefined = chưa có khung hình mới; null = không thấy người; mảng 33 điểm = có người
+  // Trả về: undefined = chưa có khung hình mới; [] = không thấy ai; [tư thế, ...] = mỗi người một mảng 33 điểm
   detect(now = performance.now()) {
     const v = this.video;
     if (!this.landmarker || !v || v.readyState < 2) return undefined;
@@ -136,11 +145,11 @@ export class PoseDetector {
     try {
       const r = this.landmarker.detectForVideo(v, ts);
       this.errors = 0;
-      return r && r.landmarks && r.landmarks[0] ? r.landmarks[0] : null;
+      return (r && r.landmarks) || [];
     } catch (e) {
       this.errors++;
       if (this.errors > 5 && this.delegate === 'GPU') { this.delegate = 'CPU…'; this._create('CPU').catch(() => {}); }
-      return null;
+      return [];
     }
   }
 }
