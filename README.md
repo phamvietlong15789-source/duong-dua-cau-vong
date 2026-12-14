@@ -4,6 +4,7 @@ Game đua chạy 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, n
 
 - **3 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
+- **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng, mắt to bóng — ở cả ba màn chơi. TV và máy yếu tự dùng bản nhẹ cùng phong cách.
 - Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh.
 - Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
 - Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp.
@@ -141,9 +142,10 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 
 ## 8. Thêm nhân vật từ ảnh
 
-- **Trên Mac:** màn hình Nhân vật → **Thêm từ ảnh** → chọn ảnh → đặt tên → **Thêm vào game**.
-- **Trên TV:** trên điện thoại bấm **Gửi ảnh nhân vật** → chọn ảnh → **Gửi sang TV**.
-- Ảnh đẹp nhất: nhân vật toàn thân, **nền trơn một màu** hoặc **PNG nền trong suốt**. Có nút **Giữ nền / Xoá nền** nếu tách nền chưa đẹp.
+- **Trên Mac:** màn hình Nhân vật → bấm **Thêm từ ảnh** bằng **chuột hoặc phím Enter** → chọn ảnh → đặt tên → **Thêm vào game**. Cũng có thể **kéo thả file ảnh** vào cửa sổ game. Trỏ tay giữ yên không mở được hộp chọn ảnh (trình duyệt chỉ cho mở khi bấm thật); khi đó game sẽ hiện lời nhắc.
+- **Trên TV:** TV không chọn được ảnh. Chọn **Điện thoại làm camera**, rồi trên điện thoại bấm **Gửi ảnh nhân vật** → chọn ảnh → **Gửi sang TV**.
+- **Định dạng:** dùng ảnh **JPG hoặc PNG**. Ảnh **HEIC** (ảnh gốc của iPhone) thì Chrome chưa mở được: đổi sang JPG bằng Preview (File → Export → JPEG) hoặc chụp màn hình ảnh đó.
+- Ảnh đẹp nhất: nhân vật toàn thân, **nền trơn một màu** hoặc **PNG nền trong suốt**. Ảnh chụp có nền phức tạp (ví dụ bé đứng trong phòng) vẫn thêm được nhưng không tách được nền. Có nút **Giữ nền / Xoá nền** nếu tách nền chưa đẹp.
 - Lưu tối đa 8 nhân vật trên mỗi thiết bị. Chỉ dùng ảnh bạn có quyền sử dụng (ảnh bé vẽ, ảnh bé tự chụp…).
 
 ---
@@ -171,6 +173,9 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Hay đổi làn nhầm | Cài đặt → Độ nhạy: **Ít nhạy**; bé đứng giữa khung hình khi hiệu chỉnh. |
 | Chơi 2 bé mà game nhận nhầm bé | Hai bé đứng cách nhau một sải tay, không đổi chỗ, không che nhau; lùi ra để camera thấy cả hai. Bé nào đứng bên trái thì là “bé trái”. |
 | TV bị giật | Cài đặt → **Đồ hoạ: Nhẹ (TV yếu)**. Chế độ điện thoại làm camera giúp TV nhẹ hơn nhiều. |
+| Mac bị giật hoặc quạt kêu to | Ở chế độ Tự động, game tự giảm độ phân giải rồi tự tắt bóng đổ khi chậm. Muốn nhẹ hẳn: Cài đặt → **Đồ hoạ: Nhẹ**. |
+| Bấm “Thêm từ ảnh” không thấy gì | Bấm bằng chuột hoặc phím Enter (không dùng trỏ tay), hoặc kéo thả ảnh vào cửa sổ game. Trên TV phải gửi ảnh từ điện thoại. Xem mục 8. |
+| Báo “Ảnh HEIC… chưa mở được” | Đổi ảnh sang JPG/PNG rồi chọn lại. Xem mục 8. |
 | TV mở ứng dụng báo “Chưa mở được game” | Kiểm tra Wi-Fi của TV; kiểm tra link GitHub Pages đã chạy (mở thử trên Mac). |
 | Đổi tên kho GitHub khác `duong-dua-cau-vong` | Không sao: APK tự lấy đúng link theo tên kho. Nếu dùng tên miền riêng, vào Settings → Secrets and variables → Actions → Variables, tạo biến `GAME_URL` = link game của bạn, rồi chạy lại Actions. |
 
@@ -197,7 +202,8 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
 - `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua.
-- `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
+- `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
+- `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
 - `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.
 - `tools/art.html` — nguồn vẽ biểu tượng ứng dụng và banner TV.

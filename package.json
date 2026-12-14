@@ -1,6 +1,6 @@
 {
   "name": "duong-dua-cau-vong",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Game đua chạy điều khiển bằng cơ thể qua camera (MediaPipe Pose + Three.js)",
   "scripts": {
