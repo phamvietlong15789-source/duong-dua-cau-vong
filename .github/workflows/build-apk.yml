@@ -1,0 +1,66 @@
+# Tự động build file APK cho Android TV mỗi khi bạn tải code lên GitHub.
+# File APK nằm ở mục "Releases" của kho code (DuongDuaCauVong-TV.apk).
+name: Build APK cho Android TV
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Tính link game trên GitHub Pages
+        id: url
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+          if [ -n "${{ vars.GAME_URL }}" ]; then
+            URL="${{ vars.GAME_URL }}"
+          elif [ "${REPO,,}" = "${OWNER}.github.io" ]; then
+            URL="https://${OWNER}.github.io/"
+          else
+            URL="https://${OWNER}.github.io/${REPO}/"
+          fi
+          echo "Link game: $URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon -PgameUrl="${{ steps.url.outputs.url }}"
+
+      - name: Đặt tên file
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk DuongDuaCauVong-TV.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DuongDuaCauVong-TV
+          path: DuongDuaCauVong-TV.apk
+
+      - name: Đăng bản tải về (Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Đường Đua Cầu Vồng cho Android TV (bản ${{ github.run_number }})
+          body: |
+            Tải file **DuongDuaCauVong-TV.apk** bên dưới rồi cài lên Android TV.
+            Ứng dụng mở game tại: ${{ steps.url.outputs.url }}
+          files: DuongDuaCauVong-TV.apk
+          make_latest: true
