@@ -6,6 +6,7 @@ import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
 import { Race } from './game/race.js';
 import { RaceView } from './game/raceview.js';
 import { Particles } from './game/fx.js';
+import { setTier } from './game/materials.js';
 import { Sound } from './game/audio.js';
 import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
@@ -40,8 +41,14 @@ const qualityLevel = () => (settings.quality !== 'auto' ? settings.quality : (is
 let quality = qualityLevel();
 
 // ---------------- Đồ hoạ 3D ----------------
+// Mức 'high': vật liệu mịn có phản chiếu + bóng đổ mềm. Mức 'low' (TV, máy yếu): cùng phong cách nhưng nhẹ hơn.
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: quality === 'high', powerPreference: 'high-performance' });
-const world = new World(renderer, { quality });
+renderer.toneMapping = THREE.NeutralToneMapping; // giữ màu tươi nhưng vùng sáng chuyển mềm, không cháy trắng
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap; // bản three này làm mềm mép bóng bằng shadow.radius
+setTier(quality);
+const world = new World(renderer);
 const cam = world.camera;
 const view = new RaceView(world);
 const sparkle = new Particles(world.scene, { max: 300, kind: 'star', additive: true });
@@ -123,6 +130,18 @@ function buildIdleRace() {
   view.clear();
   view.start.visible = false;
 }
+// Đổi mức đồ hoạ: dựng lại toàn bộ cảnh và nhân vật bằng bộ vật liệu của mức mới
+function rebuildGraphics() {
+  clearStage();
+  for (const ch of app.charCache.values()) ch.dispose();
+  app.charCache.clear();
+  setTier(quality);
+  world.setShadows(true);
+  world.rebuild();
+  view.setTheme(world.theme);
+  buildIdleRace();
+  if (app.scene === 'lineup') showLineup();
+}
 // Gọi ở các màn hình menu khi đổi màn chơi / số bé
 function applyWorld() {
   if (syncWorld() || !view.start) buildIdleRace();
@@ -155,7 +174,7 @@ function saveCharSel() {
 function charObj(def, slot = '') {
   const key = def.id + slot;
   let ch = app.charCache.get(key);
-  if (!ch) { ch = new Character(def, { outline: quality === 'high' }); app.charCache.set(key, ch); }
+  if (!ch) { ch = new Character(def); app.charCache.set(key, ch); }
   ch.setGear(settings.world);
   return ch;
 }
@@ -264,9 +283,11 @@ function cycleChar(d) {
   showCharStage();
 }
 function updateCharTip() {
-  $('char-tip').textContent = app.mode === 'phone'
-    ? 'Muốn dùng ảnh của bé? Trên điện thoại bấm “Gửi ảnh nhân vật”.'
-    : 'Ảnh nên có nền trơn hoặc nền trong suốt (PNG) để tách nền đẹp.';
+  $('char-tip').textContent = isTV
+    ? 'Muốn dùng ảnh của bé? Chọn “Điện thoại làm camera”, rồi bấm “Gửi ảnh nhân vật” trên điện thoại.'
+    : app.mode === 'phone'
+      ? 'Muốn dùng ảnh của bé? Trên điện thoại bấm “Gửi ảnh nhân vật”, hoặc kéo thả ảnh JPG/PNG vào đây.'
+      : 'Bấm bằng chuột hoặc kéo thả ảnh JPG/PNG vào đây. Ảnh nền trơn hoặc nền trong suốt sẽ tách nền đẹp nhất.';
 }
 
 async function addCustom(dataUrl, name) {
@@ -283,13 +304,20 @@ async function addCustom(dataUrl, name) {
 }
 
 async function openUpload(file) {
+  const heic = /hei[cf]/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '');
+  if (file.type && !file.type.startsWith('image/')) { ui.toast('File này không phải ảnh. Hãy chọn ảnh JPG hoặc PNG.', 5000); return; }
   try {
     const raw = await readFileAsDataUrl(file);
     app.upload = { raw, removeBg: true, out: null };
     await renderUpload();
     $('m-upload').hidden = false;
     ui.setFocus(document.querySelector('[data-act=up-ok]'), false);
-  } catch (e) { ui.toast('Không đọc được ảnh này, bạn thử ảnh khác nhé.'); }
+  } catch (e) {
+    app.upload = null;
+    ui.toast(heic
+      ? 'Ảnh HEIC (ảnh chụp từ iPhone) trình duyệt này chưa mở được. Hãy đổi sang JPG/PNG: mở ảnh bằng Preview → File → Export → JPEG, hoặc chụp màn hình ảnh đó.'
+      : 'Không đọc được ảnh này. Hãy thử ảnh JPG hoặc PNG khác nhé.', heic ? 9000 : 5000);
+  }
 }
 async function renderUpload() {
   const u = app.upload;
@@ -300,6 +328,16 @@ async function renderUpload() {
 const modalOpen = () => !$('m-upload').hidden;
 function closeUpload() { $('m-upload').hidden = true; app.upload = null; ui.setFocus(document.querySelector('[data-act=char-add]'), false); }
 $('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) openUpload(f); });
+// Kéo thả ảnh vào cửa sổ game (máy tính): mở luôn màn hình chọn nhân vật với ảnh đó
+addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+addEventListener('drop', (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  e.preventDefault();
+  if (['race', 'prep', 'loading', 'pause'].includes(app.screen) || modalOpen()) return;
+  if (app.screen !== 'chars') { app.flow = 'browse'; gotoChars(0); }
+  openUpload(f);
+});
 
 // ---------------- Điều khiển: camera máy này ----------------
 function setStatus(id, text, cls = '') {
@@ -589,10 +627,21 @@ function act(a, el) {
       else if (nPlayers() === 2 && app.pickSlot === 0) gotoChars(1);
       else startPrep(false);
       break;
-    case 'char-add':
-      if (app.mode === 'phone') ui.toast('Trên điện thoại, bấm nút “Gửi ảnh nhân vật” để gửi ảnh sang đây.', 4000);
-      if (!isTV) $('file').click();
+    case 'char-add': {
+      if (isTV) { // TV không có chỗ chọn file: ảnh phải gửi từ điện thoại
+        ui.toast(app.mode === 'phone' ? 'Trên điện thoại, bấm nút “Gửi ảnh nhân vật” để gửi ảnh sang TV.' : 'TV không chọn được ảnh. Vào “Cách điều khiển” → “Điện thoại làm camera”, rồi bấm “Gửi ảnh nhân vật” trên điện thoại.', 7000);
+        break;
+      }
+      // Trình duyệt chỉ cho mở hộp chọn ảnh khi bấm thật (chuột / phím), không cho khi trỏ tay giữ yên
+      const ua = navigator.userActivation;
+      if (ua && !ua.isActive) {
+        ui.toast('Nút này cần bấm bằng chuột hoặc phím Enter (trình duyệt không cho mở hộp chọn ảnh bằng trỏ tay). Cũng có thể kéo thả ảnh vào cửa sổ game.', 7000);
+        break;
+      }
+      if (app.mode === 'phone') ui.toast('Cũng có thể bấm “Gửi ảnh nhân vật” trên điện thoại để gửi ảnh sang đây.', 4000);
+      $('file').click();
       break;
+    }
     case 'char-del': {
       const k = app.charSel[app.pickSlot];
       if (!app.chars[k].custom) break;
@@ -637,7 +686,7 @@ function setSetting(key, v) {
     quality = qualityLevel();
     pixelScale = 1;
     applyPixelRatio();
-    app.charCache.clear();
+    rebuildGraphics();
   }
   if (key === 'players') {
     detector.setNumPoses(nPlayers());
@@ -1150,6 +1199,7 @@ function updatePoseBox() {
 }
 
 // ---------------- Vòng lặp chính ----------------
+const T = (window.__ddcv = { frames: 0, skipRender: false }); // móc kiểm thử: đếm khung hình, tạm ngừng vẽ
 let last = performance.now();
 let fpsAcc = 0, fpsN = 0, fpsT = 0;
 function frame(now) {
@@ -1172,14 +1222,17 @@ function frame(now) {
   }
   sparkle.update(dt); puffs.update(dt); confetti.update(dt);
   world.update(dt, cam.position.z, app.time);
-  renderer.render(world.scene, cam);
+  T.frames++;
+  if (!T.skipRender) renderer.render(world.scene, cam);
   // tự giảm độ phân giải nếu máy yếu (chế độ Tự động)
   if (settings.quality === 'auto' && app.scene === 'race' && app.screen === 'race') {
     fpsAcc += dt; fpsN++;
     if (fpsAcc > 2.5) {
       const fps = fpsN / fpsAcc;
       fpsAcc = 0; fpsN = 0;
+      // máy không đủ nhanh: giảm độ phân giải trước, vẫn chậm thì tắt bóng đổ thật
       if (fps < 38 && pixelScale > 0.7) { pixelScale = Math.max(0.7, pixelScale - 0.1); applyPixelRatio(); }
+      else if (fps < 34 && world.shadowsOn && quality === 'high') world.setShadows(false);
       fpsT = fps;
     }
   }
@@ -1211,9 +1264,10 @@ async function boot() {
 boot().catch((e) => { setLoad(1, 'Có lỗi khi khởi động: ' + (e && e.message ? e.message : e)); console.error(e); });
 
 // Móc kiểm thử (dùng khi tự động kiểm tra game)
-window.__ddcv = {
+Object.assign(T, {
   app, settings, act, handleKey, detector, host, trackers, tracker: trackers[0], world, view,
   setCtl(s, i = 0) { app.ctls[i] = Object.assign(blankCtl(), s); app.lastCtlAt = performance.now(); },
   finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
-  get fps() { return fpsT; },
-};
+  renderer,
+});
+Object.defineProperties(T, { quality: { get: () => quality }, fps: { get: () => fpsT } });
