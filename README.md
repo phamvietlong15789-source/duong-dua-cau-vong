@@ -1,7 +1,9 @@
 # Đường Đua Cầu Vồng 🌈 — game vận động bằng camera cho bé
 
-Game đua chạy 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng 3 bạn thú trên đường đua cầu vồng. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
+Game đua chạy 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
+- **3 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm).
+- **1 hoặc 2 bé cùng chơi** trước một camera.
 - Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh.
 - Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
 - Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp.
@@ -19,14 +21,34 @@ Game đua chạy 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, n
 |---|---|
 | Chạy tại chỗ (nhấc gối, đánh tay) | Nhân vật chạy — chạy càng hăng càng nhanh |
 | Nghiêng người / bước sang trái, phải | Đổi làn đường |
-| Bật nhảy | Nhảy qua khúc gỗ (biểu tượng mũi tên xanh lá ↑) |
-| Ngồi xổm / cúi người | Chui qua cổng kẹo (mũi tên xanh dương ↓) |
+| Bật nhảy | Nhảy qua vật cản thấp: khúc gỗ / dải san hô / dải đá (mũi tên xanh lá ↑) |
+| Ngồi xổm / cúi người | Chui qua cổng: cổng kẹo / cổng rong biển / cổng ánh sáng (mũi tên xanh dương ↓) |
 | Giơ 2 tay lên cao | Tăng tốc khi đã gom đủ 8 ngôi sao |
 | Giơ 1 tay trỏ vào nút, giữ yên ~1 giây | Bấm nút trên màn hình (không cần chuột/remote) |
 
-Hộp quà to (mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi cuộc đua có phần **tập thử** ngắn (tắt được trong Cài đặt).
+Vật cản to (hộp quà / rương kho báu / thiên thạch, mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi cuộc đua có phần **tập thử** ngắn (tắt được trong Cài đặt).
 
 **Remote TV / bàn phím:** ◀ ▶ đổi làn · ▲ nhảy · ▼ cúi · OK (Enter) tăng tốc · Back (Esc) tạm dừng.
+
+### Chọn màn chơi
+
+Bấm **Chơi ngay** là tới màn hình có **3 thẻ hình lớn**. Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+
+| Màn chơi | Điểm riêng |
+|---|---|
+| Cầu Vồng | Luật cơ bản, dễ làm quen nhất |
+| Đại Dương | Có **bong bóng nâng**: giẫm lên là bay thật cao, gom được cả chuỗi sao biển |
+| Vũ Trụ | Trọng lực yếu: **nhảy cao hơn, rơi chậm hơn** |
+
+### Hai bé cùng chơi
+
+Ở màn hình chọn màn chơi, bấm **2 bé cùng chơi**.
+
+- Hai bé đứng cạnh nhau, **cách nhau một sải tay**; camera cách 3–3,5 m để thấy cả hai từ đầu đến chân.
+- Bé đứng **bên trái** điều khiển nhân vật bên trái (màu hồng), bé **bên phải** điều khiển nhân vật bên phải (màu xanh). Hai bé đừng đổi chỗ khi đang đua.
+- Mỗi bé có một đường riêng với vật cản giống hệt nhau. Bé chạy sau được trợ lực, bé dẫn đầu chậm lại một chút, nên hai bé luôn chạy gần nhau.
+- Dùng điện thoại làm camera: **xoay ngang điện thoại**.
+- Chơi 2 bé bằng bàn phím: bé trái dùng **A D W S** (E để tăng tốc), bé phải dùng **phím mũi tên** (Enter để tăng tốc).
 
 ---
 
@@ -128,9 +150,9 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 
 ## 9. Đặt camera đúng cách & an toàn cho bé
 
-- Camera **cao ngang bụng**, cách bé **2–3 m**, thấy **từ đầu đến chân**. Chỉ một bạn đứng trong khung hình.
+- Camera **cao ngang bụng**, cách bé **2–3 m**, thấy **từ đầu đến chân**. Chơi 1 bé thì chỉ một bạn đứng trong khung hình; chơi 2 bé thì camera lùi ra 3–3,5 m.
 - Phòng đủ sáng, **không đứng ngược sáng** cửa sổ.
-- Dọn trống khoảng **2 × 2 m**, không có cạnh bàn, đồ dễ vỡ. Sàn không trơn; chơi chân trần hoặc giày thể thao.
+- Dọn trống khoảng **2 × 2 m** (2 bé: **3 × 2 m**, hai bé cách nhau một sải tay để không va vào nhau), không có cạnh bàn, đồ dễ vỡ. Sàn không trơn; chơi chân trần hoặc giày thể thao.
 - Người lớn ở bên cạnh. Nghỉ uống nước sau 2–3 lượt đua.
 - Khi bé ra khỏi khung hình, game **tự tạm dừng** và tự chạy tiếp khi bé quay lại.
 
@@ -147,6 +169,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Nhân vật chạy chậm dù bé chạy | Cài đặt → **Độ nhạy chuyển động: Nhạy**; lùi ra để thấy cả chân; bật thêm đèn. |
 | Nhảy / ngồi không nhận | Thấy cả người trong khung hình; nhảy dứt khoát hơn; bấm **Hiệu chỉnh lại** khi bé đứng thẳng. |
 | Hay đổi làn nhầm | Cài đặt → Độ nhạy: **Ít nhạy**; bé đứng giữa khung hình khi hiệu chỉnh. |
+| Chơi 2 bé mà game nhận nhầm bé | Hai bé đứng cách nhau một sải tay, không đổi chỗ, không che nhau; lùi ra để camera thấy cả hai. Bé nào đứng bên trái thì là “bé trái”. |
 | TV bị giật | Cài đặt → **Đồ hoạ: Nhẹ (TV yếu)**. Chế độ điện thoại làm camera giúp TV nhẹ hơn nhiều. |
 | TV mở ứng dụng báo “Chưa mở được game” | Kiểm tra Wi-Fi của TV; kiểm tra link GitHub Pages đã chạy (mở thử trên Mac). |
 | Đổi tên kho GitHub khác `duong-dua-cau-vong` | Không sao: APK tự lấy đúng link theo tên kho. Nếu dùng tên miền riêng, vào Settings → Secrets and variables → Actions → Variables, tạo biến `GAME_URL` = link game của bạn, rồi chạy lại Actions. |
@@ -174,7 +197,7 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
 - `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua.
-- `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật; `src/game/raceview.js` — vật cản, sao.
+- `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
 - `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.
 - `tools/art.html` — nguồn vẽ biểu tượng ứng dụng và banner TV.
