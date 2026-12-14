@@ -4,6 +4,7 @@ Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người,
 
 - **4 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm) và **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
+- **Tập động tác:** lần chơi đầu mỗi khi mở game, bạn thú làm mẫu từng động tác (kèm hình que mẫu cạnh hình que của bé), game chấm từng động tác rồi mới sang chọn màn chơi.
 - **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng; phông nền nhiều lớp (núi, rặng san hô, rừng tảo, núi Mặt Trăng, khu hội chợ). TV và máy yếu tự dùng bản nhẹ cùng phong cách.
 - Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh — mắt to có tròng màu, miệng cười, biết nháy mắt, cười tít mắt, ngạc nhiên, vẫy tay và nhảy múa.
 - Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
@@ -27,7 +28,19 @@ Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người,
 | Giơ 2 tay lên cao | Tăng tốc khi đã gom đủ 8 ngôi sao |
 | Giơ 1 tay trỏ vào nút, giữ yên ~1 giây | Bấm nút trên màn hình (không cần chuột/remote) |
 
-Vật cản to (hộp quà / rương kho báu / thiên thạch, mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi cuộc đua có phần **tập thử** ngắn (tắt được trong Cài đặt).
+Vật cản to (hộp quà / rương kho báu / thiên thạch, mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi lượt chơi bé chỉ cần **đứng thẳng** một chút để máy hiệu chỉnh.
+
+### Tập động tác
+Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xong), game vào màn **Tập động tác** rồi mới cho chọn màn chơi. Muốn tập lại lúc nào cũng được: bấm nút **“Tập động tác”** ở màn hình chính (hoặc trong trang Hướng dẫn).
+
+- Bé tập lần lượt 7 động tác game nhận được: đứng thẳng, chạy tại chỗ, nghiêng trái, nghiêng phải, bật nhảy, ngồi xổm, giơ 2 tay.
+- Bên trái là **bạn thú làm mẫu**, bên phải là **nhân vật của bé** bắt chước bé. Ở giữa có hai khung: **hình que mẫu** (chỉ rõ tư thế, ví dụ “1. Nhún gối xuống → 2. Bật lên → 3. Tiếp đất”) đặt cạnh **hình que của bé** từ camera để bé so.
+- Bé làm đúng: thanh tiến độ đầy, game khen “Giỏi quá!” rồi sang động tác sau. Nghiêng và giơ tay có thanh nhích dần khi bé làm gần đúng.
+- Sau 6 giây chưa được: hiện **mẹo** (ví dụ “Nhún gối thật sâu, rồi bật thật mạnh nhé!”). Sau 14 giây vẫn chưa được: game động viên rồi tự sang động tác tiếp.
+- Tập xong: bảng “Bé đã sẵn sàng!” cho biết bé làm được mấy động tác, rồi tự sang **chọn màn chơi**. Lúc nào cũng có nút **Bỏ qua, chọn màn** và **Động tác tiếp** (cho người lớn bấm bằng chuột / remote).
+- 2 bé tập cùng lúc: mỗi bé có dấu ✓ riêng, bạn làm mẫu đứng trên bục ở giữa.
+- Chơi bằng remote / bàn phím: màn tập chỉ hiện **bảng phím**, bạn thú lần lượt làm từng động tác và dòng phím tương ứng sáng lên.
+- Không muốn tự hiện màn tập: Cài đặt → “Tập động tác khi mở game” → Không.
 
 **Remote TV / bàn phím:** ◀ ▶ đổi làn · ▲ nhảy · ▼ cúi · OK (Enter) tăng tốc · Back (Esc) tạm dừng.
 
@@ -218,6 +231,7 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
 - `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua.
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
+- `src/game/tutorial.js` — màn Tập động tác: danh sách động tác, cách chấm, mẹo, tư thế làm mẫu của hình que và bạn thú (`TUT_STEPS`, `demoFrame`, `stickPoints`); phần nối vào game nằm trong `src/main.js` (`startTut`, `updateTut`, `updateTutScene`).
 - `src/game/dance.js` — luật màn Sân Khấu Nhảy (lịch bài theo phách, động tác, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
 - `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
