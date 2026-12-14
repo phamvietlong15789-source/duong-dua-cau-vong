@@ -72,6 +72,7 @@ export class HostLink {
   }
 
   _accept(conn) {
+    if (!this.connected) this._status('pairing');
     conn.on('open', () => {
       if (this.conn && this.conn !== conn) { try { this.conn.close(); } catch (e) { /* bỏ qua */ } }
       this.conn = conn;
@@ -135,7 +136,7 @@ export class ControllerLink {
     if (this.closed || !this.peer) return;
     const conn = this.peer.connect(PREFIX + this.code, { reliable: true });
     this.conn = conn;
-    const timer = setTimeout(() => { if (conn === this.conn && !conn.open) { try { conn.close(); } catch (e) { /* bỏ qua */ } this._retry(500); } }, 12000);
+    const timer = setTimeout(() => { if (conn === this.conn && !conn.open) { try { conn.close(); } catch (e) { /* bỏ qua */ } this._status('slow'); this._retry(500); } }, 10000);
     conn.on('open', () => {
       clearTimeout(timer);
       if (conn !== this.conn) return;
