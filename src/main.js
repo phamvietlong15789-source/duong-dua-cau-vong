@@ -1,13 +1,13 @@
 // Đường Đua Cầu Vồng — chương trình chính (TV / MacBook)
 import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
-import { World, LANES } from './game/world.js';
+import { World, LANES, THEMES, THEME_IDS } from './game/world.js';
 import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
-import { Race, STARS_FOR_BOOST } from './game/race.js';
+import { Race } from './game/race.js';
 import { RaceView } from './game/raceview.js';
 import { Particles } from './game/fx.js';
 import { Sound } from './game/audio.js';
-import { MotionTracker, TRACKED, BONES } from './motion/tracker.js';
+import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
 import { HostLink, decodeState, decodePoints } from './net/link.js';
 import { UI } from './ui/ui.js';
@@ -19,11 +19,19 @@ const IDX = {};
 TRACKED.forEach((id, i) => { IDX[id] = i; });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// Khi 2 bé cùng chơi: bé đứng bên trái = hồng, bé bên phải = xanh
+const PCOLOR = [0xff5c8a, 0x3d8bfd];
+const PCSS = ['#ff5c8a', '#3d8bfd'];
+const PNAME = ['Bé trái', 'Bé phải'];
+const CONFETTI = [0xff5c5c, 0xffa53d, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5];
 
 // ---------------- Cài đặt ----------------
-const DEFAULTS = { length: 'short', diff: 'easy', sens: 'normal', tutorial: '1', music: '1', sfx: '1', quality: 'auto' };
+const DEFAULTS = { length: 'short', diff: 'easy', sens: 'normal', tutorial: '1', music: '1', sfx: '1', quality: 'auto', world: 'rainbow', players: '1' };
 const settings = Object.assign({}, DEFAULTS, storage.get('ddcv.settings', {}));
+if (!THEMES[settings.world]) settings.world = 'rainbow';
 const saveSettings = () => storage.set('ddcv.settings', settings);
+const nPlayers = () => (settings.players === '2' ? 2 : 1);
+const theme = () => THEMES[settings.world] || THEMES.rainbow;
 const isTV = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
 // Bản xem trước (trang không có quyền camera): chỉ chơi bằng bàn phím
 const PREVIEW = !!self.DDCV_PREVIEW;
@@ -37,7 +45,7 @@ const world = new World(renderer, { quality });
 const cam = world.camera;
 const view = new RaceView(world);
 const sparkle = new Particles(world.scene, { max: 300, kind: 'star', additive: true });
-const puffs = new Particles(world.scene, { max: 260, kind: 'soft' });
+const puffs = new Particles(world.scene, { max: 420, kind: 'soft' });
 const confetti = new Particles(world.scene, { max: 500, kind: 'square' });
 const stage = new THREE.Group();
 world.scene.add(stage);
@@ -57,14 +65,15 @@ function applyPixelRatio() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 1.75 : 1) * pixelScale);
   resize();
 }
+function setFov(f) { if (Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); particleScale(); } }
 addEventListener('resize', resize);
 
 // ---------------- Âm thanh, nhận diện, kết nối ----------------
 const sound = new Sound();
 sound.setMusic(settings.music === '1');
 sound.setSfx(settings.sfx === '1');
-const tracker = new MotionTracker();
-tracker.setSensitivity(settings.sens);
+const trackers = [new MotionTracker(), new MotionTracker()];
+for (const t of trackers) t.setSensitivity(settings.sens);
 const detector = new PoseDetector();
 const host = new HostLink({ onMessage: onPhoneMsg, onStatus: onPhoneStatus });
 const ui = new UI({ onAct: act, sound });
@@ -76,12 +85,49 @@ const blankCtl = () => ({
 
 const app = {
   mode: null, flow: 'browse', screen: 'loading', scene: 'none',
-  ctl: blankCtl(), pts: null, ptsDirty: false, lastCtlAt: 0, syncSeq: true, lastJump: 0, lastBoost: 0,
-  chars: [], charIdx: 0, charCache: new Map(),
-  race: null, racers: [], prep: null, countT: 0, lastSec: 0, finishT: 0, pauseReason: null,
-  absentT: 0, backT: 0, stepsAtStart: 0, time: 0, shake: 0, tutDone: false, upload: null, cheerT: 0,
+  ctls: [blankCtl(), blankCtl()], pts: [null, null], ptsDirty: false, lastCtlAt: 0,
+  sync: [true, true], lastJump: [0, 0], lastBoost: [0, 0],
+  chars: [], charSel: [0, 1], pickSlot: 0, charCache: new Map(),
+  race: null, racers: [], prep: null, countT: 0, lastSec: 0, finishT: 0, doneT: 0, pauseReason: null,
+  absentT: 0, backT: 0, stepsAtStart: [0, 0], time: 0, shake: 0, tutDone: false, upload: null, cheerT: 0,
 };
-const keys = { lane: 0, crouch: false, jump: false, boost: false };
+const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false });
+const keys = [newKeys(), newKeys()];
+const camMode = () => app.mode === 'local' || app.mode === 'phone';
+const duoKeys = () => app.mode === 'keys' && nPlayers() === 2;
+const activeCtls = () => app.ctls.slice(0, nPlayers());
+
+function resetControl() {
+  app.ctls = [blankCtl(), blankCtl()];
+  app.pts = [null, null];
+  app.sync = [true, true];
+  for (const t of trackers) { t.reset(); t.setSensitivity(settings.sens); }
+}
+function syncSeq(i) {
+  if (!app.sync[i]) return;
+  app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false;
+}
+
+// ---------------- Thế giới (màn chơi) ----------------
+// Dựng lại thế giới nếu màn chơi hoặc số bé thay đổi
+function syncWorld() {
+  const changed = world.configure(settings.world, nPlayers());
+  if (view.theme !== world.theme) view.setTheme(world.theme);
+  document.body.dataset.world = settings.world;
+  document.body.dataset.players = String(nPlayers());
+  return changed;
+}
+function buildIdleRace() {
+  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: 7, playerDefs: [CHARACTERS[0]], rivalDefs: CHARACTERS.slice(1), physics: theme().physics });
+  view.setRace(app.race);
+  view.clear();
+  view.start.visible = false;
+}
+// Gọi ở các màn hình menu khi đổi màn chơi / số bé
+function applyWorld() {
+  if (syncWorld() || !view.start) buildIdleRace();
+  for (const ch of app.charCache.values()) ch.setGear(settings.world);
+}
 
 // ---------------- Nhân vật ----------------
 function loadCustoms() {
@@ -95,17 +141,29 @@ async function initChars() {
       app.chars.push({ id: String(c.id), name: String(c.name || 'Bạn Mới').slice(0, 16), image: c.image, img, custom: true, css: '#ffffff' });
     } catch (e) { /* bỏ qua ảnh lỗi */ }
   }
-  const sel = storage.get('ddcv.char', 'meo');
-  app.charIdx = Math.max(0, app.chars.findIndex((c) => c.id === sel));
+  const find = (id, dflt) => { const k = app.chars.findIndex((c) => c.id === id); return k >= 0 ? k : dflt; };
+  app.charSel = [find(storage.get('ddcv.char', 'meo'), 0), find(storage.get('ddcv.char2', 'tho'), 1)];
 }
 function saveCustoms() {
   const ok = storage.set('ddcv.customs', app.chars.filter((c) => c.custom).map((c) => ({ id: c.id, name: c.name, image: c.image })));
   if (!ok) ui.toast('Bộ nhớ trình duyệt đã đầy: nhân vật mới chỉ dùng được trong lần chơi này.');
 }
-function charObj(def) {
-  let ch = app.charCache.get(def.id);
-  if (!ch) { ch = new Character(def, { outline: quality === 'high' }); app.charCache.set(def.id, ch); }
+function saveCharSel() {
+  storage.set('ddcv.char', app.chars[app.charSel[0]].id);
+  storage.set('ddcv.char2', app.chars[app.charSel[1]].id);
+}
+function charObj(def, slot = '') {
+  const key = def.id + slot;
+  let ch = app.charCache.get(key);
+  if (!ch) { ch = new Character(def, { outline: quality === 'high' }); app.charCache.set(key, ch); }
+  ch.setGear(settings.world);
   return ch;
+}
+function removeCharAt(k) {
+  const def = app.chars[k];
+  app.chars.splice(k, 1);
+  for (const key of [...app.charCache.keys()]) if (key.startsWith(def.id)) app.charCache.delete(key);
+  app.charSel = app.charSel.map((s) => (s === k ? Math.max(0, k - 1) : s > k ? s - 1 : s));
 }
 function clearStage() { for (const c of [...stage.children]) stage.remove(c); }
 
@@ -113,9 +171,9 @@ function clearStage() { for (const c of [...stage.children]) stage.remove(c); }
 function go(name, opts) {
   app.screen = name;
   ui.show(name, opts);
-  document.body.classList.toggle('posebox', app.mode === 'local' || app.mode === 'phone');
+  document.body.classList.toggle('posebox', camMode());
   host.send({ t: 'screen', s: name });
-  if (['title', 'control', 'settings', 'help', 'chars', 'results'].includes(name)) sound.startMusic('menu');
+  if (['title', 'control', 'settings', 'help', 'chars', 'worlds', 'results'].includes(name)) sound.startMusic('menu');
 }
 
 function goHome() {
@@ -127,8 +185,9 @@ function goHome() {
 
 function showLineup() {
   clearStage();
-  if (!app.race) buildIdleRace();
-  if (view.start) view.start.visible = false;
+  applyWorld();
+  view.clear();
+  view.start.visible = false;
   CHARACTERS.forEach((d, i) => {
     const ch = charObj(d);
     ch.setFacing('camera'); ch.setTag(null); ch.setMarker(false);
@@ -139,34 +198,68 @@ function showLineup() {
   confetti.clear();
 }
 
-function buildIdleRace() {
-  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: 7, playerDef: CHARACTERS[0], rivalDefs: CHARACTERS.slice(1) });
-  view.setRace(app.race);
-  view.clear();
+// ---------------- Chọn màn chơi ----------------
+function gotoWorlds() {
+  app.pickSlot = 0;
+  syncSettingsUI();
+  showLineup();
+  go('worlds', { focus: `.world[data-w="${settings.world}"]` });
+  updateWorldNote();
 }
+function updateWorldNote() {
+  let t = '';
+  if (nPlayers() === 2) {
+    t = app.mode === 'keys'
+      ? 'Bàn phím: bé trái dùng A D W S (E để tăng tốc), bé phải dùng các phím mũi tên (Enter để tăng tốc).'
+      : 'Hai bé đứng cạnh nhau, cách nhau một sải tay. Bé đứng bên trái điều khiển nhân vật bên trái.';
+  }
+  $('world-note').textContent = t;
+}
+let previewTimer = null;
+function chooseWorld(w, now) {
+  if (!THEMES[w]) return;
+  clearTimeout(previewTimer);
+  const run = () => {
+    if (settings.world === w && world.theme === THEMES[w]) return;
+    settings.world = w;
+    saveSettings();
+    if (['worlds', 'title'].includes(app.screen)) showLineup(); else applyWorld();
+  };
+  if (now) run(); else previewTimer = setTimeout(run, 320);
+}
+// đưa tiêu điểm tới thẻ nào thì nền 3D đổi sang thế giới đó để xem trước
+ui.onFocus = (el) => { if (app.screen === 'worlds' && el.classList.contains('world')) chooseWorld(el.dataset.w, false); };
 
 // ---------------- Chọn nhân vật ----------------
-function gotoChars() {
+const duoPicking = () => app.flow === 'play' && nPlayers() === 2;
+function gotoChars(slot = 0) {
+  app.pickSlot = slot;
   showCharStage();
   go('chars', { focus: '#char-ok' });
   updateCharTip();
 }
 function showCharStage() {
   clearStage();
-  if (view.start) view.start.visible = false;
-  const ch = charObj(app.chars[app.charIdx]);
+  applyWorld();
+  view.clear();
+  view.start.visible = false;
+  const def = app.chars[app.charSel[app.pickSlot]];
+  const ch = charObj(def);
   ch.setFacing('camera'); ch.setTag(null); ch.setMarker(false);
   ch.root.position.set(0, 0, 0);
   stage.add(ch.root);
   app.scene = 'chars';
-  const def = app.chars[app.charIdx];
+  const title = $('chars-title');
+  title.textContent = duoPicking() ? (app.pickSlot === 0 ? 'Bé bên TRÁI chọn nhân vật' : 'Bé bên PHẢI chọn nhân vật') : 'Chọn nhân vật';
+  title.dataset.slot = duoPicking() ? String(app.pickSlot) : '';
   $('char-name').textContent = def.name;
   $('char-desc').textContent = def.custom ? 'Nhân vật từ ảnh của bạn' : def.desc;
-  $('char-dots').innerHTML = app.chars.map((c, i) => `<i class="${i === app.charIdx ? 'on' : ''}"></i>`).join('');
+  $('char-dots').innerHTML = app.chars.map((c, i) => `<i class="${i === app.charSel[app.pickSlot] ? 'on' : ''}"></i>`).join('');
   $('char-del').hidden = !def.custom;
 }
 function cycleChar(d) {
-  app.charIdx = (app.charIdx + d + app.chars.length) % app.chars.length;
+  const n = app.chars.length;
+  app.charSel[app.pickSlot] = (app.charSel[app.pickSlot] + d + n) % n;
   sound.play('move');
   showCharStage();
 }
@@ -181,10 +274,10 @@ async function addCustom(dataUrl, name) {
   const def = { id: 'u' + Date.now().toString(36), name: String(name || 'Bạn Mới').slice(0, 16), image: dataUrl, img, custom: true, css: '#ffffff' };
   app.chars.push(def);
   const customs = app.chars.filter((c) => c.custom);
-  if (customs.length > 8) app.chars.splice(app.chars.indexOf(customs[0]), 1);
-  app.charIdx = app.chars.indexOf(def);
+  if (customs.length > 8) removeCharAt(app.chars.indexOf(customs[0]));
+  app.charSel[app.screen === 'chars' ? app.pickSlot : 0] = app.chars.indexOf(def);
   saveCustoms();
-  storage.set('ddcv.char', def.id);
+  saveCharSel();
   if (app.screen === 'chars') showCharStage();
   ui.toast('Đã thêm nhân vật “' + def.name + '”!');
 }
@@ -230,9 +323,8 @@ async function startLocal() {
     setStatus('cam-status', cameraErrorText(e), 'err');
     return;
   }
-  tracker.reset();
-  tracker.setSensitivity(settings.sens);
-  app.syncSeq = true;
+  detector.setNumPoses(nPlayers());
+  resetControl();
   setStatus('cam-status', 'Camera sẵn sàng! Hãy đứng vào khung hình.', 'ok');
   $('cam-next').disabled = false;
   if (app.screen === 'camera') ui.setFocus($('cam-next'), false);
@@ -240,16 +332,21 @@ async function startLocal() {
 
 function pollLocal(now) {
   if (app.mode !== 'local' || !detector.ready || !detector.video) return;
-  const lm = detector.detect(now);
-  if (lm === undefined) return;
-  app.ctl = tracker.update(lm, now);
-  if (app.syncSeq) { app.lastJump = app.ctl.jumpSeq; app.lastBoost = app.ctl.boostSeq; app.syncSeq = false; }
-  app.pts = tracker.points();
+  const poses = detector.detect(now);
+  if (poses === undefined) return;
+  const n = nPlayers();
+  const asg = assignPoses(poses, n, [trackers[0].cx, trackers[1].cx]);
+  for (let i = 0; i < n; i++) {
+    app.ctls[i] = trackers[i].update(asg[i], now);
+    app.pts[i] = trackers[i].points();
+    syncSeq(i);
+  }
+  if (n === 1) app.pts[1] = null;
   app.lastCtlAt = now;
   app.ptsDirty = true;
 }
 
-// vẽ khung camera (giữ đúng tỉ lệ) + hình que
+// vẽ khung camera (giữ đúng tỉ lệ) + hình que của từng bé
 function drawFrame(cv, withVideo) {
   const ctx = cv.getContext('2d');
   const w = cv.width, h = cv.height;
@@ -265,17 +362,20 @@ function drawFrame(cv, withVideo) {
     ctx.drawImage(v, 0, 0, dw, dh);
     ctx.restore();
   }
-  if (app.pts) {
-    ctx.save();
-    ctx.translate(ox, oy);
-    drawSkeleton(ctx, app.pts, BONES, IDX, dw, dh, withVideo ? { lw: Math.max(3, w / 110) } : { lw: Math.max(4, w / 60), color: '#3a2350', glow: '#ffb3cf' });
-    ctx.restore();
+  const duo = nPlayers() === 2;
+  ctx.save();
+  ctx.translate(ox, oy);
+  for (let i = 0; i < (duo ? 2 : 1); i++) {
+    if (!app.pts[i]) continue;
+    const glow = duo ? PCSS[i] : '#ff5c8a';
+    drawSkeleton(ctx, app.pts[i], BONES, IDX, dw, dh, withVideo ? { lw: Math.max(3, w / 110), glow } : { lw: Math.max(4, w / 60), color: '#3a2350', glow: duo ? glow : '#ffb3cf' });
   }
+  ctx.restore();
 }
 
 // ---------------- Điều khiển: điện thoại làm camera ----------------
 function startHost() {
-  app.syncSeq = true;
+  app.sync = [true, true];
   $('phone-next').disabled = true;
   $('qr').innerHTML = '';
   $('code').textContent = '··· ···';
@@ -316,18 +416,23 @@ function onPhoneStatus(s) {
 }
 function onPhoneMsg(m) {
   if (m.t === 'hello') {
-    app.syncSeq = true;
+    app.sync = [true, true];
     host.send({ t: 'sens', v: settings.sens });
+    host.send({ t: 'players', n: nPlayers() });
     host.send({ t: 'screen', s: app.screen });
     if (app.screen === 'prep') host.send({ t: 'calib' });
     ui.toast('Điện thoại đã kết nối!');
     return;
   }
   if (m.t === 'c') {
-    const s = decodeState(m);
-    if (app.syncSeq) { app.lastJump = s.jumpSeq; app.lastBoost = s.boostSeq; app.syncSeq = false; }
-    app.ctl = s;
-    if (m.q) { app.pts = decodePoints(m.q); app.ptsDirty = true; }
+    app.ctls[0] = decodeState(m);
+    syncSeq(0);
+    if (m.q) { app.pts[0] = decodePoints(m.q); app.ptsDirty = true; }
+    if (m.o && typeof m.o === 'object') {
+      app.ctls[1] = decodeState(m.o);
+      syncSeq(1);
+      if (m.o.q) app.pts[1] = decodePoints(m.o.q);
+    } else { app.ctls[1] = blankCtl(); app.pts[1] = null; }
     app.lastCtlAt = performance.now();
     return;
   }
@@ -344,11 +449,7 @@ function setMode(m) {
   }
   app.mode = m;
   document.body.dataset.mode = m;
-  app.ctl = blankCtl();
-  app.pts = null;
-  app.syncSeq = true;
-  tracker.reset();
-  tracker.setSensitivity(settings.sens);
+  resetControl();
   storage.set('ddcv.mode', m);
 }
 
@@ -363,6 +464,12 @@ function normKey(e) {
     case 'Escape': case 'Backspace': case 'BrowserBack': case 'GoBack': return 'back';
     case 'b': case 'B': return 'boost';
     case 'p': case 'P': case 'MediaPlayPause': return 'pause';
+    case 'a': case 'A': return 'p1left';
+    case 'd': case 'D': return 'p1right';
+    case 'w': case 'W': return 'p1up';
+    case 's': case 'S': return 'p1down';
+    case 'e': case 'E': return 'p1boost';
+    case '1': case '2': case '3': return 'n' + e.key;
     default: break;
   }
   if (e.keyCode === 23 || e.keyCode === 66) return 'ok';
@@ -374,23 +481,43 @@ addEventListener('keydown', (e) => {
   if (!k) return;
   if (e.target && e.target.tagName === 'INPUT' && k !== 'back' && k !== 'ok') return;
   e.preventDefault();
-  sound.unlock();
   handleKey(k, e.repeat);
 });
-addEventListener('keyup', (e) => { if (normKey(e) === 'down') keys.crouch = false; });
+addEventListener('keyup', (e) => {
+  const k = normKey(e);
+  if (k === 'down') keys[duoKeys() ? 1 : 0].crouch = false;
+  else if (k === 'p1down') keys[0].crouch = false;
+});
 addEventListener('pointerdown', () => sound.unlock(), { passive: true });
 
 function handleKey(k, repeat) {
   sound.unlock();
   const playing = app.screen === 'race' || app.screen === 'prep';
+  if (k.startsWith('p1')) {
+    // phím A D W S E: bé trái khi 2 bé chơi bằng bàn phím
+    if (!playing || repeat || !duoKeys()) return;
+    const K = keys[0];
+    if (k === 'p1left') K.lane = Math.max(-1, K.lane - 1);
+    else if (k === 'p1right') K.lane = Math.min(1, K.lane + 1);
+    else if (k === 'p1up') K.jump = true;
+    else if (k === 'p1down') K.crouch = true;
+    else if (k === 'p1boost' && app.screen === 'race') K.boost = true;
+    return;
+  }
+  if (k[0] === 'n' && k.length === 2) {
+    // phím 1-2-3: chọn nhanh màn chơi
+    if (app.screen === 'worlds' && !repeat) { const el = document.querySelector(`.world[data-w="${THEME_IDS[+k[1] - 1]}"]`); if (el) { sound.play('select'); act('world', el); } }
+    return;
+  }
+  const K = keys[duoKeys() ? 1 : 0];
   if (playing && !repeat) {
-    if (k === 'left') { keys.lane = Math.max(-1, keys.lane - 1); return; }
-    if (k === 'right') { keys.lane = Math.min(1, keys.lane + 1); return; }
-    if (k === 'up') { keys.jump = true; return; }
-    if (k === 'down') { keys.crouch = true; if (app.mode === 'phone') setTimeout(() => { keys.crouch = false; }, 450); return; }
+    if (k === 'left') { K.lane = Math.max(-1, K.lane - 1); return; }
+    if (k === 'right') { K.lane = Math.min(1, K.lane + 1); return; }
+    if (k === 'up') { K.jump = true; return; }
+    if (k === 'down') { K.crouch = true; if (app.mode === 'phone') setTimeout(() => { K.crouch = false; }, 450); return; }
   }
   if (app.screen === 'race') {
-    if (k === 'ok' || k === 'boost') { if (!repeat) keys.boost = true; }
+    if (k === 'ok' || k === 'boost') { if (!repeat) K.boost = true; }
     else if (k === 'back' || k === 'pause') pauseRace('manual');
     return;
   }
@@ -407,8 +534,9 @@ function back() {
   if (modalOpen()) { closeUpload(); return true; }
   if (s === 'title' || s === 'loading') return false;
   if (s === 'race') { pauseRace('manual'); return true; }
-  if (s === 'pause') { resumeRace(true); return true; }
+  if (s === 'pause') { resumeRace(); return true; }
   if (s === 'phone' || s === 'camera' || s === 'keys') { go('control'); return true; }
+  if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else gotoWorlds(); return true; }
   goHome();
   return true;
 }
@@ -425,12 +553,18 @@ function act(a, el) {
   switch (a) {
     case 'play':
       app.flow = 'play';
-      if (modeReady()) gotoChars();
+      if (modeReady()) gotoWorlds();
       else if (app.mode === 'phone') { go('phone'); if (!host.peer) startHost(); }
       else if (app.mode === 'local') { go('camera'); startLocal(); }
       else go('control', { focus: storage.get('ddcv.mode', '') ? `[data-act=mode-${storage.get('ddcv.mode', '')}]` : undefined });
       break;
-    case 'chars': app.flow = app.screen === 'results' ? 'play' : 'browse'; gotoChars(); break;
+    case 'worlds': app.flow = 'play'; gotoWorlds(); break;
+    case 'world':
+      chooseWorld(el.dataset.w, true);
+      app.flow = 'play';
+      gotoChars(0);
+      break;
+    case 'chars': app.flow = app.screen === 'results' ? 'play' : 'browse'; gotoChars(0); break;
     case 'control': app.flow = 'browse'; go('control'); break;
     case 'settings': syncSettingsUI(); go('settings'); break;
     case 'help': go('help'); break;
@@ -444,26 +578,27 @@ function act(a, el) {
       if (app.mode !== 'local' || !detector.video) { setMode('local'); go('camera'); startLocal(); } else go('camera');
       break;
     case 'mode-keys': setMode('keys'); go('keys'); break;
-    case 'ctl-next': if (app.flow === 'play') gotoChars(); else goHome(); break;
+    case 'ctl-next': if (app.flow === 'play') gotoWorlds(); else goHome(); break;
     case 'phone-retry': startHost(); break;
     case 'cam-retry': setMode('local'); startLocal(); break;
     case 'char-prev': cycleChar(-1); break;
     case 'char-next': cycleChar(1); break;
     case 'char-ok':
-      storage.set('ddcv.char', app.chars[app.charIdx].id);
-      if (app.flow === 'play') startPrep(false); else goHome();
+      saveCharSel();
+      if (app.flow !== 'play') goHome();
+      else if (nPlayers() === 2 && app.pickSlot === 0) gotoChars(1);
+      else startPrep(false);
       break;
     case 'char-add':
       if (app.mode === 'phone') ui.toast('Trên điện thoại, bấm nút “Gửi ảnh nhân vật” để gửi ảnh sang đây.', 4000);
       if (!isTV) $('file').click();
       break;
     case 'char-del': {
-      const def = app.chars[app.charIdx];
-      if (!def.custom) break;
-      app.chars.splice(app.charIdx, 1);
-      app.charCache.delete(def.id);
-      app.charIdx = Math.max(0, app.charIdx - 1);
+      const k = app.charSel[app.pickSlot];
+      if (!app.chars[k].custom) break;
+      removeCharAt(k);
       saveCustoms();
+      saveCharSel();
       showCharStage();
       ui.setFocus($('char-ok'), false);
       ui.toast('Đã xoá nhân vật.');
@@ -476,7 +611,7 @@ function act(a, el) {
     case 'up-cancel': closeUpload(); break;
     case 'prep-skip': skipPrep(); break;
     case 'pause': pauseRace('manual'); break;
-    case 'resume': resumeRace(true); break;
+    case 'resume': resumeRace(); break;
     case 'restart': case 'again': app.flow = 'play'; startPrep(true); break;
     case 'home': goHome(); break;
     case 'seg': setSetting(el.parentElement.dataset.key, el.dataset.v); break;
@@ -495,7 +630,7 @@ function setSetting(key, v) {
   settings[key] = v;
   saveSettings();
   syncSettingsUI();
-  if (key === 'sens') { tracker.setSensitivity(v); host.send({ t: 'sens', v }); }
+  if (key === 'sens') { for (const t of trackers) t.setSensitivity(v); host.send({ t: 'sens', v }); }
   if (key === 'music') { sound.setMusic(v === '1'); }
   if (key === 'sfx') sound.setSfx(v === '1');
   if (key === 'quality') {
@@ -503,6 +638,12 @@ function setSetting(key, v) {
     pixelScale = 1;
     applyPixelRatio();
     app.charCache.clear();
+  }
+  if (key === 'players') {
+    detector.setNumPoses(nPlayers());
+    host.send({ t: 'players', n: nPlayers() });
+    resetControl();
+    if (app.screen === 'worlds') { showLineup(); updateWorldNote(); } else applyWorld();
   }
 }
 
@@ -512,8 +653,8 @@ const STEPS = [
   { id: 'run', icon: 'run', title: 'Chạy tại chỗ thật nhanh!', sub: 'Nhấc gối lên cao, đánh tay thật mạnh', check: (c, s, dt) => (s.acc = (s.acc || 0) + (c.run > 0.45 ? dt : 0)) > 1.2, prog: (c, s) => (s.acc || 0) / 1.2 },
   { id: 'left', icon: 'leanL', title: 'Nghiêng sang TRÁI', sub: 'Hoặc bước một bước sang trái', check: (c) => c.lane === -1 },
   { id: 'right', icon: 'leanR', title: 'Nghiêng sang PHẢI', sub: 'Hoặc bước một bước sang phải', check: (c) => c.lane === 1 },
-  { id: 'jump', icon: 'jump', title: 'Bật NHẢY thật cao!', sub: 'Để nhảy qua khúc gỗ', check: (c, s) => c.jumpSeq > s.j0 },
-  { id: 'crouch', icon: 'crouch', title: 'NGỒI xổm xuống!', sub: 'Để chui qua cổng kẹo', check: (c) => c.crouch },
+  { id: 'jump', icon: 'jump', title: 'Bật NHẢY thật cao!', sub: 'Để nhảy qua vật cản thấp', check: (c, s) => c.jumpSeq > s.j0 },
+  { id: 'crouch', icon: 'crouch', title: 'NGỒI xổm xuống!', sub: 'Để chui qua cổng', check: (c) => c.crouch },
   { id: 'hands', icon: 'hands', title: 'Giơ 2 TAY lên cao!', sub: 'Để tăng tốc khi gom đủ sao', check: (c, s) => c.boostSeq > s.b0 },
 ];
 const PRAISE = ['Giỏi quá!', 'Tuyệt vời!', 'Đúng rồi!', 'Siêu ghê!', 'Chuẩn luôn!'];
@@ -525,40 +666,43 @@ const HINTS = {
   left: 'Dịch sang trái một chút',
   right: 'Dịch sang phải một chút',
 };
+const HINT_DUO = 'Hai bé cùng đứng vào trước camera nhé!';
 
 function setupRace() {
-  const pdef = app.chars[app.charIdx];
-  let rivals = CHARACTERS.filter((c) => c.id !== pdef.id);
-  rivals = rivals.sort(() => Math.random() - 0.5).slice(0, 3);
-  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: (Math.random() * 1e9) | 0, playerDef: pdef, rivalDefs: rivals });
+  syncWorld();
+  const n = nPlayers();
+  const th = theme();
+  const pdefs = [app.chars[app.charSel[0]]];
+  if (n === 2) pdefs.push(app.chars[app.charSel[1]]);
+  const rivals = CHARACTERS.filter((c) => !pdefs.includes(c)).sort(() => Math.random() - 0.5).slice(0, n === 2 ? 2 : 3);
+  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: (Math.random() * 1e9) | 0, playerDefs: pdefs, rivalDefs: rivals, physics: th.physics, bounces: th.bounces });
   view.setRace(app.race);
   view.start.visible = true;
   clearStage();
-  app.racers = app.race.racers.map((R, i) => {
-    const ch = charObj(R.def);
+  app.racers = app.race.racers.map((R) => {
+    const ch = charObj(R.def, R.isPlayer ? '#p' + R.track : '#r');
     ch.setFacing('away');
-    ch.setTag(i ? R.def.name : null, i ? R.def.css : null);
-    ch.setMarker(i === 0);
-    ch.root.position.set(R.x, 0, -R.d);
+    ch.setTag(R.isPlayer ? null : R.def.name, R.isPlayer ? null : R.def.css);
+    ch.setMarker(R.isPlayer, n === 2 ? PCOLOR[R.track] : 0xffd23f);
+    ch.root.position.set(world.trackX[R.track] + R.x, 0, -R.d);
     stage.add(ch.root);
     return ch;
   });
-  $('prog-who').innerHTML = app.race.racers.map((R, i) => `<div class="who${i ? '' : ' me'}">${avatarSVG(R.def)}</div>`).join('');
-  $('rank-of').textContent = '/' + app.race.racers.length;
+  setupHUD();
   app.scene = 'race';
-  app.finishT = 0;
+  app.finishT = 0; app.doneT = 0;
   app.pauseReason = null;
   app.absentT = 0;
-  keys.lane = 0; keys.crouch = false; keys.jump = false; keys.boost = false;
+  keys[0] = newKeys(); keys[1] = newKeys();
   sparkle.clear(); puffs.clear(); confetti.clear();
-  cam.position.set(0, 3.1, 6.6);
+  if (n === 2) cam.position.set(0, 3.9, 8.0); else cam.position.set(0, 3.1, 6.6);
   world.hideArchesBefore = -app.race.length + 8;
 }
 
 function startPrep(quick) {
   setupRace();
-  const steps = app.mode === 'keys' || !app.mode ? [] : (settings.tutorial === '1' && !quick && !app.tutDone ? STEPS : STEPS.slice(0, 1));
-  app.prep = { steps, i: 0, t: 0, doneT: 0, s: {} };
+  const steps = !camMode() ? [] : (settings.tutorial === '1' && !quick && !app.tutDone ? STEPS : STEPS.slice(0, 1));
+  app.prep = { steps, i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false] };
   app.countT = 0;
   if (!steps.length) { startCountdown(); return; }
   requestCalibration();
@@ -568,7 +712,7 @@ function startPrep(quick) {
   sound.startMusic('menu');
 }
 function requestCalibration() {
-  if (app.mode === 'local') tracker.startCalibration();
+  if (app.mode === 'local') for (const t of trackers) t.startCalibration();
   else if (app.mode === 'phone') host.send({ t: 'calib' });
 }
 function renderCoach() {
@@ -578,29 +722,41 @@ function renderCoach() {
   $('coach-title').textContent = st.title;
   $('coach-sub').textContent = st.sub;
   $('coach-bar').style.width = '0%';
+  for (const i of [0, 1]) $('cw' + i).classList.remove('ok');
   document.querySelectorAll('#coach-steps i').forEach((el, i) => { el.className = i < p.i ? 'ok' : i === p.i ? 'on' : ''; });
 }
 function updatePrep(dt) {
   const p = app.prep;
   const st = p && p.steps[p.i];
   if (!st) return;
+  const n = app.race.players.length;
   p.t += dt;
-  const c = app.ctl;
   if (p.doneT > 0) { p.doneT -= dt; if (p.doneT <= 0) nextStep(); return; }
-  if (!p.s.init) p.s = { init: true, j0: c.jumpSeq, b0: c.boostSeq };
-  const ok = p.t > (st.min || 0.4) && st.check(c, p.s, dt);
-  const prog = st.prog ? clamp(st.prog(c, p.s), 0, 1) : 0;
-  $('coach-bar').style.width = Math.round((ok ? 1 : prog) * 100) + '%';
+  let all = true, prog = 0;
+  for (let i = 0; i < n; i++) {
+    const c = app.ctls[i];
+    if (!p.s[i].init) p.s[i] = { init: true, j0: c.jumpSeq, b0: c.boostSeq };
+    const pass = p.t > (st.min || 0.4) && st.check(c, p.s[i], dt);
+    if (st.id === 'stand') p.ok[i] = pass; // phải cùng đứng trong khung hình
+    else if (pass && !p.ok[i]) { p.ok[i] = true; if (n === 2) sound.play('select'); }
+    $('cw' + i).classList.toggle('ok', p.ok[i]);
+    prog += p.ok[i] ? 1 : (st.prog ? clamp(st.prog(c, p.s[i]), 0, 1) : 0);
+    if (!p.ok[i]) all = false;
+  }
+  $('coach-bar').style.width = Math.round((all ? 1 : prog / n) * 100) + '%';
   if (st.id === 'stand') {
-    const h = !c.present ? HINTS.noperson : HINTS[c.hint];
+    const cs = app.ctls.slice(0, n);
+    let h = '';
+    if (!cs.every((c) => c.present)) h = n === 2 ? HINT_DUO : HINTS.noperson;
+    else { const bad = cs.find((c) => HINTS[c.hint]); h = bad ? HINTS[bad.hint] : ''; }
     $('coach-sub').textContent = h || st.sub;
   }
-  if (ok) {
+  if (all) {
     p.doneT = 0.9;
     sound.play('good');
     $('coach').classList.add('done');
     $('coach-title').textContent = pick(PRAISE);
-    sparkle.emit(16, { x: app.race.player.x, y: 1.4, z: -app.race.player.d, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: [0xffe066, 0xffffff, 0xff9ec4] });
+    for (const P of app.race.players) sparkle.emit(16, { x: world.trackX[P.track] + P.x, y: 1.4, z: -P.d, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: theme().sparkle });
   } else if (p.t > 15 && st.id !== 'stand') {
     nextStep();
   } else if (p.t > 9 && st.id !== 'stand' && Math.floor(p.t) !== Math.floor(p.t - dt)) {
@@ -609,7 +765,7 @@ function updatePrep(dt) {
 }
 function nextStep() {
   const p = app.prep;
-  p.i++; p.t = 0; p.s = {};
+  p.i++; p.t = 0; p.s = [{}, {}]; p.ok = [false, false];
   if (p.i >= p.steps.length) {
     if (p.steps.length > 1) app.tutDone = true;
     startCountdown();
@@ -627,7 +783,7 @@ function startCountdown() {
   app.lastSec = 4;
   app.prep = null;
   go('race');
-  sound.startMusic('race');
+  sound.startMusic(theme().music);
   bigText('');
   updateHUD();
 }
@@ -636,39 +792,45 @@ function bigText(t) {
   el.textContent = t;
   el.classList.toggle('on', !!t);
 }
-let shoutTimer = null;
-function shout(t, ms = 900) {
-  const el = $('shout');
+const shoutTimers = [null, null];
+function shout(i, t, ms = 900) {
+  const el = $('shout' + i);
   el.textContent = t;
   el.classList.add('on');
-  clearTimeout(shoutTimer);
-  shoutTimer = setTimeout(() => el.classList.remove('on'), ms);
+  clearTimeout(shoutTimers[i]);
+  shoutTimers[i] = setTimeout(() => el.classList.remove('on'), ms);
+}
+function notice(t) {
+  const el = $('notice');
+  el.classList.toggle('on', !!t);
+  if (t) $('notice-t').textContent = t;
 }
 
-function gatherInput() {
-  const c = app.ctl;
-  const camMode = app.mode === 'local' || app.mode === 'phone';
-  const inp = camMode
-    ? { lane: c.lane, run: c.run, jump: false, crouch: c.crouch || keys.crouch, boost: false }
-    : { lane: keys.lane, run: app.race.started ? 0.78 : 0, jump: false, crouch: keys.crouch, boost: false };
-  if (camMode) {
-    if (c.jumpSeq !== app.lastJump) { if (c.jumpSeq > app.lastJump) inp.jump = true; app.lastJump = c.jumpSeq; }
-    if (c.boostSeq !== app.lastBoost) { if (c.boostSeq > app.lastBoost) inp.boost = true; app.lastBoost = c.boostSeq; }
+function gatherInput(i) {
+  const c = app.ctls[i], K = keys[i];
+  const useCam = camMode();
+  const inp = useCam
+    ? { lane: c.lane, run: c.run, jump: false, crouch: c.crouch || K.crouch, boost: false }
+    : { lane: K.lane, run: app.race.started ? 0.78 : 0, jump: false, crouch: K.crouch, boost: false };
+  if (useCam) {
+    if (c.jumpSeq !== app.lastJump[i]) { if (c.jumpSeq > app.lastJump[i]) inp.jump = true; app.lastJump[i] = c.jumpSeq; }
+    if (c.boostSeq !== app.lastBoost[i]) { if (c.boostSeq > app.lastBoost[i]) inp.boost = true; app.lastBoost[i] = c.boostSeq; }
   }
-  if (keys.jump) { inp.jump = true; keys.jump = false; }
-  if (keys.boost) { inp.boost = true; keys.boost = false; }
+  if (K.jump) { inp.jump = true; K.jump = false; }
+  if (K.boost) { inp.boost = true; K.boost = false; }
   return inp;
 }
 
 function pauseRace(reason) {
   if (app.screen !== 'race' || app.pauseReason) return;
   const R = app.race;
-  if (!R || R.player.finished) return;
+  if (!R || R.allPlayersFinished) return;
   app.pauseReason = reason;
   app.backT = 0;
+  const duo = R.players.length === 2;
   const T = {
     manual: ['Tạm dừng', 'Nghỉ một chút rồi chơi tiếp nhé!'],
-    absent: ['Bé ơi, bé đâu rồi?', 'Hãy quay lại đứng trước camera, game sẽ tự chạy tiếp.'],
+    absent: duo ? ['Các bé ơi, đủ hai bạn chưa?', 'Cả hai bé cùng đứng trước camera, game sẽ tự chạy tiếp.'] : ['Bé ơi, bé đâu rồi?', 'Hãy quay lại đứng trước camera, game sẽ tự chạy tiếp.'],
     phone: ['Mất kết nối điện thoại', 'Kiểm tra điện thoại còn mở trang điều khiển và cùng mạng Wi-Fi. Game sẽ tự chạy tiếp khi kết nối lại.'],
   }[reason];
   $('pause-title').textContent = T[0];
@@ -676,40 +838,46 @@ function pauseRace(reason) {
   $('speed').classList.remove('on');
   go('pause', { focus: '#btn-resume' });
 }
-function resumeRace(manual) {
+function resumeRace() {
   if (!app.pauseReason) return;
   app.pauseReason = null;
   app.absentT = 0;
-  app.syncSeq = true;
+  app.sync = [true, true];
   go('race');
   sound.play('go');
-  shout('Chạy tiếp nào!');
+  shout(0, 'Chạy tiếp nào!');
 }
 
 function handleEvent(e) {
-  const P = app.race.player;
-  if (typeof e === 'object' && e.t === 'star') {
-    sound.play('star');
-    sparkle.emit(9, { x: LANES[e.s.lane + 1], y: e.s.h, z: -e.s.d, speed: 3.2, up: 1.2, life: 0.55, size: 0.6, gravity: 1, colors: [0xffe066, 0xffffff, 0xffc2dc] });
-    const el = $('star-n').parentElement;
-    el.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 250 });
-    return;
-  }
-  switch (e) {
-    case 'jump': sound.play('jump'); puffs.emit(6, { x: P.x, y: 0.1, z: -P.d, speed: 1.6, up: 0.4, life: 0.5, size: 0.7, gravity: 0, drag: 3, colors: [0xffffff, 0xfff4e0], grow: 1 }); break;
+  const race = app.race, th = theme();
+  const P = race.players[e.p];
+  const wx = world.trackX[P.track] + P.x;
+  const duo = race.players.length === 2;
+  switch (e.t) {
+    case 'star': {
+      sound.play('star');
+      sparkle.emit(9, { x: world.trackX[P.track] + LANES[e.s.lane + 1], y: e.s.h, z: -e.s.d, speed: 3.2, up: 1.2, life: 0.55, size: 0.6, gravity: 1, colors: th.sparkle });
+      $('pc' + e.p + '-stars').parentElement.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 250 });
+      break;
+    }
+    case 'jump': sound.play('jump'); puffs.emit(6, { x: wx, y: 0.1, z: -P.d, speed: 1.6, up: 0.4, life: 0.5, size: 0.7, gravity: th.puff.gravity, drag: 3, colors: th.puff.colors, grow: 1 }); break;
     case 'slide': sound.play('slide'); break;
-    case 'bump': sound.play('bump'); app.shake = 0.35; shout(pick(['Ối!', 'Úi da!', 'Cẩn thận nha!'])); break;
-    case 'nice': if (Math.random() < 0.45) shout(pick(PRAISE), 700); break;
-    case 'boost': sound.play('boost'); shout('SIÊU TỐC!', 1100); break;
-    case 'needstars': sound.play('nope'); shout('Cần thêm sao!', 800); break;
-    case 'pad': sound.play('pad'); shout('Vù vù!', 600); break;
+    case 'bump': sound.play('bump'); app.shake = duo ? 0.18 : 0.35; shout(e.p, pick(['Ối!', 'Úi da!', 'Cẩn thận nha!'])); break;
+    case 'nice': if (Math.random() < 0.45) shout(e.p, pick(PRAISE), 700); break;
+    case 'boost': sound.play('boost'); shout(e.p, 'SIÊU TỐC!', 1100); break;
+    case 'needstars': sound.play('nope'); shout(e.p, 'Cần thêm sao!', 800); break;
+    case 'pad': sound.play('pad'); shout(e.p, 'Vù vù!', 600); break;
+    case 'bounce':
+      sound.play('bounce');
+      shout(e.p, 'Bay lên nào!', 800);
+      puffs.emit(14, { x: wx, y: 0.6, z: -P.d, spread: 1.2, speed: 2.2, up: 2.5, life: 1.0, size: 0.5, gravity: -3, drag: 1, colors: [0xffffff, 0xd9f7ff] });
+      break;
     case 'meterfull': sound.play('good'); break;
     case 'finish': {
       sound.play('finish');
-      const r = app.race.rank();
-      shout(r === 1 ? 'VỀ NHẤT!' : 'VỀ ĐÍCH!', 2500);
-      for (let i = 0; i < 4; i++) confetti.emit(40, { x: P.x, y: 5, z: -app.race.length + 1, spread: 6, speed: 5, up: 3, life: 2.6, size: 0.32, gravity: 4, drag: 1.2, colors: [0xff5c5c, 0xffa53d, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5] });
-      app.finishT = 0.0001;
+      shout(e.p, race.rank(P) === 1 ? 'VỀ NHẤT!' : 'VỀ ĐÍCH!', 2500);
+      for (let i = 0; i < 4; i++) confetti.emit(40, { x: wx, y: 5, z: -race.length + 1, spread: 6, speed: 5, up: 3, life: 2.6, size: 0.32, gravity: 4, drag: 1.2, colors: CONFETTI });
+      if (!app.finishT) app.finishT = 0.0001;
       break;
     }
     default: break;
@@ -719,33 +887,35 @@ function handleEvent(e) {
 function updateRaceScene(dt, now) {
   const race = app.race;
   if (!race) return;
-  const P = race.player;
+  const players = race.players, n = players.length, duo = n === 2;
   const paused = !!app.pauseReason;
-  const camMode = app.mode === 'local' || app.mode === 'phone';
+  const useCam = camMode();
+  const th = theme();
+  const here = players.every((P, i) => P.finished || app.ctls[i].present);
 
   // tự tạm dừng khi không thấy bé hoặc mất điện thoại
-  if (app.screen === 'race' && race.started && !P.finished && camMode && !paused) {
+  if (app.screen === 'race' && race.started && !race.allPlayersFinished && useCam && !paused) {
     const lost = app.mode === 'phone' && (!host.connected || now - app.lastCtlAt > 2500);
     if (lost) pauseRace('phone');
-    else if (!app.ctl.present) { app.absentT += dt; if (app.absentT > 1.6) pauseRace('absent'); }
+    else if (!here) { app.absentT += dt; if (app.absentT > 1.6) pauseRace('absent'); }
     else app.absentT = 0;
   }
   if (paused) {
     if (app.pauseReason !== 'manual') {
-      const okNow = app.mode === 'phone' ? host.connected && now - app.lastCtlAt < 1000 && app.ctl.present : app.ctl.present;
+      const okNow = here && (app.mode !== 'phone' || (host.connected && now - app.lastCtlAt < 1000));
       app.backT = okNow ? app.backT + dt : 0;
-      if (app.backT > 0.8) resumeRace(false);
+      if (app.backT > 0.8) resumeRace();
     }
     return;
   }
 
   if (app.screen === 'prep') updatePrep(dt);
-  // đếm ngược (chờ bé vào khung hình)
+  // đếm ngược (chờ các bé vào khung hình)
   if (app.countT > 0) {
-    const waiting = camMode && !app.ctl.present;
-    if (waiting) { bigText(''); $('prompt').classList.add('on'); $('prompt-t').textContent = HINTS.noperson; }
+    const waiting = useCam && !activeCtls().every((c) => c.present);
+    if (waiting) { bigText(''); notice(duo ? HINT_DUO : HINTS.noperson); }
     else {
-      $('prompt').classList.remove('on');
+      notice('');
       app.countT -= dt;
       const sec = Math.ceil(app.countT);
       if (sec !== app.lastSec) {
@@ -755,9 +925,7 @@ function updateRaceScene(dt, now) {
           bigText('CHẠY!');
           sound.play('go');
           race.start();
-          app.stepsAtStart = app.ctl.steps;
-          app.syncSeq = app.mode === 'local' || app.mode === 'phone';
-          if (app.mode === 'local') { app.lastJump = app.ctl.jumpSeq; app.lastBoost = app.ctl.boostSeq; app.syncSeq = false; }
+          for (let i = 0; i < n; i++) { app.stepsAtStart[i] = app.ctls[i].steps; app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false; }
           setTimeout(() => bigText(''), 700);
         }
       }
@@ -765,66 +933,103 @@ function updateRaceScene(dt, now) {
   }
 
   // chia nhỏ bước thời gian khi máy chậm để không "xuyên" qua vật cản
-  const inp = gatherInput();
-  const n = Math.max(1, Math.ceil(dt / 0.034));
-  for (let k = 0; k < n; k++) {
-    const ev = race.update(dt / n, k === 0 ? inp : { ...inp, jump: false, boost: false });
+  const inputs = players.map((_, i) => gatherInput(i));
+  const sub = Math.max(1, Math.ceil(dt / 0.034));
+  for (let k = 0; k < sub; k++) {
+    const ev = race.update(dt / sub, k === 0 ? inputs : inputs.map((x) => ({ ...x, jump: false, boost: false })));
     for (const e of ev) handleEvent(e);
   }
 
   // nhân vật
+  const backD = Math.min(...players.map((P) => P.d));
   race.racers.forEach((R, i) => {
     const ch = app.racers[i];
-    ch.root.position.set(R.x, R.y, -R.d);
-    const running = race.started || (i === 0 && R.speed > 3.4);
+    const wx = world.trackX[R.track] + R.x;
+    ch.root.position.set(wx, R.y, -R.d);
+    const running = race.started || (R.isPlayer && R.speed > 3.4);
     ch.animate(dt, { mode: running ? 'run' : 'idle', speed: R.speed, air: R.y > 0.05, slide: R.slideT > 0, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y });
-    if (ch.tag) ch.tag.visible = R.d > P.d - 1.5;
-    if (running && R.y < 0.02 && R.speed > 6 && R.d > P.d - 1 && Math.random() < dt * 4) {
-      puffs.emit(1, { x: R.x, y: 0.12, z: -R.d + 0.3, speed: 0.5, up: 0.3, life: 0.4, size: 0.26, gravity: 0, drag: 2, colors: [0xfff6ea, 0xffeef6], grow: 0.8 });
+    if (ch.tag) ch.tag.visible = R.d > backD - 1.5;
+    if (running && R.y < 0.02 && R.speed > 6 && R.d > backD - 1 && Math.random() < dt * 4) {
+      puffs.emit(1, { x: wx, y: 0.12, z: -R.d + 0.3, speed: 0.5, up: 0.3, life: 0.4, size: 0.26, gravity: th.puff.gravity, drag: 2, colors: th.puff.colors, grow: 0.8 });
     }
-    if (R.boostT > 0) sparkle.emit(2, { x: R.x, y: 0.8, z: -R.d + 0.5, spread: 0.6, speed: 1, up: 0.5, life: 0.5, size: 0.5, gravity: 0, colors: [0xff5c5c, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5] });
+    if (R.boostT > 0) sparkle.emit(2, { x: wx, y: 0.8, z: -R.d + 0.5, spread: 0.6, speed: 1, up: 0.5, life: 0.5, size: 0.5, gravity: 0, colors: CONFETTI });
   });
-  view.update(dt, race, P.d, app.time);
-  if (P.finished && app.finishT > 0) {
+  view.update(dt, race, app.time);
+
+  // về đích: chờ cả hai bé (tối đa 15 giây) rồi sang bảng kết quả
+  if (app.finishT > 0) {
     app.finishT += dt;
-    if (Math.random() < dt * 3) confetti.emit(18, { x: (Math.random() - 0.5) * 8, y: 6, z: -race.length, spread: 3, speed: 4, up: 2, life: 2.4, size: 0.3, gravity: 4, drag: 1.2, colors: [0xff5c5c, 0xffa53d, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5] });
-    if (app.finishT > 3.4 && app.screen === 'race') showResults();
+    if (race.allPlayersFinished) app.doneT += dt;
+    if (Math.random() < dt * 3) confetti.emit(18, { x: (Math.random() - 0.5) * (8 + world.halfW), y: 6, z: -race.length, spread: 3, speed: 4, up: 2, life: 2.4, size: 0.3, gravity: 4, drag: 1.2, colors: CONFETTI });
+    if ((app.doneT > 3.2 || app.finishT > 15) && app.screen === 'race') showResults();
   }
 
-  // camera bám theo bé
-  const tz = -P.d + 6.6;
-  cam.position.x = damp(cam.position.x, P.x * 0.55, 5, dt);
-  cam.position.y = damp(cam.position.y, 3.1 + P.y * 0.35, 4, dt);
-  cam.position.z = tz;
-  if (app.shake > 0.01) {
-    cam.position.x += (Math.random() - 0.5) * app.shake;
-    cam.position.y += (Math.random() - 0.5) * app.shake;
-    app.shake = damp(app.shake, 0, 6, dt);
+  // camera
+  if (duo) {
+    // hai bé: camera lùi xa và cao hơn để thấy cả hai đường
+    const dMax = Math.max(...players.map((P) => P.d));
+    const gap = Math.min(30, dMax - backD);
+    const camD = backD + gap * 0.4;
+    const mx = (players[0].x + players[1].x) / 2;
+    cam.position.x = damp(cam.position.x, mx * 0.25, 4, dt);
+    cam.position.y = damp(cam.position.y, 3.9 + gap * 0.1, 3, dt);
+    cam.position.z = -camD + 8.0 + gap * 0.4;
+    if (app.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * app.shake; cam.position.y += (Math.random() - 0.5) * app.shake; app.shake = damp(app.shake, 0, 6, dt); }
+    cam.lookAt(mx * 0.3, 1.2, -camD - 6 - gap * 0.3);
+    setFov(damp(cam.fov, 62, 4, dt));
+    $('speed').classList.remove('on');
+  } else {
+    const P = race.player;
+    cam.position.x = damp(cam.position.x, P.x * 0.55, 5, dt);
+    cam.position.y = damp(cam.position.y, 3.1 + P.y * 0.35, 4, dt);
+    cam.position.z = -P.d + 6.6;
+    if (app.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * app.shake; cam.position.y += (Math.random() - 0.5) * app.shake; app.shake = damp(app.shake, 0, 6, dt); }
+    cam.lookAt(P.x * 0.75, 1.25 + P.y * 0.45, -P.d - 7);
+    setFov(damp(cam.fov, P.boostT > 0 ? 72 : 60, 4, dt));
+    $('speed').classList.toggle('on', P.boostT > 0 && app.screen === 'race');
   }
-  cam.lookAt(P.x * 0.75, 1.25 + P.y * 0.45, -P.d - 7);
-  const fov = damp(cam.fov, P.boostT > 0 ? 72 : 60, 4, dt);
-  if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); particleScale(); }
-  $('speed').classList.toggle('on', P.boostT > 0 && app.screen === 'race');
   if (app.screen === 'race') updateHUD();
 }
 
-let hudRank = 0;
+// ---------------- Bảng điểm khi đua ----------------
+const hud = [{}, {}];
+function setupHUD() {
+  const race = app.race;
+  race.players.forEach((P, i) => {
+    $('pc' + i + '-av').innerHTML = avatarSVG(P.def);
+    $('pc' + i + '-of').textContent = '/' + race.racers.length;
+    hud[i] = { rank: 0, stars: -1, meter: -1, full: null, prompt: null };
+  });
+  $('prog-who').innerHTML = race.racers.map((R) => `<div class="who${R.isPlayer ? ' me p' + R.track : ''}">${avatarSVG(R.def)}</div>`).join('');
+  for (const i of [0, 1]) { $('prompt' + i).classList.remove('on'); $('shout' + i).classList.remove('on'); }
+  notice('');
+}
 function updateHUD() {
   const race = app.race;
   if (!race) return;
-  const r = race.rank();
-  if (r !== hudRank) { hudRank = r; $('rank').textContent = r; }
-  $('star-n').textContent = race.starCount;
-  $('meter-i').style.width = Math.round(race.meter * 100) + '%';
-  const full = race.meter >= 1;
-  $('meter').classList.toggle('full', full);
+  const duo = race.players.length === 2;
+  race.players.forEach((P, i) => {
+    const h = hud[i];
+    const r = race.rank(P);
+    if (r !== h.rank) { h.rank = r; $('pc' + i + '-rank').textContent = r; }
+    if (P.starCount !== h.stars) { h.stars = P.starCount; $('pc' + i + '-stars').textContent = P.starCount; }
+    const m = Math.round(P.meter * 100);
+    if (m !== h.meter) { h.meter = m; $('pc' + i + '-meter').firstElementChild.style.width = m + '%'; }
+    const full = P.meter >= 1;
+    if (full !== h.full) { h.full = full; $('pc' + i + '-meter').classList.toggle('full', full); }
+    const show = app.countT <= 0 && full && race.started && !P.finished && P.boostT <= 0;
+    if (show !== h.prompt) {
+      h.prompt = show;
+      $('prompt' + i).classList.toggle('on', show);
+      if (show) {
+        $('prompt' + i + '-t').textContent = app.mode === 'keys'
+          ? (duo ? (i === 0 ? 'Bấm E để TĂNG TỐC!' : 'Bấm Enter để TĂNG TỐC!') : 'Bấm OK để TĂNG TỐC!')
+          : (duo ? 'Giơ 2 tay để TĂNG TỐC!' : 'Giơ 2 tay lên để TĂNG TỐC!');
+      }
+    }
+  });
   const whos = $('prog-who').children;
   race.racers.forEach((R, i) => { if (whos[i]) whos[i].style.left = (clamp(R.d / race.length, 0, 1) * 92).toFixed(2) + '%'; });
-  if (app.countT <= 0) {
-    const show = full && race.started && !race.player.finished && race.player.boostT <= 0;
-    $('prompt').classList.toggle('on', show);
-    if (show) $('prompt-t').textContent = app.mode === 'keys' ? 'Bấm OK để TĂNG TỐC!' : 'Giơ 2 tay lên để TĂNG TỐC!';
-  }
 }
 
 // ---------------- Kết quả ----------------
@@ -835,37 +1040,49 @@ const PLACE_TXT = {
   4: ['Hoàn thành!', 'Bé đã chạy hết đường đua. Chơi lại nhé!', '#9b5de5'],
 };
 function fmtTime(t) { const s = Math.max(0, Math.round(t)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+const tile = (icon, value, label) => `<div><span class="ic">${ICONS[icon]}</span><b>${esc(value)}</b><small>${esc(label)}</small></div>`;
 function showResults() {
   const race = app.race;
   const res = race.results();
-  const me = res.find((x) => x.R.isPlayer);
-  const [title, sub, color] = PLACE_TXT[me.place] || PLACE_TXT[4];
-  $('res-medal').textContent = me.place;
-  $('res-medal').style.background = color;
-  $('res-title').textContent = title;
-  $('res-sub').textContent = sub;
-  $('res-stars').textContent = race.starCount;
-  $('res-steps').textContent = app.mode === 'keys' ? '—' : Math.max(0, app.ctl.steps - app.stepsAtStart);
-  $('res-time').textContent = fmtTime(me.R.finishTime || race.time);
-  $('res-list').innerHTML = res.map((x) => `<li class="${x.R.isPlayer ? 'me' : ''}"><span class="pl">${x.place}</span><span class="av">${avatarSVG(x.R.def)}</span>${esc(x.R.isPlayer ? x.R.def.name + ' (bé)' : x.R.def.name)}<small>${fmtTime(x.t)}</small></li>`).join('');
+  const duo = race.players.length === 2;
+  const mine = race.players.map((P) => res.find((x) => x.R === P));
+  const steps = (i) => (camMode() ? String(Math.max(0, app.ctls[i].steps - app.stepsAtStart[i])) : '—');
+  if (duo) {
+    const w = mine[0].t <= mine[1].t ? 0 : 1;
+    const best = mine[w];
+    $('res-medal').textContent = best.place;
+    $('res-medal').style.background = (PLACE_TXT[best.place] || PLACE_TXT[4])[2];
+    $('res-title').textContent = PNAME[w] + (best.place === 1 ? ' về nhất!' : ' về trước!');
+    $('res-sub').textContent = 'Cả hai bé đều chạy rất giỏi!';
+    $('res-stats').innerHTML = tile('star', race.players[0].starCount, 'sao của bé trái') + tile('star', race.players[1].starCount, 'sao của bé phải') + tile('clock', fmtTime(best.t), 'thời gian');
+  } else {
+    const me = mine[0];
+    const [title, sub, color] = PLACE_TXT[me.place] || PLACE_TXT[4];
+    $('res-medal').textContent = me.place;
+    $('res-medal').style.background = color;
+    $('res-title').textContent = title;
+    $('res-sub').textContent = sub;
+    $('res-stats').innerHTML = tile('star', race.players[0].starCount, 'ngôi sao') + tile('run', steps(0), 'bước chạy') + tile('clock', fmtTime(me.t), 'thời gian');
+  }
+  $('res-list').innerHTML = res.map((x) => {
+    const who = x.R.isPlayer ? x.R.def.name + (duo ? ' (' + PNAME[x.R.track].toLowerCase() + ')' : ' (bé)') : x.R.def.name;
+    return `<li class="${x.R.isPlayer ? 'me p' + x.R.track : ''}"><span class="pl">${x.place}</span><span class="av">${avatarSVG(x.R.def)}</span>${esc(who)}<small>${fmtTime(x.t)}</small></li>`;
+  }).join('');
   // bục nhận giải
-  const pod = view.podium;
-  const z = pod.position.z;
+  const z = view.podium.position.z;
   res.forEach((x) => {
     const ch = app.racers[race.racers.indexOf(x.R)];
     ch.setFacing('camera');
     ch.setTag(null);
-    ch.setMarker(x.R.isPlayer);
     ch.root.position.set(view.podiumX[x.place - 1], view.podiumHeights[x.place - 1], z + (x.place === 4 ? 0.6 : 0));
     ch.podiumMode = x.place === 1 ? 'cheer' : 'clap';
   });
   app.scene = 'podium';
   app.podZ = z;
   $('speed').classList.remove('on');
-  $('prompt').classList.remove('on');
-  cam.fov = 60;
-  cam.updateProjectionMatrix();
-  particleScale();
+  for (const i of [0, 1]) $('prompt' + i).classList.remove('on');
+  notice('');
+  setFov(60);
   go('results', { focus: '[data-act=again]' });
 }
 
@@ -876,7 +1093,7 @@ function updatePodium(dt) {
   cam.position.set(fx, 2.8, z + 9.2);
   cam.lookAt(fx, 1.3, z);
   for (const ch of app.racers) ch.animate(dt, { mode: ch.podiumMode || 'clap' });
-  if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 6, y: 6.5, z, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: [0xff5c5c, 0xffa53d, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5] });
+  if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 6, y: 6.5, z, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
 }
 
 // ---------------- Cảnh menu ----------------
@@ -884,18 +1101,19 @@ function updateLineup(dt) {
   const t = app.time;
   cam.position.set(Math.sin(t * 0.18) * 1.4, 1.95, 7.6);
   cam.lookAt(0, 1.05, 0);
-  if (cam.fov !== 60) { cam.fov = 60; cam.updateProjectionMatrix(); particleScale(); }
+  setFov(60);
   app.cheerT -= dt;
   if (app.cheerT < 0) { app.cheerT = 2.5; app.cheerWho = Math.floor(Math.random() * 4); app.cheerUntil = t + 1.4; }
-  stage.children.forEach((root, i) => {
-    const ch = app.charCache.get(CHARACTERS[i] && CHARACTERS[i].id);
+  CHARACTERS.forEach((d, i) => {
+    const ch = app.charCache.get(d.id);
     if (ch) ch.animate(dt, { mode: i === app.cheerWho && t < app.cheerUntil ? 'cheer' : 'idle' });
   });
 }
 function updateCharsScene(dt) {
   cam.position.set(0, 1.25, 3.7);
   cam.lookAt(0, 0.55, 0);
-  const ch = app.charCache.get(app.chars[app.charIdx].id);
+  setFov(60);
+  const ch = app.charCache.get(app.chars[app.charSel[app.pickSlot]].id);
   if (ch) ch.animate(dt, { mode: 'idle', yaw: Math.sin(app.time * 0.9) * (ch.def.img ? 0.35 : 0.6) });
 }
 
@@ -904,19 +1122,31 @@ let poseLabel = '';
 function updatePoseBox() {
   if (!document.body.classList.contains('posebox')) return;
   const vis = ['race', 'prep', 'pause'].includes(app.screen);
+  const n = nPlayers();
   if (app.mode === 'local' && (vis || app.screen === 'camera') && app.ptsDirty) {
     if (app.screen === 'camera') drawFrame($('cam-cv'), true);
     if (vis) drawFrame($('pose-cv'), true);
   } else if (app.mode === 'local' && app.screen === 'camera' && detector.video) drawFrame($('cam-cv'), true);
   if (app.mode === 'phone' && vis && app.ptsDirty) drawFrame($('pose-cv'), false);
   app.ptsDirty = false;
-  if (app.screen === 'camera') $('cam-hint').textContent = !detector.video ? '' : app.ctl.present ? (HINTS[app.ctl.hint] || 'Thấy bé rồi!') : HINTS.noperson;
+  const cs = app.ctls.slice(0, n);
+  const seen = cs.filter((c) => c.present).length;
+  if (app.screen === 'camera') {
+    let h = '';
+    if (detector.video) {
+      if (seen < n) h = n === 2 ? `Thấy ${seen}/2 bé — hai bé cùng đứng vào khung hình` : HINTS.noperson;
+      else { const bad = cs.find((c) => HINTS[c.hint]); h = bad ? HINTS[bad.hint] : (n === 2 ? 'Thấy cả hai bé rồi!' : 'Thấy bé rồi!'); }
+    }
+    $('cam-hint').textContent = h;
+  }
   if (!vis) return;
-  const c = app.ctl;
-  const lbl = c.present ? (c.fullBody ? 'Thấy bé ✓' : 'Lùi ra xa chút') : 'Không thấy bé';
+  const lbl = n === 2 ? `Thấy ${seen}/2 bé` : (seen ? (cs[0].fullBody ? 'Thấy bé ✓' : 'Lùi ra xa chút') : 'Không thấy bé');
   if (lbl !== poseLabel) { poseLabel = lbl; $('pose-l').textContent = lbl; }
-  const lanes = $('lanes').children;
-  for (let i = 0; i < 3; i++) lanes[i].classList.toggle('on', c.present && c.lane === i - 1);
+  for (let i = 0; i < 2; i++) {
+    const lanes = $('lanes' + i).children;
+    const c = app.ctls[i];
+    for (let k = 0; k < 3; k++) lanes[k].classList.toggle('on', i < n && c.present && c.lane === k - 1);
+  }
 }
 
 // ---------------- Vòng lặp chính ----------------
@@ -929,12 +1159,17 @@ function frame(now) {
   app.time += dt;
   pollLocal(now);
   updatePoseBox();
-  const handOK = (app.mode === 'local' || app.mode === 'phone') && !['race', 'loading', 'prep'].includes(app.screen) && app.ctl.present;
-  if (handOK && app.ctl.cursor) ui.updateHand(app.ctl.cursor, dt); else ui.hideHand();
+  // con trỏ bàn tay trong menu: bé nào giơ tay thì bé đó chọn
+  const pointer = camMode() && !['race', 'loading', 'prep'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
+  if (pointer) ui.updateHand(pointer.cursor, dt); else ui.hideHand();
   if (app.scene === 'lineup') updateLineup(dt);
   else if (app.scene === 'chars') updateCharsScene(dt);
   else if (app.scene === 'race') updateRaceScene(dt, now);
   else if (app.scene === 'podium') updatePodium(dt);
+  // bong bóng nổi lên quanh camera (Đại Dương)
+  if (theme().ambient === 'bubbles' && Math.random() < dt * 9) {
+    puffs.emit(1, { x: cam.position.x + (Math.random() - 0.5) * 28, y: 0.2 + Math.random() * 2, z: cam.position.z - 5 - Math.random() * 45, spread: 0.1, speed: 0.2, up: 1.4, life: 3.4, size: 0.34, gravity: -0.7, drag: 0.2, colors: [0xffffff, 0xd9f7ff] });
+  }
   sparkle.update(dt); puffs.update(dt); confetti.update(dt);
   world.update(dt, cam.position.z, app.time);
   renderer.render(world.scene, cam);
@@ -958,10 +1193,10 @@ function setLoad(f, text) {
 async function boot() {
   setLoad(0.15, 'Đang tải chữ và màu sắc…');
   await Promise.race([Promise.all([document.fonts.load('800 40px "Baloo 2"'), document.fonts.load('600 20px "Baloo 2"')]).catch(() => {}), sleep(3000)]);
-  setLoad(0.45, 'Đang dựng đường đua cầu vồng…');
+  setLoad(0.45, 'Đang dựng đường đua…');
   await initChars();
   applyPixelRatio();
-  buildIdleRace();
+  syncSettingsUI();
   setLoad(0.8, 'Đang gọi các bạn thú…');
   showLineup();
   renderer.render(world.scene, cam);
@@ -977,8 +1212,8 @@ boot().catch((e) => { setLoad(1, 'Có lỗi khi khởi động: ' + (e && e.mess
 
 // Móc kiểm thử (dùng khi tự động kiểm tra game)
 window.__ddcv = {
-  app, settings, act, handleKey, detector, host, tracker,
-  setCtl(s) { app.ctl = Object.assign(blankCtl(), s); app.lastCtlAt = performance.now(); },
-  finishNow() { if (app.race) app.race.player.d = app.race.length - 2; },
+  app, settings, act, handleKey, detector, host, trackers, tracker: trackers[0], world, view,
+  setCtl(s, i = 0) { app.ctls[i] = Object.assign(blankCtl(), s); app.lastCtlAt = performance.now(); },
+  finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
   get fps() { return fpsT; },
 };

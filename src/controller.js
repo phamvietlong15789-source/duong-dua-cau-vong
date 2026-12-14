@@ -1,5 +1,5 @@
-// Trang điều khiển trên điện thoại: camera -> nhận diện động tác -> gửi lệnh sang TV
-import { MotionTracker, TRACKED, BONES } from './motion/tracker.js';
+// Trang điều khiển trên điện thoại: camera -> nhận diện động tác (1 hoặc 2 bé) -> gửi lệnh sang TV
+import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
 import { ControllerLink, encodeState } from './net/link.js';
 import { normCode, prettyCode, prepareCharacterImage, readFileAsDataUrl } from './shared/util.js';
@@ -16,11 +16,14 @@ const HINTS = {
   right: 'Dịch sang phải một chút',
   ok: '',
 };
+const GLOW = ['#ff5c8a', '#3d8bfd'];
 
-const tracker = new MotionTracker();
+const trackers = [new MotionTracker(), new MotionTracker()];
 const detector = new PoseDetector();
 let link = null;
 let facing = 'user';
+let players = 1;
+let states = [trackers[0].state(), trackers[1].state()];
 let lastSend = 0, lastSig = '', tick = 0, wake = null, running = false, upload = null;
 
 function toast(t, ms = 2400) {
@@ -79,33 +82,55 @@ function onStatus(s) {
   else if (s === 'slow') { pill('s-tv', 'Chưa nối được — điện thoại và TV nên dùng chung Wi-Fi. Đang thử lại…', 'err'); pill('pill', 'Đang thử lại', 'err'); }
 }
 
+function setPlayers(n) {
+  n = n === 2 ? 2 : 1;
+  if (n === players) return;
+  players = n;
+  detector.setNumPoses(n);
+  for (const t of trackers) t.reset();
+  states = [trackers[0].state(), trackers[1].state()];
+  $('duo-tip').hidden = n !== 2;
+  toast(n === 2 ? 'Chế độ 2 bé: xoay ngang điện thoại để thấy cả hai bé' : 'Chế độ 1 bé', 3500);
+}
+
 function onMessage(m) {
-  if (m.t === 'calib') { tracker.startCalibration(); toast('Bé đứng thẳng, yên một chút nhé!'); }
-  else if (m.t === 'sens' && typeof m.v === 'string') tracker.setSensitivity(m.v);
+  if (m.t === 'calib') { for (const t of trackers) t.startCalibration(); toast(players === 2 ? 'Hai bé đứng thẳng, yên một chút nhé!' : 'Bé đứng thẳng, yên một chút nhé!'); }
+  else if (m.t === 'sens' && typeof m.v === 'string') { for (const t of trackers) t.setSensitivity(m.v); }
+  else if (m.t === 'players') setPlayers(m.n);
   else if (m.t === 'img-ok') toast('Đã gửi nhân vật sang TV!');
   else if (m.t === 'img-err') toast('TV chưa nhận được ảnh, thử ảnh khác nhé.');
 }
 
 function loop(now) {
   requestAnimationFrame(loop);
-  const lm = detector.detect(now);
-  if (lm !== undefined) {
-    const s = tracker.update(lm, now);
+  const poses = detector.detect(now);
+  if (poses !== undefined) {
+    const asg = assignPoses(poses, players, [trackers[0].cx, trackers[1].cx]);
+    for (let i = 0; i < players; i++) states[i] = trackers[i].update(asg[i], now);
     draw();
-    send(s, now, false);
-    const kid = s.present ? (s.calibrating ? 'Đang hiệu chỉnh… ' + Math.round(s.calibProgress * 100) + '%' : 'Thấy bé ✓') : 'Chưa thấy bé';
-    if ($('s-kid').textContent !== kid) pill('s-kid', kid, s.present ? 'ok' : '');
-    const h = s.present ? HINTS[s.hint] || '' : HINTS.noperson;
+    send(now, false);
+    const seen = states.slice(0, players).filter((s) => s.present).length;
+    const calibrating = states.slice(0, players).find((s) => s.calibrating);
+    const kid = calibrating ? 'Đang hiệu chỉnh… ' + Math.round(calibrating.calibProgress * 100) + '%'
+      : players === 2 ? (seen === 2 ? 'Thấy 2 bé ✓' : 'Thấy ' + seen + '/2 bé')
+        : (seen ? 'Thấy bé ✓' : 'Chưa thấy bé');
+    if ($('s-kid').textContent !== kid) pill('s-kid', kid, seen === players ? 'ok' : '');
+    let h = '';
+    if (seen < players) h = players === 2 ? 'Chưa thấy đủ 2 bé — hai bé cùng đứng vào khung hình' : HINTS.noperson;
+    else { const s = states.slice(0, players).find((x) => x.hint !== 'ok'); h = s ? HINTS[s.hint] || '' : ''; }
     if ($('hint').textContent !== h) $('hint').textContent = h;
-  } else if (now - lastSend > 200) send(tracker.state(), now, true);
+  } else if (now - lastSend > 200) send(now, true);
 }
 
-function send(s, now, beat) {
+function send(now, beat) {
   if (!link) return;
-  const sig = `${s.lane}|${s.crouch}|${s.jumpSeq}|${s.boostSeq}|${s.present}|${s.calibrated}|${s.calibrating}`;
+  let sig = '';
+  for (let i = 0; i < players; i++) { const s = states[i]; sig += `${s.lane}|${s.crouch}|${s.jumpSeq}|${s.boostSeq}|${s.present}|${s.calibrated}|${s.calibrating};`; }
   if (beat || sig !== lastSig || now - lastSend > 45) {
-    const pts = tick++ % 2 === 0 ? tracker.points() : null;
-    link.send(encodeState(s, pts));
+    const withPts = tick++ % 2 === 0;
+    const m = encodeState(states[0], withPts ? trackers[0].points() : null);
+    if (players === 2) m.o = encodeState(states[1], withPts ? trackers[1].points() : null);
+    link.send(m);
     lastSig = sig;
     lastSend = now;
   }
@@ -130,7 +155,7 @@ function draw() {
   ctx.restore();
   ctx.save();
   ctx.translate(ox, oy);
-  drawSkeleton(ctx, tracker.points(), BONES, IDX, dw, dh, { lw: Math.max(4, W / 90) });
+  for (let i = 0; i < players; i++) drawSkeleton(ctx, trackers[i].points(), BONES, IDX, dw, dh, { lw: Math.max(4, W / 90), glow: GLOW[players === 2 ? i : 0] });
   ctx.restore();
 }
 
@@ -150,7 +175,7 @@ $('flip').addEventListener('click', async () => {
   try { await detector.startCamera($('video'), facing); toast(facing === 'user' ? 'Đang dùng camera trước' : 'Đang dùng camera sau'); }
   catch (e) { toast(cameraErrorText(e), 4000); }
 });
-$('calib').addEventListener('click', () => { tracker.startCalibration(); toast('Bé đứng thẳng, yên một chút nhé!'); });
+$('calib').addEventListener('click', () => { for (const t of trackers) t.startCalibration(); toast('Đứng thẳng, yên một chút nhé!'); });
 $('pic').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
@@ -178,4 +203,4 @@ $('img-send').addEventListener('click', () => {
 });
 
 // Móc kiểm thử
-window.__ddcvCtl = { tracker, get link() { return link; }, send: (m) => link && link.send(m) };
+window.__ddcvCtl = { tracker: trackers[0], trackers, get link() { return link; }, get players() { return players; }, send: (m) => link && link.send(m) };
