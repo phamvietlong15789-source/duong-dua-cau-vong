@@ -1,11 +1,11 @@
 # Đường Đua Cầu Vồng 🌈 — game vận động bằng camera cho bé
 
-Game đua chạy 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
+Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **3 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm).
+- **4 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm) và **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
-- **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng, mắt to bóng — ở cả ba màn chơi. TV và máy yếu tự dùng bản nhẹ cùng phong cách.
-- Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh.
+- **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng; phông nền nhiều lớp (núi, rặng san hô, rừng tảo, núi Mặt Trăng, khu hội chợ). TV và máy yếu tự dùng bản nhẹ cùng phong cách.
+- Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh — mắt to có tròng màu, miệng cười, biết nháy mắt, cười tít mắt, ngạc nhiên, vẫy tay và nhảy múa.
 - Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
 - Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp.
 - Hình ảnh camera **chỉ xử lý ngay trên thiết bị**, không gửi đi đâu.
@@ -33,13 +33,28 @@ Vật cản to (hộp quà / rương kho báu / thiên thạch, mũi tên cam �
 
 ### Chọn màn chơi
 
-Bấm **Chơi ngay** là tới màn hình có **3 thẻ hình lớn**. Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+Bấm **Chơi ngay** là tới màn hình có **4 thẻ hình lớn**. Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3, 4**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
 
 | Màn chơi | Điểm riêng |
 |---|---|
 | Cầu Vồng | Luật cơ bản, dễ làm quen nhất |
 | Đại Dương | Có **bong bóng nâng**: giẫm lên là bay thật cao, gom được cả chuỗi sao biển |
 | Vũ Trụ | Trọng lực yếu: **nhảy cao hơn, rơi chậm hơn** |
+| Sân Khấu Nhảy | Không đua: **nhảy theo nhạc** (xem phần dưới) |
+
+### Sân Khấu Nhảy
+
+Một bài nhạc vui (khoảng 1, 2 hoặc 2,5 phút theo mục “Độ dài mỗi lượt” trong Cài đặt), gồm ba phần xen kẽ:
+
+1. **Nhảy tự do:** bé nhảy tuỳ thích; phách nhạc nào bé có vận động thì được 1 ngôi sao. Nhân vật của bé **bắt chước bé**: giơ tay, nghiêng, ngồi xuống, bật nhảy.
+2. **Làm theo bạn thú:** thẻ động tác hiện lên (giơ hai tay, nghiêng trái, nghiêng phải, ngồi xuống, bật nhảy, dậm chân), bạn thú phía sau làm mẫu; bé làm theo trong 4 phách nhạc là được 3 sao.
+3. **Đứng im:** nhạc bất ngờ dừng, sân khấu chuyển màu băng xanh — bé đứng im như tượng tới khi nhạc chơi lại là được 5 sao.
+
+Không bao giờ bị trừ điểm. Hai bé cùng nhảy được, mỗi bé có bảng sao riêng.
+
+**Bàn phím / remote ở màn nhảy:** ◀ ▶ nghiêng · ▲ bật nhảy · ▼ ngồi xuống · OK (Enter) giơ hai tay · bấm liên tục nhiều phím = dậm chân · Back (Esc) tạm dừng. Hai bé: bé trái dùng **A D W S E**, bé phải dùng phím mũi tên và Enter.
+
+Màn nhảy cần **nhạc**: nếu “Nhạc nền” đang tắt trong Cài đặt, game vẫn chạy theo nhịp nhưng không có tiếng.
 
 ### Hai bé cùng chơi
 
@@ -203,6 +218,7 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
 - `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua.
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
+- `src/game/dance.js` — luật màn Sân Khấu Nhảy (lịch bài theo phách, động tác, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
 - `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
 - `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.
