@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { LANES, LANE_W, TRACK_W, RAINBOW } from './world.js';
 import { FULL } from './race.js';
-import { toon, glass, bendMaterial, starGeometry, blobTexture } from './materials.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { soft, gloss, matte, glow, glass, basic, makeSoft, bendMaterial, shade, lumpy, starGeometry, blobTexture, shadowize, hi } from './materials.js';
+import { Glows } from './fx.js';
 
 const BOX_COLORS = [0xff8fb8, 0x8fc9ff, 0xffd86b, 0xb8a2ff, 0x8fe3b0];
 const RIBBON = [0xffffff, 0xff5c8a, 0x3d8bfd, 0xffffff, 0x9b5de5];
@@ -96,7 +98,7 @@ export class RaceView {
     this.scene.add(this.group);
     this.static = new THREE.Group();
     this.scene.add(this.static);
-    this.shadowMat = bendMaterial(new THREE.MeshBasicMaterial({ map: blobTexture('rgba(40,20,60,0.35)'), transparent: true, depthWrite: false }));
+    this.shadowMat = basic(0xffffff, { map: blobTexture('rgba(40,20,60,0.35)'), transparent: true, depthWrite: false });
     this.iconMats = { log: iconTexture('log'), bar: iconTexture('bar'), box: iconTexture('box') };
     this.icons = [];
     this.padGeo = new THREE.PlaneGeometry(1.9, 3.6);
@@ -106,10 +108,12 @@ export class RaceView {
     this.used = {};
     this.owned = []; // tài nguyên riêng của chủ đề
     this.G = {}; // hình khối dùng chung trong một chủ đề
-    this.starMesh = new THREE.InstancedMesh(starGeometry(), toon(0xffd23f), MAX_STARS);
+    this.starMesh = new THREE.InstancedMesh(starGeometry(), gloss(0xffd23f), MAX_STARS);
     this.starMesh.frustumCulled = false;
     this.starMesh.count = 0;
+    this.starMesh.castShadow = true;
     this.group.add(this.starMesh);
+    this.starGlow = new Glows(this.group, MAX_STARS); // quầng sáng quanh mỗi ngôi sao
     this.setTheme(world.theme);
   }
 
@@ -127,13 +131,15 @@ export class RaceView {
     for (const o of this.owned) if (o && o.dispose) o.dispose();
     this.owned = []; this.G = {};
     const s = this.skin;
-    this.postMat = this.own(bendMaterial(new THREE.MeshToonMaterial({ map: this.own(stripeTexture(s.bar.post[0], s.bar.post[1], 4)) })));
+    this.shadowMat.opacity = hi() ? 0.6 : 1; // mức cao đã có bóng đổ thật, bóng tròn chỉ còn là vệt tiếp đất
+    this.postMat = this.own(makeSoft(0xffffff, { map: this.own(stripeTexture(s.bar.post[0], s.bar.post[1], 4)), rough: 0.28 }));
     this.railTex = this.own(stripeTexture(s.bar.rail[0], s.bar.rail[1], 5));
     this.railMats = {};
-    this.padMat = this.own(bendMaterial(new THREE.MeshBasicMaterial({ map: this.own(padTexture(s.pad)), transparent: true, opacity: 0.95 })));
-    this.starMesh.material = toon(theme.star[0], { emissive: theme.star[1], emissiveIntensity: 0.35 });
+    this.padMat = this.own(basic(0xffffff, { map: this.own(padTexture(s.pad)), transparent: true, opacity: 0.95 }));
+    this.starMesh.geometry = starGeometry(); // theo mức đồ hoạ hiện tại
+    this.starMesh.material = gloss(theme.star[0], { rough: 0.22, emissive: theme.star[1], emissiveIntensity: 0.55 });
     this.starMesh.count = 0;
-    this.lineMat = this.own(bendMaterial(new THREE.MeshBasicMaterial({ color: 0xffffff })));
+    this.lineMat = this.own(basic(0xffffff));
     this.checkerMats = {};
     for (const c of [...this.static.children]) this.static.remove(c);
     this.start = null; this.finish = null; this.podium = null;
@@ -144,7 +150,7 @@ export class RaceView {
     const n = this.used[kind] || 0;
     this.used[kind] = n + 1;
     if (pool[n]) { pool[n].visible = true; return pool[n]; }
-    const g = this['_make_' + kind]();
+    const g = shadowize(this['_make_' + kind]());
     pool.push(g);
     this.group.add(g);
     return g;
@@ -157,40 +163,60 @@ export class RaceView {
     return s;
   }
 
-  // ----- vật cần NHẢY qua: khúc gỗ / dải san hô / dải đá -----
+  // ----- vật cần NHẢY qua: khúc gỗ / dải san hô / thanh kim loại gắn pha lê -----
   _make_log() { return this._logOf(2.0); }
   _make_logF() { return this._logOf(TRACK_W - 0.1); }
   _logOf(len) {
     const sk = this.skin.log;
     const key = len.toFixed(1);
+    const seg = hi() ? 20 : 12;
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
-    const log = new THREE.Mesh(this.geo('log' + key, () => new THREE.CylinderGeometry(0.34, 0.34, len, 14, 1)), toon(sk.body));
-    log.rotation.z = Math.PI / 2;
-    log.position.y = 0.34;
-    body.add(log);
-    for (const s of [-1, 1]) {
-      const cap = new THREE.Mesh(this.geo('cap', () => new THREE.CylinderGeometry(0.3, 0.3, 0.04, 14)), toon(sk.cap, sk.shape === 'crystal' ? { emissive: sk.cap, emissiveIntensity: 0.4 } : {}));
-      cap.rotation.z = Math.PI / 2;
-      cap.position.set(s * (len / 2 + 0.01), 0.34, 0);
-      body.add(cap);
+    if (sk.shape === 'leaf') {
+      // khúc gỗ: vỏ sẫm dần xuống dưới, hai đầu có vân gỗ
+      const geo = this.geo('log' + key, () => { const c = new THREE.CylinderGeometry(0.34, 0.34, len, seg, 1); c.rotateZ(Math.PI / 2); return shade(c, 0.66, 1.05); });
+      const log = new THREE.Mesh(geo, matte(sk.body, { vc: true, rimK: 1 }));
+      log.position.y = 0.34;
+      body.add(log);
+      for (const s of [-1, 1]) {
+        const cap = new THREE.Mesh(this.geo('cap', () => new THREE.CylinderGeometry(0.3, 0.3, 0.04, seg)), soft(sk.cap));
+        cap.rotation.z = Math.PI / 2;
+        cap.position.set(s * (len / 2 + 0.01), 0.34, 0);
+        body.add(cap);
+        const ring = new THREE.Mesh(this.geo('capRing', () => new THREE.TorusGeometry(0.16, 0.018, 6, 20)), matte(0xd9a566));
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(s * (len / 2 + 0.035), 0.34, 0);
+        body.add(ring);
+      }
+    } else {
+      // dải san hô / thanh kim loại: hai đầu bo tròn
+      const geo = this.geo('log' + key, () => { const c = new THREE.CapsuleGeometry(0.34, len - 0.68, 5, seg); c.rotateZ(Math.PI / 2); return shade(c, 0.66, 1.05); });
+      const log = new THREE.Mesh(geo, sk.shape === 'crystal' ? gloss(sk.body, { vc: true, rough: 0.3, metal: 0.25 }) : soft(sk.body, { vc: true, rough: 0.5 }));
+      log.position.y = 0.34;
+      body.add(log);
+      for (const s of [-1, 1]) {
+        const band = new THREE.Mesh(this.geo('band', () => new THREE.TorusGeometry(0.345, 0.035, 8, 24)), sk.shape === 'crystal' ? glow(sk.cap, 0.7) : gloss(sk.cap));
+        band.rotation.y = Math.PI / 2;
+        band.position.set(s * (len / 2 - 0.42), 0.34, 0);
+        body.add(band);
+      }
     }
     const n = Math.max(1, Math.round(len / (sk.shape === 'leaf' ? 2.4 : 1.2)));
     for (let i = 0; i < n; i++) {
       let deco;
       const x = -len / 2 + (len / n) * (i + 0.5);
       if (sk.shape === 'crystal') {
-        deco = new THREE.Mesh(this.geo('cry', () => new THREE.ConeGeometry(0.13, 0.42, 6)), toon(sk.deco, { emissive: sk.deco, emissiveIntensity: 0.35 }));
-        deco.position.set(x, 0.82, 0);
+        deco = new THREE.Mesh(this.geo('cry', () => shade(new THREE.ConeGeometry(0.13, 0.42, 6), 0.8, 1.15)), soft(sk.deco, { vc: true, flat: true, rough: 0.18, emissive: sk.deco, emissiveIntensity: 0.5 }));
+        deco.position.set(x, 0.84, 0);
         deco.rotation.z = (i % 2 ? 1 : -1) * 0.25;
       } else if (sk.shape === 'ball') {
-        deco = new THREE.Mesh(this.geo('ball', () => new THREE.SphereGeometry(0.17, 10, 8)), toon(i % 2 ? sk.deco : 0xffd166));
-        deco.position.set(x, 0.72, 0.04);
+        deco = new THREE.Mesh(this.geo('ball', () => new THREE.SphereGeometry(0.17, 16, 12)), gloss(i % 2 ? sk.deco : 0xffd166, { rough: 0.2 }));
+        deco.position.set(x, 0.74, 0.04);
       } else {
-        deco = new THREE.Mesh(this.geo('leaf', () => new THREE.IcosahedronGeometry(0.16, 0)), toon(sk.deco));
+        deco = new THREE.Mesh(this.geo('leaf', () => shade(lumpy(61, 2, 0.14), 0.7)), soft(sk.deco, { vc: true, rough: 0.8 }));
         deco.position.set(x, 0.7, 0.05);
-        deco.scale.set(1, 0.6, 1);
+        deco.scale.set(0.24, 0.12, 0.2);
       }
       body.add(deco);
     }
@@ -205,14 +231,19 @@ export class RaceView {
   _barOf(w) {
     const sk = this.skin.bar;
     const key = w.toFixed(1);
+    const seg = hi() ? 16 : 10;
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
     for (const s of [-1, 1]) {
-      const p = new THREE.Mesh(this.geo('post', () => new THREE.CylinderGeometry(0.1, 0.1, 1.55, 10)), this.postMat);
+      const p = new THREE.Mesh(this.geo('post', () => new THREE.CylinderGeometry(0.1, 0.1, 1.55, seg)), this.postMat);
       p.position.set((s * w) / 2, 0.78, 0);
       body.add(p);
-      const knob = new THREE.Mesh(this.geo('knob', () => new THREE.SphereGeometry(0.17, 12, 8)), toon(sk.knob, sk.flag === 'orb' ? { emissive: sk.knob, emissiveIntensity: 0.5 } : {}));
+      const foot = new THREE.Mesh(this.geo('foot', () => new THREE.SphereGeometry(0.2, seg, 8, 0, Math.PI * 2, 0, Math.PI / 2)), gloss(sk.knob));
+      foot.position.set((s * w) / 2, 0, 0);
+      foot.scale.y = 0.6;
+      body.add(foot);
+      const knob = new THREE.Mesh(this.geo('knob', () => new THREE.SphereGeometry(0.17, seg, 12)), sk.flag === 'orb' ? glow(sk.knob, 0.7) : gloss(sk.knob, { rough: 0.18 }));
       knob.position.set((s * w) / 2, 1.6, 0);
       body.add(knob);
     }
@@ -221,9 +252,9 @@ export class RaceView {
       const tex = this.own(this.railTex.clone());
       tex.repeat.set(1, Math.max(2, w * 1.5));
       tex.needsUpdate = true;
-      railMat = this.railMats[key] = this.own(bendMaterial(sk.flag === 'orb' ? new THREE.MeshBasicMaterial({ map: tex }) : new THREE.MeshToonMaterial({ map: tex })));
+      railMat = this.railMats[key] = this.own(makeSoft(0xffffff, sk.flag === 'orb' ? { map: tex, rough: 0.3, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55 } : { map: tex, rough: 0.28 }));
     }
-    const bar = new THREE.Mesh(this.geo('rail' + key, () => new THREE.CylinderGeometry(0.16, 0.16, w, 12)), railMat);
+    const bar = new THREE.Mesh(this.geo('rail' + key, () => new THREE.CylinderGeometry(0.16, 0.16, w, seg)), railMat);
     bar.rotation.z = Math.PI / 2;
     bar.position.y = 1.32;
     body.add(bar);
@@ -233,15 +264,15 @@ export class RaceView {
       const col = sk.flags[i % sk.flags.length];
       let f;
       if (sk.flag === 'weed') {
-        f = new THREE.Mesh(this.geo('weed', () => new THREE.ConeGeometry(0.07, 0.5, 5)), toon(col));
+        f = new THREE.Mesh(this.geo('weed', () => shade(new THREE.ConeGeometry(0.07, 0.5, 6, 3), 0.7)), soft(col, { vc: true, rough: 0.5 }));
         f.rotation.x = Math.PI;
         f.position.set(-w / 2 + (i + 0.5) * (w / n), 0.98 - (i % 2) * 0.06, 0);
         f.scale.y = 1 + (i % 3) * 0.25;
       } else if (sk.flag === 'orb') {
-        f = new THREE.Mesh(this.geo('orb', () => new THREE.SphereGeometry(0.09, 8, 6)), toon(col, { emissive: col, emissiveIntensity: 0.6 }));
+        f = new THREE.Mesh(this.geo('orb', () => new THREE.SphereGeometry(0.09, 12, 8)), glow(col, 0.9));
         f.position.set(-w / 2 + (i + 0.5) * (w / n), 1.06, 0);
       } else {
-        f = new THREE.Mesh(this.geo('flag', () => new THREE.ConeGeometry(0.13, 0.3, 3)), toon(col));
+        f = new THREE.Mesh(this.geo('flag', () => { const c = new THREE.ConeGeometry(0.14, 0.3, 3); c.scale(1, 1, 0.25); return c; }), soft(col, { rough: 0.6 }));
         f.rotation.x = Math.PI;
         f.position.set(-w / 2 + (i + 0.5) * (w / n), 1.06, 0);
       }
@@ -255,42 +286,46 @@ export class RaceView {
   // ----- vật cần NÉ: hộp quà / rương kho báu / thiên thạch -----
   _make_box() {
     const kind = this.skin.box;
+    const rs = hi() ? 4 : 2;
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
     g.userData.body = body;
     g.add(this._shadow(2.3, 2.0));
-    const add = (geo, color, x, y, z, extra) => { const m = new THREE.Mesh(geo, toon(color, extra || {})); m.position.set(x, y, z); body.add(m); return m; };
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); body.add(m); return m; };
     if (kind === 'chest') {
-      add(this.geo('chB', () => new THREE.BoxGeometry(1.7, 1.0, 1.3)), 0xa9713f, 0, 0.5, 0);
-      const lid = add(this.geo('chL', () => new THREE.CylinderGeometry(0.65, 0.65, 1.7, 14, 1, false, 0, Math.PI)), 0x8a5a2e, 0, 1.0, 0);
+      const wood = matte(0xa9713f, { vc: true, rimK: 1 }), gold = gloss(0xffd23f, { rough: 0.25, metal: 0.55 });
+      add(this.geo('chB', () => shade(new RoundedBoxGeometry(1.7, 1.0, 1.3, rs, 0.1), 0.68)), wood, 0, 0.5, 0);
+      const lid = add(this.geo('chL', () => shade(new THREE.CylinderGeometry(0.65, 0.65, 1.7, 20, 1, false, 0, Math.PI), 0.8)), matte(0x8f5f31, { vc: true, rimK: 1 }), 0, 1.0, 0);
       lid.rotation.z = Math.PI / 2; // nửa hình trụ nằm ngang, mặt cong hướng lên
       for (const x of [-0.6, 0.6]) {
-        add(this.geo('chBand', () => new THREE.BoxGeometry(0.16, 1.04, 1.36)), 0xffd23f, x, 0.5, 0);
-        const arc = add(this.geo('chArc', () => new THREE.TorusGeometry(0.67, 0.08, 6, 14, Math.PI)), 0xffd23f, x, 1.0, 0);
+        add(this.geo('chBand', () => new RoundedBoxGeometry(0.16, 1.04, 1.36, 2, 0.03)), gold, x, 0.5, 0);
+        const arc = add(this.geo('chArc', () => new THREE.TorusGeometry(0.67, 0.08, 8, 20, Math.PI)), gold, x, 1.0, 0);
         arc.rotation.y = Math.PI / 2;
       }
-      add(this.geo('chLock', () => new THREE.SphereGeometry(0.15, 10, 8)), 0xffd23f, 0, 0.98, 0.68);
+      add(this.geo('chLock', () => new THREE.SphereGeometry(0.15, 14, 10)), gold, 0, 0.98, 0.68);
       return g;
     }
     if (kind === 'rock') {
-      const r = add(this.geo('rk', () => new THREE.IcosahedronGeometry(0.98, 1)), 0x8d7bc8, 0, 0.86, 0);
-      r.scale.set(1, 0.9, 0.86);
+      const r = add(this.geo('rk', () => shade(lumpy(62, hi() ? 3 : 2, 0.16), 0.58, 1.05)), matte(0xa797e2, { vc: true, rimK: 1.3 }), 0, 0.86, 0);
+      r.scale.set(0.98, 0.88, 0.84);
       for (const [x, y, z, s] of [[-0.35, 1.15, 0.62, 0.26], [0.42, 0.7, 0.7, 0.2], [0.1, 1.5, 0.3, 0.16], [-0.6, 0.55, 0.5, 0.15]]) {
-        const c = add(this.geo('rkc', () => new THREE.SphereGeometry(1, 10, 8)), 0x6b5bb5, x, y, z);
+        const c = add(this.geo('rkc', () => new THREE.SphereGeometry(1, 14, 10)), matte(0x7868c2), x, y, z);
         c.scale.set(s, s, s * 0.35);
       }
-      const cr = add(this.geo('rkx', () => new THREE.ConeGeometry(0.16, 0.5, 6)), 0x7df9ff, 0.35, 1.72, -0.1, { emissive: 0x7df9ff, emissiveIntensity: 0.4 });
+      const cr = add(this.geo('rkx', () => shade(new THREE.ConeGeometry(0.16, 0.5, 6), 0.8, 1.15)), soft(0x7df9ff, { vc: true, flat: true, rough: 0.18, emissive: 0x7df9ff, emissiveIntensity: 0.5 }), 0.35, 1.72, -0.1);
       cr.rotation.z = -0.3;
       return g;
     }
-    // hộp quà có nơ
-    const box = add(this.geo('gB', () => new THREE.BoxGeometry(1.7, 1.5, 1.4)), 0xffffff, 0, 0.75, 0);
-    const lid = add(this.geo('gL', () => new THREE.BoxGeometry(1.82, 0.26, 1.52)), 0xffffff, 0, 1.5, 0);
-    const r1 = add(this.geo('gR1', () => new THREE.BoxGeometry(0.28, 1.66, 1.56)), 0xffffff, 0, 0.83, 0);
-    const r2 = add(this.geo('gR2', () => new THREE.BoxGeometry(1.86, 1.66, 0.28)), 0xffffff, 0, 0.83, 0);
-    const loops = [-1, 1].map((s) => { const l = add(this.geo('gLoop', () => new THREE.TorusGeometry(0.24, 0.08, 8, 16)), 0xffffff, s * 0.24, 1.84, 0); l.rotation.y = s * 0.5; return l; });
-    g.userData.gift = { box, lid, ribbons: [r1, r2, ...loops] };
+    // hộp quà bo góc có nơ bóng
+    const white = gloss(0xffffff);
+    const box = add(this.geo('gB', () => new RoundedBoxGeometry(1.7, 1.5, 1.4, rs, 0.14)), white, 0, 0.75, 0);
+    const lid = add(this.geo('gL', () => new RoundedBoxGeometry(1.84, 0.28, 1.54, rs, 0.1)), white, 0, 1.5, 0);
+    const r1 = add(this.geo('gR1', () => new RoundedBoxGeometry(0.28, 1.68, 1.58, 2, 0.05)), white, 0, 0.83, 0);
+    const r2 = add(this.geo('gR2', () => new RoundedBoxGeometry(1.88, 1.68, 0.28, 2, 0.05)), white, 0, 0.83, 0);
+    const loops = [-1, 1].map((s) => { const l = add(this.geo('gLoop', () => new THREE.TorusGeometry(0.24, 0.085, 10, 22)), white, s * 0.24, 1.86, 0); l.rotation.y = s * 0.5; return l; });
+    const knot = add(this.geo('gKnot', () => new THREE.SphereGeometry(0.12, 12, 10)), white, 0, 1.74, 0);
+    g.userData.gift = { box, lid, ribbons: [r1, r2, ...loops, knot] };
     return g;
   }
 
@@ -298,30 +333,34 @@ export class RaceView {
     const gift = g.userData.gift;
     if (!gift || g.userData.paint === color) return;
     g.userData.paint = color;
-    gift.box.material = toon(BOX_COLORS[color]);
-    gift.lid.material = toon(BOX_COLORS[color]);
-    for (const r of gift.ribbons) r.material = toon(RIBBON[color]);
+    gift.box.material = soft(BOX_COLORS[color], { rough: 0.45 });
+    gift.lid.material = soft(BOX_COLORS[color], { rough: 0.45 });
+    for (const r of gift.ribbons) r.material = gloss(RIBBON[color], { rough: 0.2 });
   }
 
-  // bong bóng nâng (Đại Dương)
+  // bong bóng nâng (Đại Dương): trong suốt ở giữa, sáng dần ra mép
   _bubble(i) {
     let g = this.bubblePool[i];
     if (!g) {
       g = new THREE.Group();
-      const ring = new THREE.Mesh(this.geo('bRing', () => new THREE.TorusGeometry(0.8, 0.09, 6, 24)), toon(0x7bdff2));
+      const ring = new THREE.Mesh(this.geo('bRing', () => new THREE.TorusGeometry(0.8, 0.09, 8, 32)), gloss(0x7bdff2));
       ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.06;
+      ring.castShadow = true; ring.receiveShadow = true;
       g.add(ring);
-      const sg = this.geo('bSph', () => new THREE.SphereGeometry(1, 16, 12));
+      const sg = this.geo('bSph', () => new THREE.SphereGeometry(1, 24, 16));
       g.userData.balls = [[0, 0.75, 0, 0.55], [-0.45, 0.4, 0.15, 0.24], [0.42, 0.5, -0.1, 0.3], [0.1, 1.45, 0, 0.2]].map(([x, y, z, r]) => {
-        const m = new THREE.Mesh(sg, glass(0xeafcff, 0.45));
+        const m = new THREE.Mesh(sg, glass(0xeafcff, 0.16, 0.85));
         m.position.set(x, y, z);
         m.scale.setScalar(r);
+        m.renderOrder = 2;
         m.userData = { y, r };
         g.add(m);
-        const hl = new THREE.Mesh(sg, glass(0xffffff, 0.8));
-        hl.position.set(0.35, 0.35, 0.6);
-        hl.scale.setScalar(0.16);
+        const hl = new THREE.Mesh(sg, basic(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false }));
+        hl.position.set(-0.38, 0.42, 0.62);
+        hl.scale.set(0.2, 0.13, 0.1);
+        hl.rotation.z = 0.6;
+        hl.renderOrder = 3;
         m.add(hl);
         return m;
       });
@@ -342,17 +381,17 @@ export class RaceView {
     const start = new THREE.Group();
     start.add(flat(this.geo('sLine' + full, () => new THREE.PlaneGeometry(full, 0.5)), this.lineMat, 0.03, -0.4));
     for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(this.geo('sPost', () => new THREE.CylinderGeometry(0.14, 0.14, 5.6, 10)), this.postMat);
+      const post = new THREE.Mesh(this.geo('sPost', () => new THREE.CylinderGeometry(0.14, 0.14, 5.6, 16)), this.postMat);
       post.position.set(s * (half + 0.8), 2.8, -0.4);
       start.add(post);
-      const ball = new THREE.Mesh(this.geo('sBall', () => new THREE.SphereGeometry(0.3, 14, 10)), toon(this.skin.bar.knob));
+      const ball = new THREE.Mesh(this.geo('sBall', () => new THREE.SphereGeometry(0.3, 20, 14)), th.id === 'space' ? glow(this.skin.bar.knob, 0.7) : gloss(this.skin.bar.knob, { rough: 0.18 }));
       ball.position.set(s * (half + 0.8), 5.7, -0.4);
       start.add(ball);
     }
     const sb = w.makeBanner('XUẤT PHÁT', Math.min(full - 0.6, 6.4 + (race.tracks - 1) * 3), th.banner[0]);
     sb.position.set(0, 5.1, -0.4);
     start.add(sb);
-    this.static.add(start);
+    this.static.add(shadowize(start));
     this.start = start;
 
     const fin = new THREE.Group();
@@ -363,35 +402,37 @@ export class RaceView {
       const c = cv.getContext('2d');
       for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) { c.fillStyle = (x + y) % 2 ? '#3a2350' : '#ffffff'; c.fillRect(x * 32, y * 32, 32, 32); }
       const t = this.own(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = race.tracks;
-      return this.own(bendMaterial(new THREE.MeshBasicMaterial({ map: t })));
+      return this.own(makeSoft(0xffffff, { map: t, rough: 0.5, rimK: 0 }));
     })());
-    fin.add(flat(this.geo('fStrip' + full, () => new THREE.PlaneGeometry(full, 1.8)), checkerMat, 0.03, 0));
+    const strip = flat(this.geo('fStrip' + full, () => new THREE.PlaneGeometry(full, 1.8)), checkerMat, 0.03, 0);
+    strip.userData.noCast = true;
+    fin.add(strip);
     fin.add(w.makeArch(half + 3.0));
     const fb = w.makeBanner('VỀ ĐÍCH', 6.4 + (race.tracks - 1) * 2, th.banner[1]);
     fb.position.set(0, half + 2.5, 0.2);
     fin.add(fb);
     // chùm bóng bay / bong bóng / đèn sao hai bên
-    const bg = this.geo('balloon', () => new THREE.SphereGeometry(0.5, 14, 10));
+    const bg = this.geo('balloon', () => new THREE.SphereGeometry(0.5, 22, 16));
     for (const s of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
         const col = th.balloons[(i * 2 + (s > 0 ? 1 : 0)) % th.balloons.length];
-        const b = new THREE.Mesh(bg, th.id === 'ocean' ? glass(col, 0.55) : toon(col, th.id === 'space' ? { emissive: col, emissiveIntensity: 0.45 } : {}));
+        const b = new THREE.Mesh(bg, th.id === 'ocean' ? glass(col, 0.3, 0.8) : th.id === 'space' ? glow(col, 0.55) : gloss(col, { rough: 0.16 }));
         b.scale.set(1, 1.2, 1);
         b.position.set(s * (half + 4 + (i % 2) * 0.8), 2.4 + i * 0.55, (i - 2) * 0.5);
         fin.add(b);
       }
     }
-    this.static.add(fin);
+    this.static.add(shadowize(fin));
     this.finish = fin;
     // bục nhận giải (dùng ở màn hình kết quả)
     const pod = new THREE.Group();
     pod.position.z = -race.length - 16;
     [[0, 1.1, 0xffd23f], [-1.9, 0.75, 0xd9e3f0], [1.9, 0.5, 0xffb27a]].forEach(([x, h, c]) => {
-      const m = new THREE.Mesh(this.geo('pod' + h, () => new THREE.BoxGeometry(1.8, h, 1.6)), toon(c));
-      m.position.set(x, h / 2, 0);
+      const m = new THREE.Mesh(this.geo('pod' + h, () => new RoundedBoxGeometry(1.8, h + 0.3, 1.6, hi() ? 4 : 2, 0.12)), gloss(c, { rough: 0.3, metal: 0.25 }));
+      m.position.set(x, h / 2 - 0.15, 0);
       pod.add(m);
     });
-    this.static.add(pod);
+    this.static.add(shadowize(pod));
     this.podium = pod;
     this.podiumHeights = [1.1, 0.75, 0.5, 0];
     this.podiumX = [0, -1.9, 1.9, 3.7];
@@ -437,6 +478,8 @@ export class RaceView {
     // sao (mỗi đường một bộ; bé nào nhặt thì chỉ mất sao trên đường của bé đó)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     q.setFromAxisAngle(up, time * 3);
+    const G = this.starGlow, starCol = this.theme.star[0];
+    G.begin();
     let n = 0;
     for (const s of race.stars) {
       if (s.d < dMin - 6) continue;
@@ -445,8 +488,10 @@ export class RaceView {
         if (s.taken & (1 << t)) continue;
         p.set(tx[t] + LANES[s.lane + 1], s.h + Math.sin(time * 4 + s.d) * 0.08, -s.d);
         this.starMesh.setMatrixAt(n++, m.compose(p, q, sc));
+        if (s.d < dMax + 70) G.add(p.x, p.y, p.z, starCol, 1.5, 0.17);
       }
     }
+    G.commit();
     this.starMesh.count = n;
     this.starMesh.instanceMatrix.needsUpdate = true;
     // đệm tăng tốc
@@ -488,7 +533,7 @@ export class RaceView {
   _icon(i, type) {
     let sp = this.icons[i];
     if (!sp) {
-      sp = new THREE.Sprite(bendMaterial(new THREE.SpriteMaterial({ map: this.iconMats.log, depthTest: false, transparent: true })));
+      sp = new THREE.Sprite(bendMaterial(new THREE.SpriteMaterial({ map: this.iconMats.log, depthTest: false, transparent: true, toneMapped: false })));
       sp.renderOrder = 5;
       this.group.add(sp);
       this.icons.push(sp);
@@ -504,5 +549,6 @@ export class RaceView {
     for (const s of this.padPool) s.visible = false;
     for (const s of this.bubblePool) s.visible = false;
     this.starMesh.count = 0;
+    this.starGlow.begin(); this.starGlow.commit();
   }
 }

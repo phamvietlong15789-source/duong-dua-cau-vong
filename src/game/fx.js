@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { bend } from './materials.js';
 
+// cỡ hạt tính theo chiều cao màn hình (dùng chung cho mọi hệ hạt)
+export const pointScale = { value: 500 };
+
 function tex(kind) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
@@ -73,7 +76,7 @@ export class Particles {
     g.setDrawRange(0, 0);
     this.geo = g;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex(kind) }, uScale: { value: 500 }, uBendY: bend.uBendY, uBendX: bend.uBendX },
+      uniforms: { map: { value: tex(kind) }, uScale: pointScale, uBendY: bend.uBendY, uBendX: bend.uBendX },
       vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
@@ -84,7 +87,7 @@ export class Particles {
     this.c = new THREE.Color();
   }
 
-  setScale(px) { this.mat.uniforms.uScale.value = px; }
+  setScale(px) { pointScale.value = px; }
 
   emit(count, o) {
     const { x = 0, y = 0, z = 0, spread = 0.3, speed = 3, up = 2, life = 0.8, size = 0.35, gravity = 6, drag = 0.5, colors = [0xffffff], vx = 0, vz = 0, grow = 0 } = o;
@@ -138,4 +141,54 @@ export class Particles {
   }
 
   clear() { this.n = 0; this.geo.setDrawRange(0, 0); }
+}
+
+// Quầng sáng mềm quanh vật phát sáng (pha lê, đèn, sao): mỗi khung hình đặt lại vị trí rồi commit
+export class Glows {
+  constructor(parent, max = 160) {
+    this.max = max;
+    this.pos = new Float32Array(max * 3);
+    this.col = new Float32Array(max * 3);
+    this.size = new Float32Array(max);
+    this.alpha = new Float32Array(max);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('pcolor', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('psize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('palpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setDrawRange(0, 0);
+    this.geo = g;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex('soft') }, uScale: pointScale, uBendY: bend.uBendY, uBendX: bend.uBendX },
+      vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.points = new THREE.Points(g, this.mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 3;
+    parent.add(this.points);
+    this.c = new THREE.Color();
+    this.n = 0;
+  }
+
+  begin() { this.n = 0; }
+
+  add(x, y, z, hex, size, alpha = 0.5) {
+    const i = this.n;
+    if (i >= this.max) return;
+    this.n++;
+    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+    this.c.setHex(hex);
+    this.col[i * 3] = this.c.r; this.col[i * 3 + 1] = this.c.g; this.col[i * 3 + 2] = this.c.b;
+    this.size[i] = size; this.alpha[i] = alpha;
+  }
+
+  commit() {
+    this.geo.setDrawRange(0, this.n);
+    for (const k of ['position', 'pcolor', 'psize', 'palpha']) this.geo.attributes[k].needsUpdate = true;
+  }
+
+  dispose() {
+    if (this.points.parent) this.points.parent.remove(this.points);
+    this.geo.dispose(); this.mat.uniforms.map.value.dispose(); this.mat.dispose();
+  }
 }

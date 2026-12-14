@@ -1,94 +1,202 @@
-// Vật liệu kiểu hoạt hình + hiệu ứng "thế giới cong" (đường chân trời uốn xuống như hành tinh nhỏ)
+// Chất liệu kiểu "hoạt hình 3D mềm": bề mặt mịn, bóng nhẹ, viền sáng quanh mép (rim light),
+// kèm hiệu ứng "thế giới cong" (đường chân trời uốn xuống như hành tinh nhỏ).
+// Có 2 mức: 'high' (vật liệu PBR + phản chiếu bầu trời + bóng đổ thật) và 'low' (nhẹ, cho TV yếu).
 import * as THREE from 'three';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rng } from '../shared/util.js';
 
 export const bend = { uBendY: { value: 0.0011 }, uBendX: { value: 0 } };
+export const rim = { uRimColor: { value: new THREE.Color(0xffffff) }, uRimStrength: { value: 0.3 } };
+export const clock = { uTime: { value: 0 } };
+export const gfx = { tier: 'high' };
 
 const BEND_CODE = `
   mvPosition.y -= uBendY * mvPosition.z * mvPosition.z;
   mvPosition.x += uBendX * mvPosition.z * mvPosition.z;
   gl_Position = projectionMatrix * mvPosition;`;
 
-export function bendMaterial(m) {
+// đung đưa theo "gió / dòng nước": gốc đứng yên, ngọn lắc nhiều (hình khối phải có gốc ở y = 0)
+const SWAY_CODE = (k) => `
+  #ifdef USE_INSTANCING
+    float swPh = instanceMatrix[3].x * 0.9 + instanceMatrix[3].z * 0.6;
+  #else
+    float swPh = 0.0;
+  #endif
+  float swK = position.y * position.y * ${k.toFixed(3)};
+  transformed.x += sin(uTime * 1.5 + swPh + position.y * 2.0) * swK;
+  transformed.z += cos(uTime * 1.1 + swPh * 1.3) * swK * 0.5;`;
+
+// Gắn vào vật liệu có sẵn của three.js: uốn cong thế giới + viền sáng + (tuỳ chọn) trong dần ở giữa, đung đưa
+export function patch(m, { rimK = 0, fresnel = 0, sway = 0, flatWorld = false } = {}) {
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uBendY = bend.uBendY;
-    shader.uniforms.uBendX = bend.uBendX;
-    let vs = 'uniform float uBendY;\nuniform float uBendX;\n' + shader.vertexShader;
-    if (vs.includes('#include <project_vertex>')) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>' + BEND_CODE);
-    else vs = vs.replace('gl_Position = projectionMatrix * mvPosition;', BEND_CODE);
+    let vs = shader.vertexShader;
+    if (!flatWorld) { // vật ở rất xa trên trời (mây, hành tinh) thì không uốn theo mặt đất
+      shader.uniforms.uBendY = bend.uBendY;
+      shader.uniforms.uBendX = bend.uBendX;
+      vs = 'uniform float uBendY;\nuniform float uBendX;\n' + vs;
+      if (vs.includes('#include <project_vertex>')) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>' + BEND_CODE);
+      else vs = vs.replace('gl_Position = projectionMatrix * mvPosition;', BEND_CODE);
+    }
+    if (sway) {
+      shader.uniforms.uTime = clock.uTime;
+      vs = 'uniform float uTime;\n' + vs.replace('#include <begin_vertex>', '#include <begin_vertex>' + SWAY_CODE(sway));
+    }
     shader.vertexShader = vs;
+    if (rimK || fresnel) {
+      shader.uniforms.uRimColor = rim.uRimColor;
+      shader.uniforms.uRimStrength = rim.uRimStrength;
+      const code = `
+        float rimF = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
+        rimF = rimF * rimF * (0.4 + 0.6 * rimF);
+        outgoingLight += mix(uRimColor, diffuseColor.rgb, 0.35) * (rimF * uRimStrength * ${rimK.toFixed(2)} * (0.6 + 0.4 * normal.y));
+        ${fresnel ? `diffuseColor.a = mix(diffuseColor.a, 1.0, min(1.0, rimF * ${fresnel.toFixed(2)}));` : ''}
+        #include <opaque_fragment>`;
+      shader.fragmentShader = 'uniform vec3 uRimColor;\nuniform float uRimStrength;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', code);
+    }
   };
-  m.customProgramCacheKey = () => 'bend1';
+  m.customProgramCacheKey = () => 'soft3|' + rimK + '|' + fresnel + '|' + sway + '|' + flatWorld;
   return m;
 }
+export const bendMaterial = (m) => patch(m);
 
-let gradTex = null;
-function gradientMap() {
-  if (gradTex) return gradTex;
-  gradTex = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat);
-  gradTex.minFilter = gradTex.magFilter = THREE.NearestFilter;
-  gradTex.generateMipmaps = false;
-  gradTex.needsUpdate = true;
-  return gradTex;
+// Tạo vật liệu mềm (không lưu đệm) — dùng khi có texture riêng
+export function makeSoft(color, { rough = 0.62, metal = 0, rimK = 1, vc = false, emissive = null, emissiveIntensity = 1, map = null, emissiveMap = null,
+  transparent = false, opacity = 1, side = null, fresnel = 0, depthWrite = null, fog = true, flat = false, sway = 0, flatWorld = false } = {}) {
+  const base = { color, vertexColors: vc, transparent, opacity, fog, flatShading: flat };
+  if (map) base.map = map;
+  if (emissive != null) { base.emissive = emissive; base.emissiveIntensity = emissiveIntensity; }
+  if (emissiveMap) base.emissiveMap = emissiveMap;
+  if (side != null) base.side = side;
+  if (depthWrite != null) base.depthWrite = depthWrite;
+  let m;
+  if (gfx.tier === 'high') m = new THREE.MeshStandardMaterial({ ...base, roughness: rough, metalness: metal });
+  else if (rough < 0.35) m = new THREE.MeshPhongMaterial({ ...base, shininess: 70, specular: 0x555555 });
+  else m = new THREE.MeshLambertMaterial(base);
+  return patch(m, { rimK, fresnel, sway, flatWorld });
 }
 
 const cache = new Map();
-export function toon(color, extra = {}) {
-  const key = 't' + color + JSON.stringify(extra);
+// Vật liệu mềm dùng chung (lưu đệm theo màu + tuỳ chọn + mức đồ hoạ)
+export function soft(color, o) {
+  const key = gfx.tier + '|' + color + '|' + (o ? JSON.stringify(o) : '');
   let m = cache.get(key);
-  if (!m) {
-    m = bendMaterial(new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...extra }));
-    cache.set(key, m);
-  }
+  if (!m) { m = makeSoft(color, o || {}); cache.set(key, m); }
   return m;
 }
-
-export function lambert(color, extra = {}) {
-  const key = 'l' + color + JSON.stringify(extra);
-  let m = cache.get(key);
-  if (!m) {
-    m = bendMaterial(new THREE.MeshLambertMaterial({ color, ...extra }));
-    cache.set(key, m);
-  }
-  return m;
+export const gloss = (color, o) => soft(color, { rough: 0.24, ...(o || {}) }); // bóng như kẹo, nhựa
+export const matte = (color, o) => soft(color, { rough: 0.92, rimK: 0.6, ...(o || {}) }); // nhám: đất, gỗ, đá
+// Phát sáng (đèn, pha lê)
+export const glow = (color, k = 0.6, o) => soft(color, { rough: 0.3, emissive: color, emissiveIntensity: k, ...(o || {}) });
+// Trong suốt, mép sáng dần (mũ kính, bong bóng, vòm kính)
+export function glass(color = 0xdff6ff, opacity = 0.25, fresnel = 0.75) {
+  return soft(color, { rough: 0.08, transparent: true, opacity, fresnel, depthWrite: false, emissive: color, emissiveIntensity: 0.22, rimK: 1.8 });
 }
 
 export function basic(color, extra = {}) {
-  return bendMaterial(new THREE.MeshBasicMaterial({ color, ...extra }));
+  return patch(new THREE.MeshBasicMaterial({ color, toneMapped: false, ...extra }));
 }
 
-// Vật liệu trong suốt (mũ kính, bong bóng)
-export function glass(color = 0xdff6ff, opacity = 0.25) {
-  const key = 'g' + color + '/' + opacity;
-  let m = cache.get(key);
-  if (!m) {
-    m = bendMaterial(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-    cache.set(key, m);
+// Đổi mức đồ hoạ: bỏ hết vật liệu đã lưu đệm (nơi gọi phải dựng lại cảnh)
+export function setTier(t) {
+  t = t === 'low' ? 'low' : 'high';
+  if (gfx.tier === t) return false;
+  gfx.tier = t;
+  for (const m of cache.values()) m.dispose();
+  cache.clear();
+  return true;
+}
+export const hi = () => gfx.tier === 'high';
+
+// ---------------- Hình khối ----------------
+// Tô dốc sáng–tối theo chiều cao vào màu đỉnh: phần dưới hơi tối và lạnh hơn (giả bóng mềm tự che)
+export function shade(geo, lo = 0.7, top = 1, pow = 1) {
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox;
+  const p = geo.attributes.position;
+  const c = new Float32Array(p.count * 3);
+  const h = Math.max(1e-6, max.y - min.y);
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.pow(clamp01((p.getY(i) - min.y) / h), pow);
+    const v = lo + (top - lo) * t;
+    c[i * 3] = v * (0.94 + 0.06 * t); c[i * 3 + 1] = v * (0.97 + 0.03 * t); c[i * 3 + 2] = v;
   }
-  return m;
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return geo;
+}
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+// Khối cầu mịn (không lộ mặt phẳng)
+export function ball(detail = 2) {
+  const g = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('uv');
+  return g;
 }
 
-export const outlineMat = bendMaterial(new THREE.MeshBasicMaterial({ color: 0x3a2350, side: THREE.BackSide }));
+// Khối tròn sần nhẹ, bề mặt vẫn mịn: tán cây, mây, đá cuội, san hô
+export function lumpy(seed, detail = 2, amount = 0.18, freq = 1) {
+  let g = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g = mergeVertices(g, 1e-4);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  const R = rng(seed);
+  const ph = Array.from({ length: 6 }, () => R() * 6.283);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    const n = Math.sin(v.x * freq * 3.1 + ph[0]) * Math.sin(v.y * freq * 2.7 + ph[1]) * Math.sin(v.z * freq * 3.3 + ph[2])
+      + 0.5 * Math.sin(v.x * freq * 5.3 + ph[3]) * Math.sin(v.y * freq * 4.7 + ph[4]) * Math.sin(v.z * freq * 5.9 + ph[5]);
+    v.multiplyScalar(1 + n * amount);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
-// Hình ngôi sao 5 cánh (dùng cho sao thu thập, sao chóng mặt)
-export function starShape(outer = 0.5, inner = 0.22) {
-  const s = new THREE.Shape();
+// Gộp nhiều khối (đã đặt vị trí) thành một, để vẽ hàng loạt bằng một lệnh
+export function merged(parts) {
+  const list = parts.map(([geo, pos, scale, rot]) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(...(pos || [0, 0, 0])),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))),
+      Array.isArray(scale) ? new THREE.Vector3(...scale) : new THREE.Vector3(scale || 1, scale || 1, scale || 1));
+    g.applyMatrix4(m);
+    return g;
+  });
+  const out = mergeGeometries(list, false);
+  for (const g of list) g.dispose();
+  return out;
+}
+
+// Ngôi sao 5 cánh bo tròn, phồng như gối (sao thu thập, sao chóng mặt, sao biển)
+export function starShape(outer = 0.5, inner = 0.24) {
+  const pts = [];
   for (let i = 0; i < 10; i++) {
     const r = i % 2 ? inner : outer;
     const a = Math.PI / 2 + (i * Math.PI) / 5;
-    const x = Math.cos(a) * r, y = Math.sin(a) * r;
-    if (i) s.lineTo(x, y); else s.moveTo(x, y);
+    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  const s = new THREE.Shape();
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const m0 = mid(pts[9], pts[0]);
+  s.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < 10; i++) {
+    const c = pts[i], n = mid(pts[i], pts[(i + 1) % 10]);
+    s.quadraticCurveTo(c[0], c[1], n[0], n[1]);
   }
   s.closePath();
   return s;
 }
 
-let starGeo = null;
+const starGeos = {};
 export function starGeometry() {
-  if (!starGeo) {
-    starGeo = new THREE.ExtrudeGeometry(starShape(0.42, 0.2), { depth: 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
-    starGeo.center();
+  const t = gfx.tier;
+  if (!starGeos[t]) { // mức "Nhẹ": ít mặt hơn (mỗi khung hình có vài chục ngôi sao)
+    const fine = t === 'high';
+    starGeos[t] = new THREE.ExtrudeGeometry(starShape(0.5, 0.25), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.07, bevelSegments: fine ? 4 : 2, curveSegments: fine ? 5 : 2 });
+    starGeos[t].center();
   }
-  return starGeo;
+  return starGeos[t];
 }
 
 // Chữ vẽ trên canvas -> texture (băng rôn, bảng tên)
@@ -103,6 +211,12 @@ export function textTexture(text, { font = '800 72px "Baloo 2", sans-serif', col
   ctx.font = font;
   if (bg) {
     ctx.fillStyle = bg;
+    roundRect(ctx, 0, 0, cv.width, cv.height, radius);
+    ctx.fill();
+    // ánh sáng nhẹ phía trên cho bảng có khối
+    const g = ctx.createLinearGradient(0, 0, 0, cv.height);
+    g.addColorStop(0, 'rgba(255,255,255,0.28)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,20,60,0.16)');
+    ctx.fillStyle = g;
     roundRect(ctx, 0, 0, cv.width, cv.height, radius);
     ctx.fill();
   }
@@ -128,7 +242,7 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-// Kết cấu tròn mờ cho đổ bóng giả & hạt
+// Kết cấu tròn mờ cho bóng tiếp đất & hạt
 export function blobTexture(inner = 'rgba(40,20,60,0.45)', outer = 'rgba(40,20,60,0)') {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
@@ -140,4 +254,16 @@ export function blobTexture(inner = 'rgba(40,20,60,0.45)', outer = 'rgba(40,20,6
   ctx.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(cv);
   return t;
+}
+
+// Bật đổ bóng / nhận bóng cho cả cụm vật thể (bỏ qua vật trong suốt và vật tự phát sáng không cần bóng)
+export function shadowize(obj, cast = true, receive = true) {
+  obj.traverse((o) => {
+    if (!o.isMesh || o.userData.noShadow) return;
+    const m = o.material;
+    if (!m || m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial) return;
+    o.castShadow = cast && !o.userData.noCast;
+    o.receiveShadow = receive;
+  });
+  return obj;
 }
