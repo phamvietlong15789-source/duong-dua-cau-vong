@@ -98,6 +98,9 @@ function onMessage(m) {
   else if (m.t === 'sens' && typeof m.v === 'string') { for (const t of trackers) t.setSensitivity(m.v); }
   else if (m.t === 'players') setPlayers(m.n);
   else if (m.t === 'img-ok') toast('Đã gửi nhân vật sang TV!');
+  else if (m.t === 'song-got') toast('TV đã nhận bài, đang nghe nhịp. Xem trên TV nhé!', 4000);
+  else if (m.t === 'song-ok') toast('TV đã lưu bài “' + String(m.name || '').slice(0, 30) + '”!', 3500);
+  else if (m.t === 'song-err' && (songAbort = true)) toast({ busy: 'TV đang bận chơi. Gửi bài khi TV ở màn hình chọn nhạc nhé.', big: 'Bài nhạc lớn quá (tối đa 30 MB).', full: 'TV đã có 20 bài, xoá bớt bài cũ trên TV nhé.', decode: 'TV không mở được bài này, thử file MP3 khác nhé.', space: 'TV không còn chỗ lưu bài này.', lost: 'Gửi bị thiếu, gửi lại nhé.', cancel: 'Đã huỷ bài trên TV.' }[m.why] || 'TV chưa nhận được bài nhạc.', 4500);
   else if (m.t === 'img-err') toast('TV chưa nhận được ảnh, thử ảnh khác nhé.');
 }
 
@@ -200,6 +203,40 @@ $('img-send').addEventListener('click', () => {
   $('m-img').hidden = true;
   upload = null;
   toast(ok ? 'Đang gửi ảnh sang TV…' : 'Chưa kết nối với TV, thử lại sau nhé.');
+});
+
+// Gửi bài nhạc sang TV (cho màn Sân Khấu Nhảy): gửi từng mảnh 128 KB, chờ kênh bớt đầy rồi gửi tiếp
+const SONG_MAX = 30 * 1024 * 1024, PART = 128 * 1024;
+let songSending = false, songAbort = false; // TV báo lỗi (đang bận, file lớn…) thì dừng gửi
+$('song').addEventListener('click', () => { if (songSending) { toast('Đang gửi bài nhạc, chờ chút nhé…'); return; } $('song-file').click(); });
+$('song-file').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!link || !link.connected) { toast('Chưa kết nối với TV'); return; }
+  if (f.size > SONG_MAX) { toast('Bài nhạc lớn quá (tối đa 30 MB).', 4000); return; }
+  if (!(f.type || '').startsWith('audio/') && !/\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name || '')) { toast('File này không phải nhạc. Chọn file MP3, M4A hoặc WAV nhé.', 4000); return; }
+  songSending = true;
+  songAbort = false;
+  try {
+    const buf = await f.arrayBuffer();
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const n = Math.ceil(buf.byteLength / PART);
+    if (!link.send({ t: 'song-begin', id, name: f.name, size: buf.byteLength, n })) throw new Error('send');
+    let shown = -1;
+    for (let i = 0; i < n; i++) {
+      for (let w = 0; link.buffered > 1024 * 1024; w++) { if (w > 600 || !link.connected) throw new Error('send'); await new Promise((r) => setTimeout(r, 50)); }
+      if (songAbort) { songSending = false; return; } // TV đã báo lỗi: thông báo lỗi giữ nguyên trên màn hình
+      if (!link.send({ t: 'song-part', id, i, data: buf.slice(i * PART, (i + 1) * PART) })) throw new Error('send');
+      const pc = Math.floor((i + 1) / n * 10);
+      if (pc !== shown) { shown = pc; toast('Đang gửi bài nhạc… ' + pc * 10 + '%', 20000); }
+    }
+    await new Promise((r) => setTimeout(r, 150));
+    if (songAbort) { songSending = false; return; }
+    link.send({ t: 'song-end', id, n });
+    toast('Đã gửi xong, chờ TV nghe nhịp bài…', 4000);
+  } catch (err) { toast('Gửi bài nhạc chưa được, kiểm tra kết nối rồi thử lại nhé.', 4000); }
+  songSending = false;
 });
 
 // Móc kiểm thử

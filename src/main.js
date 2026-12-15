@@ -6,6 +6,8 @@ import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
 import { Race, CHASE } from './game/race.js';
 import { Zombie, ZOMBIE_LOOKS, zombieSVG } from './game/zombies.js';
 import { Dance, MOVES } from './game/dance.js';
+import { listSongs, getSong, getSongBytes, saveSong, removeSong, prepareSong, decodeSong, songName, songBeats, MAX_SONGS, MAX_BYTES } from './game/songs.js';
+import { tapGrid } from './game/beat.js';
 import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
 import { RaceView } from './game/raceview.js';
 import { Particles } from './game/fx.js';
@@ -30,7 +32,7 @@ const PNAME = ['Bé trái', 'Bé phải'];
 const CONFETTI = [0xff5c5c, 0xffa53d, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5];
 
 // ---------------- Cài đặt ----------------
-const DEFAULTS = { length: 'short', diff: 'easy', sens: 'normal', tutorial: '1', music: '1', sfx: '1', quality: 'auto', world: 'rainbow', players: '1' };
+const DEFAULTS = { length: 'short', diff: 'easy', sens: 'normal', tutorial: '1', music: '1', sfx: '1', quality: 'auto', world: 'rainbow', players: '1', danceSong: 'game' };
 const settings = Object.assign({}, DEFAULTS, storage.get('ddcv.settings', {}));
 if (!THEMES[settings.world]) settings.world = 'rainbow';
 const saveSettings = () => storage.set('ddcv.settings', settings);
@@ -103,6 +105,7 @@ const app = {
   dance: null, kidChars: [], backChars: [], kidFx: [], danceT: 0, danceRun: false, danceEndT: 0,
   tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
   zombies: null, zcam: null, yard: false, // màn Trốn Zombie: đàn zombie, camera mở màn / cuối màn
+  songs: [], songBuf: null, beatChk: null, songBusy: false, rx: null, delArm: null, delT: 0, // nhạc của bé (Sân Khấu Nhảy)
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
 const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false });
@@ -351,7 +354,11 @@ addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (!f) return;
   e.preventDefault();
-  if (['race', 'prep', 'loading', 'pause'].includes(app.screen) || modalOpen()) return;
+  if (['race', 'prep', 'loading', 'pause', 'dance', 'tut'].includes(app.screen) || modalOpen() || beatOpen()) return;
+  if ((f.type || '').startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name || '')) { // file nhạc: thêm bài cho Sân Khấu Nhảy
+    (app.screen === 'music' ? Promise.resolve() : gotoMusic()).then(() => addSongFile(f));
+    return;
+  }
   if (app.screen !== 'chars') { app.flow = 'browse'; gotoChars(0); }
   openUpload(f);
 });
@@ -492,6 +499,37 @@ function onPhoneMsg(m) {
     return;
   }
   if (m.t === 'nav' && typeof m.k === 'string') { handleKey(m.k, false); return; }
+  if (m.t === 'song-begin' && typeof m.id === 'string') {
+    if (['race', 'prep', 'dance', 'pause', 'tut', 'loading'].includes(app.screen) || app.songBusy || beatOpen()) { host.send({ t: 'song-err', why: 'busy' }); return; }
+    const size = +m.size || 0;
+    if (size <= 0 || size > MAX_BYTES) { host.send({ t: 'song-err', why: 'big' }); return; }
+    app.rx = { id: m.id, name: songName(typeof m.name === 'string' ? m.name : 'Bài nhạc'), size, parts: [], got: 0, shown: -1 };
+    ui.toast('Đang nhận bài nhạc từ điện thoại…', 60000);
+    return;
+  }
+  if (m.t === 'song-part' && app.rx && m.id === app.rx.id) {
+    const d = m.data;
+    const ab = d instanceof ArrayBuffer ? d : d && d.buffer instanceof ArrayBuffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : null;
+    if (!ab || !(m.i >= 0) || app.rx.parts[m.i]) return;
+    app.rx.parts[m.i] = ab; app.rx.got += ab.byteLength;
+    if (app.rx.got > app.rx.size || app.rx.got > MAX_BYTES) { app.rx = null; host.send({ t: 'song-err', why: 'big' }); return; }
+    const pc = Math.floor(app.rx.got / app.rx.size * 10);
+    if (pc !== app.rx.shown) { app.rx.shown = pc; ui.toast('Đang nhận bài nhạc từ điện thoại… ' + pc * 10 + '%', 60000); }
+    return;
+  }
+  if (m.t === 'song-end' && app.rx && m.id === app.rx.id) {
+    const R = app.rx;
+    app.rx = null;
+    if (R.got !== R.size || R.parts.length !== m.n || R.parts.some((p) => !p)) { host.send({ t: 'song-err', why: 'lost' }); ui.toast('Nhận bài nhạc bị thiếu, gửi lại nhé.', 4000); return; }
+    const all = new Uint8Array(R.size);
+    let o = 0;
+    for (const p of R.parts) { all.set(new Uint8Array(p), o); o += p.byteLength; }
+    host.send({ t: 'song-got' });
+    ui.toast('Đã nhận bài “' + R.name + '”!', 2500);
+    app.flow = app.flow === 'play' ? 'play' : 'browse';
+    addSongBytes(all.buffer, R.name, true);
+    return;
+  }
   if (m.t === 'img' && typeof m.data === 'string' && m.data.startsWith('data:image/') && m.data.length < 3_000_000) {
     addCustom(m.data, typeof m.name === 'string' ? m.name : 'Bạn Mới').then(() => host.send({ t: 'img-ok' })).catch(() => host.send({ t: 'img-err' }));
   }
@@ -547,6 +585,10 @@ addEventListener('pointerdown', () => sound.unlock(), { passive: true });
 
 function handleKey(k, repeat) {
   sound.unlock();
+  if (beatOpen() && app.beatChk && app.beatChk.tapping) {
+    if ((k === 'ok' || k === 'boost') && !repeat) { beatHit(); return; }
+    if (k === 'back') { beatTapEnd(); return; }
+  }
   if (app.screen === 'dance') { // màn nhảy: mỗi phím là một động tác ngắn
     if (k === 'back' || k === 'pause') { pauseRace('manual'); return; }
     if (repeat) return;
@@ -595,11 +637,13 @@ function handleKey(k, repeat) {
 function back() {
   const s = app.screen;
   if (modalOpen()) { closeUpload(); return true; }
+  if (beatOpen()) { closeBeat(); return true; }
+  if (s === 'music') { gotoWorlds(); return true; }
   if (s === 'title' || s === 'loading') return false;
   if (s === 'race' || s === 'dance') { pauseRace('manual'); return true; }
   if (s === 'pause') { resumeRace(); return true; }
   if (s === 'phone' || s === 'camera' || s === 'keys') { go('control'); return true; }
-  if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else gotoWorlds(); return true; }
+  if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else if (theme().stage) gotoMusic(); else gotoWorlds(); return true; }
   goHome();
   return true;
 }
@@ -669,11 +713,36 @@ function act(a, el) {
     case 'tut-next': tutNext(true); break;
     case 'tut-skip': case 'tut-go': gotoWorlds(); break;
     case 'worlds': app.flow = 'play'; gotoWorlds(); break;
+    case 'music': app.flow = 'play'; gotoMusic(); break;
     case 'world':
       chooseWorld(el.dataset.w, true);
       app.flow = 'play';
-      gotoChars(0);
+      if (THEMES[el.dataset.w] && THEMES[el.dataset.w].stage) gotoMusic(); else gotoChars(0);
       break;
+    case 'song-pick': pickSong(el.dataset.id); break;
+    case 'music-go': musicGo(); break;
+    case 'music-add': {
+      if (app.songBusy) break;
+      if (isTV) { // TV không có chỗ chọn file: gửi bài từ điện thoại
+        ui.toast(app.mode === 'phone' ? 'Trên điện thoại, bấm nút “Gửi bài nhạc” để gửi bài sang TV.' : 'TV không chọn được file nhạc. Vào “Cách điều khiển” → “Điện thoại làm camera”, rồi bấm “Gửi bài nhạc” trên điện thoại.', 7000);
+        break;
+      }
+      const ua = navigator.userActivation;
+      if (ua && !ua.isActive) { ui.toast('Nút này cần bấm bằng chuột hoặc phím Enter (trình duyệt không cho mở hộp chọn file bằng trỏ tay). Cũng có thể kéo thả file nhạc vào đây.', 7000); break; }
+      if (app.mode === 'phone') ui.toast('Cũng có thể bấm “Gửi bài nhạc” trên điện thoại để gửi bài sang đây.', 4000);
+      $('song-file').click();
+      break;
+    }
+    case 'song-check': checkSong(el.dataset.id); break;
+    case 'song-del': delSong(el.dataset.id); break;
+    case 'beat-ok': beatOk(); break;
+    case 'beat-cancel': closeBeat(); break;
+    case 'beat-x2': beatAdjust('x2'); break;
+    case 'beat-half': beatAdjust('half'); break;
+    case 'beat-shift': beatAdjust('shift'); break;
+    case 'beat-tap': beatTapStart(); break;
+    case 'beat-hit': beatHit(); break;
+    case 'beat-tapx': beatTapEnd(); break;
     case 'chars': app.flow = app.screen === 'results' ? 'play' : 'browse'; gotoChars(0); break;
     case 'control': app.flow = 'browse'; go('control'); break;
     case 'settings': syncSettingsUI(); go('settings'); break;
@@ -824,6 +893,12 @@ function setupRace() {
 
 function startPrep(quick) {
   const stage = !!theme().stage;
+  if (stage && settings.danceSong !== 'game' && !currentSong()) { // bài của bé chưa mở: mở rồi mới vào
+    if (app.songBusy) return; // đang mở: bấm lần nữa thì bỏ qua
+    musicStatus('Đang mở bài nhạc…', true);
+    ensureSong().then(() => startPrep(quick));
+    return;
+  }
   if (stage) setupDance(); else setupRace();
   const steps = camMode() ? STEPS : [];
   app.prep = { steps, i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false] };
@@ -955,6 +1030,7 @@ function pauseRace(reason) {
   }
   app.pauseReason = reason;
   app.backT = 0;
+  if (app.screen === 'dance') sound.danceHold();
   const duo = nPlayers() === 2;
   const T = {
     manual: ['Tạm dừng', 'Nghỉ một chút rồi chơi tiếp nhé!'],
@@ -1394,6 +1470,7 @@ function showResults() {
   const mine = race.players.map((P) => res.find((x) => x.R === P));
   const steps = (i) => (camMode() ? String(Math.max(0, app.ctls[i].steps - app.stepsAtStart[i])) : '—');
   $('res-list').hidden = !!race.chase;
+  $('res-music').hidden = true;
   if (race.chase) { showChaseResults(mine); return; }
   if (duo) {
     const w = mine[0].t <= mine[1].t ? 0 : 1;
@@ -1500,6 +1577,282 @@ function updatePodium(dt) {
 }
 
 
+// ================= Nhạc của bé cho Sân Khấu Nhảy =================
+// Bài nhạc lưu ngay trên máy (IndexedDB), không gửi đi đâu. Game tự bắt nhịp, người lớn nghe thử và chỉnh nếu lệch.
+const GAME_SONG = 'game';
+const beatOpen = () => !$('m-beat').hidden;
+function musicStatus(text, busy = false) {
+  const el = $('music-tip');
+  el.textContent = text || (isTV
+    ? 'Gửi bài nhạc từ điện thoại: bấm “Gửi bài nhạc” trên trang điện thoại. Bài nhạc chỉ lưu trên TV này, không gửi đi đâu.'
+    : 'Thêm file nhạc MP3, M4A hoặc WAV có sẵn trên máy (hoặc kéo thả vào đây). Bài nhạc chỉ lưu trên máy này, không gửi đi đâu.');
+  el.classList.toggle('busy', !!busy);
+}
+async function gotoMusic(focusId) {
+  await renderSongs();
+  go('music', { focus: '#music-go' });
+  musicStatus(app.songBusy ? $('music-tip').textContent : '', app.songBusy);
+  const on = document.querySelector('#song-list .song.on');
+  if (on) on.scrollIntoView({ block: 'nearest' }); // bài đang chọn nằm dưới cùng danh sách: cuộn tới
+  if (focusId) focusSong(focusId);
+}
+function focusSong(id) {
+  const el = document.querySelector(`.song-pick[data-id="${id}"]`);
+  if (el) { ui.setFocus(el, false); el.scrollIntoView({ block: 'nearest' }); }
+}
+async function renderSongs() {
+  try { app.songs = await listSongs(); } catch (e) { app.songs = []; }
+  if (settings.danceSong !== GAME_SONG && !app.songs.some((s) => s.id === settings.danceSong)) { settings.danceSong = GAME_SONG; saveSettings(); }
+  const row = (id, name, sub, user) => `<div class="song${settings.danceSong === id ? ' on' : ''}" data-id="${id}">`
+    + `<button class="song-pick" data-act="song-pick" data-id="${id}"><span class="ic">${ICONS.music}</span><span class="song-t"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="song-ok">${ICONS.check}</span></button>`
+    + (user ? `<button class="song-x" data-act="song-check" data-id="${id}" aria-label="Nghe thử nhịp">${ICONS.play}</button><button class="song-x del" data-act="song-del" data-id="${id}" aria-label="Xoá bài">${ICONS.trash}</button>` : '')
+    + '</div>';
+  $('song-list').innerHTML = row(GAME_SONG, 'Nhạc của game', 'Vui nhộn, 112 nhịp/phút', false)
+    + app.songs.map((s) => row(s.id, s.name, `${Math.round(60 / s.period)} nhịp/phút · ${fmtTime(s.full || s.dur)}${s.adj ? ' · đã chỉnh nhịp' : ''}`, true)).join('');
+}
+function pickSong(id) {
+  settings.danceSong = id;
+  saveSettings();
+  for (const el of document.querySelectorAll('#song-list .song')) el.classList.toggle('on', el.dataset.id === id);
+}
+// bài đang chọn đã mở sẵn trong bộ nhớ chưa
+function currentSong() {
+  const b = app.songBuf;
+  return settings.danceSong !== GAME_SONG && b && b.id === settings.danceSong && b.buffer ? b : null;
+}
+function toAudioBuffer(dec) {
+  sound.unlock();
+  const c = sound.ctx;
+  if (!c) return null;
+  const b = c.createBuffer(1, dec.data.length, dec.sr);
+  b.getChannelData(0).set(dec.data);
+  return b;
+}
+async function loadSong(id) {
+  if (app.songBuf && app.songBuf.id === id && app.songBuf.buffer) return app.songBuf;
+  const meta = await getSong(id);
+  const bytes = meta && await getSongBytes(id);
+  if (!meta || !bytes) throw new Error('missing');
+  const dec = await decodeSong(bytes);
+  app.songBuf = { id, meta, buffer: toAudioBuffer(dec), dur: dec.dur };
+  return app.songBuf;
+}
+// mở bài đang chọn; không mở được thì quay về nhạc của game
+async function ensureSong() {
+  if (settings.danceSong === GAME_SONG || currentSong()) return true;
+  app.songBusy = true;
+  try {
+    const sb = await loadSong(settings.danceSong);
+    if (!sb.buffer) throw new Error('noaudio'); // máy không phát được âm thanh: dùng nhạc của game
+    return true;
+  } catch (e) {
+    ui.toast('Không mở được bài nhạc đã chọn, game dùng nhạc của game nhé.', 5000);
+    settings.danceSong = GAME_SONG; saveSettings();
+    return false;
+  } finally { app.songBusy = false; musicStatus(''); }
+}
+async function musicGo() {
+  if (app.songBusy) return;
+  if (settings.danceSong !== GAME_SONG && !currentSong()) {
+    musicStatus('Đang mở bài nhạc…', true);
+    await ensureSong();
+    if (app.screen !== 'music') return;
+  }
+  gotoChars(0);
+}
+// thêm bài: kiểm tra file → giải mã → bắt nhịp → nghe thử
+async function addSongFile(file) {
+  if (!file || app.songBusy) return;
+  const audio = (file.type || '').startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|oga|flac|mp4)$/i.test(file.name || '');
+  if (!audio) { ui.toast('File này không phải nhạc. Hãy chọn file MP3, M4A hoặc WAV.', 5000); return; }
+  if (file.size > MAX_BYTES) { ui.toast('Bài nhạc lớn quá (tối đa 30 MB). Hãy chọn file MP3 nhỏ hơn.', 5000); return; }
+  let bytes;
+  try { bytes = await file.arrayBuffer(); } catch (e) { ui.toast('Không đọc được file nhạc này.', 4000); return; }
+  await addSongBytes(bytes, songName(file.name));
+}
+async function addSongBytes(bytes, name, fromPhone = false) {
+  if (app.songBusy) return false;
+  try { app.songs = await listSongs(); } catch (e) { /* bỏ qua */ }
+  if (app.songs.length >= MAX_SONGS) { ui.toast(`Đã có ${MAX_SONGS} bài. Xoá bớt bài cũ rồi thêm bài mới nhé.`, 5000); if (fromPhone) host.send({ t: 'song-err', why: 'full' }); return false; }
+  app.songBusy = true;
+  musicStatus('Đang mở bài “' + name + '”…', true);
+  try {
+    const P = await prepareSong(bytes, name, (p) => musicStatus('Đang nghe nhịp bài “' + name + '”… ' + Math.round(p * 100) + '%', true));
+    const buffer = toAudioBuffer(P.dec);
+    P.dec = null;
+    app.songBusy = false;
+    musicStatus('');
+    if (app.screen !== 'music') await gotoMusic();
+    openBeatCheck({ meta: P.meta, bytes, buffer, dur: P.meta.dur, isNew: true, fromPhone });
+    return true;
+  } catch (e) {
+    app.songBusy = false;
+    musicStatus('');
+    ui.toast(e && e.code === 'short' ? 'Bài nhạc ngắn quá (cần dài hơn 8 giây).' : 'Không mở được file nhạc này. Hãy thử file MP3 hoặc M4A khác nhé.', 6000);
+    if (fromPhone) host.send({ t: 'song-err', why: 'decode' });
+    return false;
+  }
+}
+async function checkSong(id) {
+  if (app.songBusy) return;
+  app.songBusy = true;
+  musicStatus('Đang mở bài nhạc…', true);
+  try {
+    const sb = await loadSong(id);
+    openBeatCheck({ meta: { ...sb.meta }, buffer: sb.buffer, dur: sb.dur, isNew: false });
+  } catch (e) { ui.toast('Không mở được bài nhạc này.', 4000); }
+  app.songBusy = false;
+  musicStatus('');
+}
+async function delSong(id) {
+  const s = app.songs.find((x) => x.id === id);
+  if (!s) return;
+  if (app.delArm !== id || performance.now() - app.delT > 4000) { // bấm 2 lần để xoá (bé bấm nhầm 1 lần không mất bài)
+    app.delArm = id; app.delT = performance.now();
+    ui.toast('Bấm Xoá lần nữa để xoá bài “' + s.name + '”.', 4000);
+    return;
+  }
+  app.delArm = null;
+  try { await removeSong(id); } catch (e) { ui.toast('Chưa xoá được bài này.', 3000); return; }
+  if (app.songBuf && app.songBuf.id === id) app.songBuf = null;
+  if (settings.danceSong === id) { settings.danceSong = GAME_SONG; saveSettings(); }
+  await renderSongs();
+  focusSong(GAME_SONG);
+  ui.toast('Đã xoá bài “' + s.name + '”.');
+}
+
+// ---- Nghe thử nhịp ----
+function openBeatCheck(o) {
+  sound.unlock();
+  app.beatChk = { ...o, grid: { t0: o.meta.t0, period: o.meta.period }, det: { t0: o.meta.t0, period: o.meta.period }, taps: [], tapping: false, adj: !!o.meta.adj, songTime: null, lastK: null };
+  $('beat-name').textContent = o.meta.name;
+  $('beat-taprow').hidden = true; $('beat-main').hidden = false; $('beat-fix').hidden = false;
+  $('m-beat').hidden = false;
+  ui.setFocus($('beat-ok'), false);
+  renderBeatInfo();
+  beatMsg(o.meta.ok === false ? 'Chưa bắt được nhịp bài này. Bấm “Gõ theo nhịp” rồi gõ theo nhạc nhé.'
+    : o.meta.conf < 0.45 ? 'Bài này hơi khó bắt nhịp. Nghe tiếng “tích”: nếu chưa khớp nhạc thì bấm “Gõ theo nhịp”.'
+      : 'Nghe xem tiếng “tích” có khớp nhịp nhạc không. Chấm tím sáng ở phách đầu mỗi ô nhịp.');
+  startBeatPreview();
+}
+function beatMsg(t) { $('beat-msg').textContent = t; }
+function renderBeatInfo() { $('beat-bpm').textContent = Math.round(60 / app.beatChk.grid.period); }
+function startBeatPreview() {
+  const B = app.beatChk;
+  if (!B || !B.buffer || !sound.ctx) { if (B) B.songTime = null; return; }
+  B.songTime = sound.previewSong(B.buffer, B.grid, { from: Math.max(0, B.grid.t0 - 0.05), vol: B.meta.vol, ticks: !B.tapping });
+}
+function updateBeatViz() {
+  const B = app.beatChk;
+  if (!beatOpen()) return;
+  const t = B.songTime(), { t0, period } = B.grid;
+  const x = (t - t0) / period, k = Math.floor(x + 1e-6), ph = x - k;
+  const on = t >= t0 - 0.05 && ph < 0.3 ? ((k % 4) + 4) % 4 : -1;
+  if (on !== B.lastK) { B.lastK = on; $('beat-dots').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i === on)); }
+}
+function beatAdjust(kind) {
+  const B = app.beatChk;
+  if (!B) return;
+  const g = B.grid;
+  if (kind === 'x2') { if (60 / g.period * 2 > 190) { beatMsg('Nhịp đã nhanh lắm rồi, không gấp đôi được nữa.'); return; } g.period /= 2; }
+  else if (kind === 'half') { if (60 / g.period / 2 < 45) { beatMsg('Nhịp đã chậm lắm rồi.'); return; } g.period *= 2; }
+  else if (kind === 'shift') g.t0 += g.period / 2;
+  while (g.t0 - g.period * 4 >= 0 && g.t0 > (B.meta.t0 || 0) + g.period * 4) g.t0 -= g.period * 4;
+  B.adj = true;
+  renderBeatInfo();
+  sound.previewGrid(g);
+  beatMsg(kind === 'shift' ? 'Đã lệch nửa phách. Nghe lại xem tiếng “tích” đã khớp chưa.' : 'Đã đổi nhịp. Nghe lại xem đã khớp chưa.');
+}
+function beatTapStart() {
+  const B = app.beatChk;
+  if (!B) return;
+  B.tapping = true; B.taps = [];
+  if (!B.songTime) startBeatPreview();
+  sound.previewTicks(false);
+  $('beat-main').hidden = true; $('beat-fix').hidden = true; $('beat-taprow').hidden = false;
+  ui.setFocus($('beat-hit'), false);
+  beatMsg('Bấm nút “Gõ” (hoặc phím OK, phím cách) đúng theo nhịp nhạc, từ 8 lần trở lên, rồi bấm “Xong”.');
+}
+function beatHit() {
+  const B = app.beatChk;
+  if (!B || !B.tapping || !B.songTime) return;
+  const t = B.songTime();
+  if (B.taps.length && t - B.taps[B.taps.length - 1] < 0.18) return; // bấm đúp nhầm
+  if (B.taps.length && t - B.taps[B.taps.length - 1] > 2.5) B.taps = []; // nghỉ lâu: gõ lại từ đầu
+  B.taps.push(t);
+  const el = $('beat-hit'); el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 90);
+  const g = B.taps.length >= 4 ? tapGrid(B.taps) : null;
+  if (g) $('beat-bpm').textContent = Math.round(g.bpm);
+  beatMsg(B.taps.length < 8 ? `Đã gõ ${B.taps.length} lần, gõ tiếp theo nhạc nhé…` : `Đã gõ ${B.taps.length} lần${g ? ' (' + Math.round(g.bpm) + ' nhịp/phút)' : ''}. Bấm “Xong” khi muốn dừng.`);
+  if (B.taps.length >= 16) beatTapEnd();
+}
+function beatTapEnd() {
+  const B = app.beatChk;
+  if (!B) return;
+  const g = B.taps.length >= 6 ? tapGrid(B.taps) : null;
+  B.tapping = false;
+  $('beat-taprow').hidden = true; $('beat-main').hidden = false; $('beat-fix').hidden = false;
+  ui.setFocus($('beat-ok'), false);
+  if (g) {
+    // nhịp gõ gần bằng (hoặc gấp đôi / một nửa) nhịp máy đo được thì dùng nhịp máy đo cho chính xác (gõ tay hơi lệch),
+    // pha (phách rơi vào đâu) vẫn lấy theo lần gõ
+    let T = g.period, a = g.a;
+    for (const r of [1, 2, 0.5]) {
+      const P = B.det.period * r;
+      if (Math.abs(T / P - 1) < 0.025) {
+        T = P;
+        let s = 0;
+        for (const t of B.taps) s += t - Math.round((t - B.taps[0]) / T) * T;
+        a = s / B.taps.length;
+        break;
+      }
+    }
+    // lần gõ đầu thường rơi vào phách mạnh đầu ô nhịp: lấy lưới theo lần gõ đầu, lùi về gần lúc bài bắt đầu
+    const first = a + Math.round((B.taps[0] - a) / T) * T;
+    let t0 = first;
+    const startAt = Math.max(0, (B.meta.t0 || 0) - T);
+    while (t0 - 4 * T >= startAt) t0 -= 4 * T;
+    while (t0 < 0) t0 += 4 * T;
+    B.grid = { t0, period: T };
+    B.adj = true;
+    renderBeatInfo();
+    sound.previewGrid(B.grid);
+    beatMsg('Đã lấy nhịp theo bạn gõ. Nghe tiếng “tích” xem đã khớp chưa, rồi bấm “Khớp rồi”.');
+  } else {
+    renderBeatInfo();
+    beatMsg(!B.taps.length ? 'Chưa gõ lần nào, game giữ nhịp cũ.' : B.taps.length < 6 ? 'Gõ ít quá (cần 8 lần trở lên), game giữ nhịp cũ. Thử gõ lại theo nhạc nhé.' : 'Gõ chưa đều lắm, game giữ nhịp cũ. Thử gõ lại theo nhạc nhé.');
+  }
+  sound.previewTicks(true);
+}
+async function beatOk() {
+  const B = app.beatChk;
+  if (!B) return;
+  if (B.tapping) beatTapEnd();
+  const meta = { ...B.meta, t0: B.grid.t0, period: B.grid.period, bpm: 60 / B.grid.period, adj: B.adj, ok: true };
+  try { await saveSong(meta, B.isNew ? B.bytes : null); }
+  catch (e) {
+    ui.toast('Máy không còn chỗ lưu bài nhạc này. Xoá bớt bài cũ rồi thử lại nhé.', 6000);
+    if (B.fromPhone) host.send({ t: 'song-err', why: 'space' });
+    return;
+  }
+  app.songBuf = { id: meta.id, meta, buffer: B.buffer, dur: B.dur };
+  settings.danceSong = meta.id; saveSettings();
+  if (B.fromPhone) host.send({ t: 'song-ok', name: meta.name });
+  closeBeat(true);
+  await renderSongs();
+  ui.setFocus($('music-go'), false);
+  ui.toast(B.isNew ? 'Đã thêm bài “' + meta.name + '”!' : 'Đã lưu nhịp bài “' + meta.name + '”.');
+}
+function closeBeat(saved = false) {
+  const B = app.beatChk;
+  sound.stopPreview();
+  $('m-beat').hidden = true;
+  app.beatChk = null;
+  if (B && B.fromPhone && !saved) host.send({ t: 'song-err', why: 'cancel' });
+  if (app.screen === 'music') ui.setFocus(saved ? $('music-go') : $('music-add'), false);
+}
+$('song-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) addSongFile(f); });
+
 // ================= Sân Khấu Nhảy =================
 const KEYHINT = { up: 'Bấm OK / Enter', left: 'Bấm ◀', right: 'Bấm ▶', squat: 'Bấm ▼', jump: 'Bấm ▲', stomp: 'Bấm liên tục nhiều phím' };
 const KEYHINT2 = { up: 'Bé trái: E · Bé phải: Enter', left: 'Bé trái: A · Bé phải: ◀', right: 'Bé trái: D · Bé phải: ▶', squat: 'Bé trái: S · Bé phải: ▼', jump: 'Bé trái: W · Bé phải: ▲', stomp: 'Bấm liên tục nhiều phím' };
@@ -1508,7 +1861,9 @@ function setupDance() {
   resetTerrainView();
   syncWorld();
   const n = nPlayers();
-  app.dance = new Dance({ players: n, length: settings.length, seed: (Math.random() * 1e9) | 0 });
+  const sb = currentSong();
+  app.danceSong = sb;
+  app.dance = new Dance({ players: n, length: settings.length, seed: (Math.random() * 1e9) | 0, music: sb ? { bpm: 60 / sb.meta.period, beats: songBeats(sb.meta, sb.dur) } : null });
   app.danceRun = false;
   app.danceT = 0;
   app.danceEndT = 0;
@@ -1548,7 +1903,8 @@ function startDanceShow() {
   app.danceT = 0;
   app.danceRun = true;
   for (let i = 0; i < 2; i++) { app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false; }
-  sound.startDance(app.dance.show);
+  const sb = app.danceSong;
+  sound.startDance(app.dance.show, sb ? { buffer: sb.buffer, t0: sb.meta.t0, loopBeats: songBeats(sb.meta, sb.dur), vol: sb.meta.vol } : null);
   if (settings.music !== '1') ui.toast('Nhạc nền đang tắt — bật “Nhạc nền” trong Cài đặt để nhảy theo nhạc nhé!', 4500);
 }
 
@@ -1667,7 +2023,7 @@ function handleDanceEvent(e) {
       const s = e.s;
       document.body.classList.toggle('freeze', s.type === 'freeze');
       if (s.type !== 'follow') moveCard(null);
-      if (s.type === 'intro') dbanner('music', 'Sẵn sàng nhảy nào!', 3000);
+      if (s.type === 'intro') dbanner('music', app.danceSong ? 'Sẵn sàng nhảy bài “' + app.danceSong.meta.name.slice(0, 28) + '”!' : 'Sẵn sàng nhảy nào!', 3000);
       else if (s.type === 'free') {
         if (s.after === 'intro') { bigD('NHẢY!', 800); sound.play('go'); }
         dbanner('music', s.finale ? 'Nhảy hết mình nào!' : s.after === 'freeze' ? 'Nhảy tiếp nào!' : 'Nhảy tự do theo nhạc!');
@@ -1817,6 +2173,8 @@ function showDanceResults() {
     const who = def.name + (duo ? ' (' + PNAME[i].toLowerCase() + ')' : ' (bé)');
     return `<li class="me p${i}"><span class="pl">${ICONS.star}</span><span class="av">${avatarSVG(def)}</span>${esc(who)}<small>${p.stars} sao</small></li>`;
   }).join('');
+  $('res-list').hidden = false;
+  $('res-music').hidden = false; // kết quả màn nhảy: có nút đổi bài nhạc
   app.scene = 'danceEnd';
   document.body.classList.remove('freeze');
   moveCard(null);
@@ -2179,6 +2537,7 @@ function frame(now) {
   world.lookBack = FWD.z > 0.15;
   if (view.banners) for (const b of view.banners) b.rotation.y = world.lookBack ? Math.PI : 0;
   if (app.scene !== 'race') setZVig(0);
+  if (app.beatChk && app.beatChk.songTime) updateBeatViz();
   world.update(dt, cam.position.z, app.time);
   T.frames++;
   if (!T.skipRender) renderer.render(world.scene, cam);
@@ -2229,6 +2588,6 @@ Object.assign(T, {
   finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
   renderer, cam, stage, charObj, CHARACTERS,
   danceSeek(b) { if (app.dance) { app.danceT = b * app.dance.spb; sound.danceResync(); } },
-  startTut, TUT_STEPS,
+  startTut, TUT_STEPS, sound,
 });
 Object.defineProperties(T, { zombies: { get: () => app.zombies }, quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut } });
