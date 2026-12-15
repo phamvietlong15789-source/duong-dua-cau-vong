@@ -586,6 +586,36 @@ body[data-players="2"] .fprompt canvas{width:6.4rem;height:7.8rem}
 body[data-players="2"] .fmeter{min-width:26rem}
 body[data-players="2"] .fm-row span{min-width:11.5rem;font-size:1.4rem}
 @media (max-height:520px){.fprompt canvas{width:6.6rem;height:8rem}.fprompt b{font-size:2.6rem}}
+
+/* ---------- mức nhảy Vừa / Khó (1.9) ---------- */
+.mc-plus,#mc-ic2{display:none}
+.movecard.combo .mc-plus{display:block;font:800 4.4rem/1 'Baloo 2',sans-serif;color:#9b5de5;margin:0 -1rem}
+.movecard.combo #mc-ic2{display:flex}
+.movecard.combo .mc-ic{width:8.4rem;height:8.4rem}
+.movecard.combo .mc-ic svg{width:6.4rem;height:6.4rem}
+.movecard.combo b{font-size:2.6rem}
+.movecard.combo .mc-body{min-width:27rem}
+.movecard:not(.combo):not(.memo) b{white-space:nowrap}
+.mc-next{display:none;flex-direction:column;align-items:center;gap:.2rem;margin-left:.4rem;padding-left:1.4rem;border-left:.25rem dashed #e3d6f0}
+.movecard.hasnext .mc-next{display:flex}
+.movecard .mc-next small{margin:0;font-size:1.3rem;font-weight:800;white-space:nowrap}
+.mc-next span{display:flex;align-items:center;gap:.2rem;font:800 2rem/1 'Baloo 2',sans-serif;color:#9b5de5}
+.mc-next i{width:5rem;height:5rem;border-radius:50%;background:#efe6f7;color:#7b4fd8;display:flex;align-items:center;justify-content:center}
+.mc-next i svg{width:3.8rem;height:3.8rem}
+.mc-memo{display:none;gap:.8rem;margin:.3rem 0 .6rem}
+.movecard.memo .mc-memo{display:flex}
+.movecard.memo .mc-ic{display:none}
+.mc-memo i{width:6rem;height:6rem;border-radius:50%;background:#efe6f7;color:#b9a8d6;display:flex;align-items:center;justify-content:center;font:800 3.4rem/1 'Baloo 2',sans-serif;border:.3rem solid #e3d6f0}
+.mc-memo i svg{width:4.6rem;height:4.6rem}
+.mc-memo i.on{background:linear-gradient(135deg,#9b5de5,#ff5c8a);color:#fff;border-color:#fff;transform:scale(1.12)}
+.mc-memo i.ok{background:linear-gradient(135deg,#35c46a,#7ad86a);color:#fff;border-color:#fff;animation:pop .4s}
+.movecard.memo{border-color:#9b5de5;box-shadow:0 .7rem 0 #6b2fb8,0 1.4rem 2.6rem rgba(58,35,80,.3)}
+.movecard.onbeat{border-color:#ff5c8a;box-shadow:0 .7rem 0 #d63a6b,0 0 0 .8rem rgba(255,92,138,.3),0 1.4rem 2.6rem rgba(58,35,80,.3)}
+.dlevel{position:absolute;top:12.5vh;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);border-radius:999px;padding:.15rem 1.4rem;font:800 1.6rem/1.3 'Baloo 2',sans-serif;color:#7b4fd8;white-space:nowrap}
+.dlevel:empty{display:none}
+.mlevel{display:flex;align-items:center;justify-content:center;gap:.5rem 1rem;flex-wrap:wrap;margin:0 0 1rem;font-weight:800;font-size:1.7rem}
+.mlevel small{flex-basis:100%;font-size:1.3rem;font-weight:600;color:#6f5a86}
+@media (max-aspect-ratio:4/3){.mc-next{display:none!important}.movecard.combo b{font-size:2.3rem}}
 </style>
 </head>
 <body data-screen="loading">
@@ -754,6 +784,7 @@ body[data-players="2"] .fm-row span{min-width:11.5rem;font-size:1.4rem}
   <div class="panel music-panel">
     <div class="songs" id="song-list"></div>
     <p class="music-tip" id="music-tip">Thêm file nhạc MP3, M4A hoặc WAV có sẵn trên máy. Bài nhạc chỉ lưu trên máy này, không gửi đi đâu.</p>
+    <div class="mlevel"><span>Mức nhảy</span><div class="seg seg-lg" data-key="danceLevel"><button data-v="easy">Dễ</button><button data-v="normal">Vừa</button><button data-v="hard">Khó</button></div><small id="mlevel-tip"></small></div>
     <div class="row">
       <button class="btn xl pink" data-act="music-go" id="music-go"><span data-icon="play"></span>Nhảy với bài này</button>
       <button class="btn blue" data-act="music-add" id="music-add"><span data-icon="plus"></span>Thêm bài nhạc</button>
@@ -842,7 +873,7 @@ body[data-players="2"] .fm-row span{min-width:11.5rem;font-size:1.4rem}
       <div><h3><span data-icon="camera"></span>Đặt camera</h3><ul><li>Camera cao ngang bụng, cách bé 2–3 m.</li><li>Thấy cả người, phòng đủ sáng.</li><li>Chơi 1 bé: chỉ một bạn đứng trong khung hình.</li></ul></div>
       <div><h3><span data-icon="shield"></span>An toàn cho bé</h3><ul><li>Dọn trống khoảng 2 × 2 m (3 × 2 m nếu 2 bé), không có cạnh bàn, đồ dễ vỡ.</li><li>Sàn không trơn, chơi chân trần hoặc giày thể thao.</li><li>Người lớn ở bên cạnh, nghỉ uống nước sau 2–3 lượt.</li></ul></div>
     </div>
-    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc (chọn được bài của bé), nhạc dừng thì đứng im. <b>Trốn Zombie:</b> chạy nhanh kẻo zombie lấy mất sao!</p>
+    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc (chọn được bài của bé và mức Dễ / Vừa / Khó), nhạc dừng thì đứng im. <b>Trốn Zombie:</b> chạy nhanh kẻo zombie lấy mất sao!</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Hồ Câu Cá:</b> giơ tay rồi vung mạnh xuống để quăng câu, phao chìm thì giật tay lên, quay tay vòng tròn để kéo cá; cá vùng thì dừng tay.</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Hai bé:</b> chọn “2 bé cùng chơi” khi chọn màn; đứng cách nhau một sải tay, bé bên trái điều khiển nhân vật bên trái.</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Tập động tác:</b> lần đầu mỗi khi mở game, bạn thú làm mẫu từng động tác để bé tập theo (bấm nút dưới đây để tập lại).</p>
@@ -926,7 +957,8 @@ body[data-players="2"] .fm-row span{min-width:11.5rem;font-size:1.4rem}
   <div class="dbanner" id="dbanner"><span class="ic" id="dbanner-ic"></span><span id="dbanner-t"></span></div>
   <div class="big" id="dcount"></div>
   <div class="shout" id="dshout0"></div><div class="shout" id="dshout1"></div>
-  <div class="movecard" id="movecard"><span class="mc-ic" id="mc-ic"></span><div><b id="mc-t"></b><small id="mc-sub"></small><div class="mc-timer"><i id="mc-bar"></i></div></div></div>
+  <div class="movecard" id="movecard"><span class="mc-ic" id="mc-ic"></span><span class="mc-plus">+</span><span class="mc-ic" id="mc-ic2"></span><div class="mc-body"><b id="mc-t"></b><small id="mc-sub"></small><div class="mc-memo" id="mc-memo"></div><div class="mc-timer"><i id="mc-bar"></i></div></div><div class="mc-next"><small>Tiếp theo</small><span id="mc-next"></span></div></div>
+  <div class="dlevel" id="dlevel"></div>
   <div class="prompt" id="dnotice"><span data-icon="stand"></span><span id="dnotice-t"></span></div>
 </section>
 
@@ -988,6 +1020,6 @@ body[data-players="2"] .fm-row span{min-width:11.5rem;font-size:1.4rem}
 <input type="file" id="song-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
 <div id="rotate" aria-live="polite"><div class="rot-phone"></div><b>Xoay ngang điện thoại nhé!</b><small>Màn hình không xoay? Vuốt mở Trung tâm điều khiển và tắt nút <b>khoá xoay</b> (hình ổ khoá có mũi tên vòng).</small></div>
 <noscript><p style="position:fixed;inset:auto 0 2rem;text-align:center;color:#fff">Cần bật JavaScript để chơi.</p></noscript>
-<script type="module" src="js/game.js?v=5750dd4d17"></script>
+<script type="module" src="js/game.js?v=0604b1c5bd"></script>
 </body>
 </html>
