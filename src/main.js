@@ -1,14 +1,15 @@
 // Đường Đua Cầu Vồng — chương trình chính (TV / MacBook)
 import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
-import { World, LANES, THEMES, THEME_IDS } from './game/world.js';
+import { World, LANES, TRACK_W, THEMES, THEME_IDS } from './game/world.js';
 import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
-import { Race } from './game/race.js';
+import { Race, CHASE } from './game/race.js';
+import { Zombie, ZOMBIE_LOOKS, zombieSVG } from './game/zombies.js';
 import { Dance, MOVES } from './game/dance.js';
 import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
 import { RaceView } from './game/raceview.js';
 import { Particles } from './game/fx.js';
-import { setTier, soft, gloss } from './game/materials.js';
+import { setTier, soft, gloss, bend } from './game/materials.js';
 import { Sound } from './game/audio.js';
 import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
@@ -101,6 +102,7 @@ const app = {
   absentT: 0, backT: 0, stepsAtStart: [0, 0], time: 0, shake: 0, upload: null, cheerT: 0,
   dance: null, kidChars: [], backChars: [], kidFx: [], danceT: 0, danceRun: false, danceEndT: 0,
   tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
+  zombies: null, zcam: null, yard: false, // màn Trốn Zombie: đàn zombie, camera mở màn / cuối màn
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
 const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false });
@@ -216,6 +218,7 @@ function goHome() {
 }
 
 function showLineup() {
+  resetTerrainView();
   clearStage();
   applyWorld();
   view.clear();
@@ -521,7 +524,7 @@ function normKey(e) {
     case 'w': case 'W': return 'p1up';
     case 's': case 'S': return 'p1down';
     case 'e': case 'E': return 'p1boost';
-    case '1': case '2': case '3': case '4': return 'n' + e.key;
+    case '1': case '2': case '3': case '4': case '5': return 'n' + e.key;
     default: break;
   }
   if (e.keyCode === 23 || e.keyCode === 66) return 'ok';
@@ -609,6 +612,39 @@ function modeReady() {
   if (app.mode === 'phone') return host.connected;
   return false;
 }
+// ---------- Toàn màn hình, chạy như ứng dụng trên iPhone, nhắc xoay ngang ----------
+const UA = navigator.userAgent || '';
+const fsAvail = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !/\bwv\b/.test(UA); // app Android TV đã toàn màn hình sẵn
+const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const inFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (inFullscreen()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else {
+      const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+      if (r && r.catch) r.catch(() => toast('Trình duyệt chưa cho vào toàn màn hình'));
+    }
+  } catch (e) { toast('Trình duyệt chưa cho vào toàn màn hình'); }
+}
+function updateFsUI() {
+  const b = $('fs-btn');
+  b.hidden = !fsAvail || isStandalone();
+  b.querySelector('b').textContent = inFullscreen() ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+  // iPhone (Safari không cho trang web tự vào toàn màn hình): gợi ý “Thêm vào MH chính”
+  $('a2hs').hidden = !(isIOS && !fsAvail && !isStandalone() && storage.get('ddcv.a2hs', '') !== '1');
+}
+document.addEventListener('fullscreenchange', updateFsUI);
+document.addEventListener('webkitfullscreenchange', updateFsUI);
+// điện thoại đứng dọc: tấm “Xoay ngang” che màn hình (CSS); đang chơi thì tạm dừng, xoay ngang lại thì chơi tiếp
+const portraitMQ = matchMedia('(orientation: portrait) and (max-width: 900px) and (pointer: coarse)');
+function onOrient() {
+  if (portraitMQ.matches) { if (app.screen === 'race' || app.screen === 'dance') pauseRace('rotate'); }
+  else if (app.pauseReason === 'rotate') resumeRace();
+}
+if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', onOrient); else portraitMQ.addListener(onOrient);
+
 // Bấm “Chơi ngay” (hoặc “Tập động tác”): chuẩn bị cách điều khiển, rồi tập động tác (nếu cần) và chọn màn chơi
 function startPlay(tut) {
   app.flow = 'play';
@@ -627,7 +663,9 @@ function afterControls() {
 function act(a, el) {
   switch (a) {
     case 'play': startPlay(false); break;
-    case 'tut': startPlay(true); break; // nút “Tập động tác”: tập xong thì sang chọn màn chơi
+    case 'tut': startPlay(true); break;
+    case 'fullscreen': toggleFullscreen(); break;
+    case 'a2hs-x': storage.set('ddcv.a2hs', '1'); updateFsUI(); break; // nút “Tập động tác”: tập xong thì sang chọn màn chơi
     case 'tut-next': tutNext(true); break;
     case 'tut-skip': case 'tut-go': gotoWorlds(); break;
     case 'worlds': app.flow = 'play'; gotoWorlds(); break;
@@ -752,8 +790,9 @@ function setupRace() {
   const th = theme();
   const pdefs = [app.chars[app.charSel[0]]];
   if (n === 2) pdefs.push(app.chars[app.charSel[1]]);
-  const rivals = CHARACTERS.filter((c) => !pdefs.includes(c)).sort(() => Math.random() - 0.5).slice(0, n === 2 ? 2 : 3);
-  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: (Math.random() * 1e9) | 0, playerDefs: pdefs, rivalDefs: rivals, physics: th.physics, bounces: th.bounces });
+  const chase = !!th.chase; // Trốn Zombie: không có đối thủ, chỉ có đàn zombie đuổi phía sau
+  const rivals = chase ? [] : CHARACTERS.filter((c) => !pdefs.includes(c)).sort(() => Math.random() - 0.5).slice(0, n === 2 ? 2 : 3);
+  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: (Math.random() * 1e9) | 0, playerDefs: pdefs, rivalDefs: rivals, physics: th.physics, bounces: th.bounces, chase });
   view.setRace(app.race);
   view.start.visible = true;
   clearStage();
@@ -766,6 +805,10 @@ function setupRace() {
     stage.add(ch.root);
     return ch;
   });
+  setupZombies(chase ? n : 0);
+  if (chase) document.body.dataset.chase = '1'; else delete document.body.dataset.chase;
+  app.zcam = chase ? { k: 0, pull: 0, yard: 0 } : null;
+  app.yard = false;
   setupHUD();
   app.scene = 'race';
   app.finishT = 0; app.doneT = 0;
@@ -775,6 +818,8 @@ function setupRace() {
   sparkle.clear(); puffs.clear(); confetti.clear();
   if (n === 2) cam.position.set(0, 3.9, 8.0); else cam.position.set(0, 3.1, 6.6);
   world.hideArchesBefore = -app.race.length + 8;
+  app.terra = { bx: 0, by: BEND_Y, roll: 0, pitch: 0, curves: 0 };
+  world.heading = 0;
 }
 
 function startPrep(quick) {
@@ -914,6 +959,7 @@ function pauseRace(reason) {
   const T = {
     manual: ['Tạm dừng', 'Nghỉ một chút rồi chơi tiếp nhé!'],
     absent: duo ? ['Các bé ơi, đủ hai bạn chưa?', 'Cả hai bé cùng đứng trước camera, game sẽ tự chạy tiếp.'] : ['Bé ơi, bé đâu rồi?', 'Hãy quay lại đứng trước camera, game sẽ tự chạy tiếp.'],
+    rotate: ['Xoay ngang điện thoại nhé', 'Xoay điện thoại nằm ngang, game sẽ tự chạy tiếp.'],
     phone: ['Mất kết nối điện thoại', 'Kiểm tra điện thoại còn mở trang điều khiển và cùng mạng Wi-Fi. Game sẽ tự chạy tiếp khi kết nối lại.'],
   }[reason];
   $('pause-title').textContent = T[0];
@@ -965,9 +1011,27 @@ function handleEvent(e) {
       puffs.emit(14, { x: wx, y: 0.6, z: -P.d, spread: 1.2, speed: 2.2, up: 2.5, life: 1.0, size: 0.5, gravity: -3, drag: 1, colors: [0xffffff, 0xd9f7ff] });
       break;
     case 'meterfull': sound.play('good'); break;
+    case 'zclose': shout(e.p, pick(['Zombie đến gần! Chạy nhanh lên!', 'Ư… kẹooo! Chạy nhanh lên!']), 1500); sound.play('zgroan'); break;
+    case 'caught': {
+      sound.play('zgrab'); sound.play('ztrip');
+      app.shake = duo ? 0.2 : 0.4;
+      if (e.lost > 0) {
+        shout(e.p, `Ối! Zombie lấy mất ${e.lost} sao!`, 1700);
+        sparkle.emit(8 + e.lost * 4, { x: wx, y: 1.3, z: -P.d + 0.6, spread: 0.5, speed: 3.2, up: 2.4, life: 0.75, size: 0.75, gravity: 5, colors: [0xffd23f, 0xffe98a, 0xffffff] });
+      } else shout(e.p, 'Zombie vồ hụt rồi! Chạy tiếp nào!', 1600);
+      const T = app.zombies && app.zombies.tracks[e.p];
+      if (T) zombieCatch(T);
+      break;
+    }
+    case 'terrain': {
+      if (e.kind === 'up') { shout(e.p, 'Lên dốc! Chạy hăng lên!', 1500); sound.play('count'); }
+      else if (e.kind === 'down') { shout(e.p, 'Xuống dốc! Ngồi xuống để trượt!', 1500); sound.play('pad'); }
+      else if (app.terra && app.terra.curves++ < 2) shout(e.p, 'Khúc cua! Nghiêng lấy sao!', 1300);
+      break;
+    }
     case 'finish': {
       sound.play('finish');
-      shout(e.p, race.rank(P) === 1 ? 'VỀ NHẤT!' : 'VỀ ĐÍCH!', 2500);
+      shout(e.p, race.chase ? 'AN TOÀN RỒI!' : race.rank(P) === 1 ? 'VỀ NHẤT!' : 'VỀ ĐÍCH!', 2500);
       for (let i = 0; i < 4; i++) confetti.emit(40, { x: wx, y: 5, z: -race.length + 1, spread: 6, speed: 5, up: 3, life: 2.6, size: 0.32, gravity: 4, drag: 1.2, colors: CONFETTI });
       if (!app.finishT) app.finishT = 0.0001;
       break;
@@ -1039,7 +1103,8 @@ function updateRaceScene(dt, now) {
     const wx = world.trackX[R.track] + R.x;
     ch.root.position.set(wx, R.y, -R.d);
     const running = race.started || (R.isPlayer && R.speed > 3.4);
-    ch.animate(dt, { mode: running ? 'run' : 'idle', speed: R.speed, air: R.y > 0.05, slide: R.slideT > 0, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y });
+    const safe = race.chase && R.finished && R.speed < 1.6;
+    ch.animate(dt, { mode: safe ? 'cheer' : running ? 'run' : 'idle', speed: R.speed, air: R.y > 0.05, slide: R.slideT > 0, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y, slope: race.terrainAt(R.d).slope });
     if (ch.tag) ch.tag.visible = R.d > backD - 1.5;
     if (running && R.y < 0.02 && R.speed > 6 && R.d > backD - 1 && Math.random() < dt * 4) {
       puffs.emit(1, { x: wx, y: 0.12, z: -R.d + 0.3, speed: 0.5, up: 0.3, life: 0.4, size: 0.26, gravity: th.puff.gravity, drag: 2, colors: th.puff.colors, grow: 0.8 });
@@ -1047,6 +1112,7 @@ function updateRaceScene(dt, now) {
     if (R.boostT > 0) sparkle.emit(2, { x: wx, y: 0.8, z: -R.d + 0.5, spread: 0.6, speed: 1, up: 0.5, life: 0.5, size: 0.5, gravity: 0, colors: CONFETTI });
   });
   view.update(dt, race, app.time);
+  updateZombies(dt);
 
   // về đích: chờ cả hai bé (tối đa 15 giây) rồi sang bảng kết quả
   if (app.finishT > 0) {
@@ -1063,24 +1129,193 @@ function updateRaceScene(dt, now) {
     const gap = Math.min(30, dMax - backD);
     const camD = backD + gap * 0.4;
     const mx = (players[0].x + players[1].x) / 2;
+    const pull = app.zcam ? app.zcam.pull : 0; // Trốn Zombie: zombie đến gần thì lùi camera để thấy chúng
     cam.position.x = damp(cam.position.x, mx * 0.25, 4, dt);
-    cam.position.y = damp(cam.position.y, 3.9 + gap * 0.1, 3, dt);
-    cam.position.z = -camD + 8.0 + gap * 0.4;
+    cam.position.y = damp(cam.position.y, 3.9 + gap * 0.1 + pull * 1.5, 3, dt);
+    cam.position.z = -camD + 8.0 + gap * 0.4 + pull * 3.6;
     if (app.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * app.shake; cam.position.y += (Math.random() - 0.5) * app.shake; app.shake = damp(app.shake, 0, 6, dt); }
-    cam.lookAt(mx * 0.3, 1.2, -camD - 6 - gap * 0.3);
+    CL.set(mx * 0.3, 1.2 - pull * 0.3, -camD - 6 - gap * 0.3 + pull * 4);
+    cam.lookAt(CL);
     setFov(damp(cam.fov, 62, 4, dt));
     $('speed').classList.remove('on');
   } else {
     const P = race.player;
+    const pull = app.zcam ? app.zcam.pull : 0;
     cam.position.x = damp(cam.position.x, P.x * 0.55, 5, dt);
-    cam.position.y = damp(cam.position.y, 3.1 + P.y * 0.35, 4, dt);
-    cam.position.z = -P.d + 6.6;
+    cam.position.y = damp(cam.position.y, Math.min(3.1 + P.y * 0.35 + pull * 1.0, pull > 0.05 ? 4.15 : 99), 4, dt); // không chạm cổng vòm
+    cam.position.z = -P.d + 6.6 + pull * 4.4;
     if (app.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * app.shake; cam.position.y += (Math.random() - 0.5) * app.shake; app.shake = damp(app.shake, 0, 6, dt); }
-    cam.lookAt(P.x * 0.75, 1.25 + P.y * 0.45, -P.d - 7);
-    setFov(damp(cam.fov, P.boostT > 0 ? 72 : 60, 4, dt));
-    $('speed').classList.toggle('on', P.boostT > 0 && app.screen === 'race');
+    CL.set(P.x * 0.75, 1.25 + P.y * 0.45 - pull * 0.3, -P.d - 7 + pull * 5);
+    cam.lookAt(CL);
+    const fast = P.boostT > 0 || (P.slideT > 0 && race.terrainAt(P.d).slope < -0.4);
+    setFov(damp(cam.fov, P.boostT > 0 ? 72 : fast ? 68 : 60, 4, dt));
+    $('speed').classList.toggle('on', fast && app.screen === 'race');
   }
+  if (app.zcam) chaseCam(dt);
+  updateTerrainView(dt);
   if (app.screen === 'race') updateHUD();
+}
+const CL = new THREE.Vector3(); // điểm camera nhìn vào trong cuộc đua
+
+// ---------------- Trốn Zombie: đàn zombie kẹo dẻo đuổi phía sau ----------------
+const ZSLOT = [[-0.75, 0], [0.95, 0.9], [-1.75, 2.0], [1.7, 2.9]]; // đội hình chữ V: lệch ngang, lùi sau (chừa khe giữa để vẫn thấy bé)
+function disposeZombies() {
+  const Z = app.zombies;
+  if (!Z) return;
+  for (const T of Z.tracks) for (const q of T.list) { if (q.z.root.parent) q.z.root.parent.remove(q.z.root); q.z.dispose(); }
+  app.zombies = null;
+}
+function setupZombies(n) {
+  disposeZombies();
+  if (!n) return;
+  const per = n === 2 ? (quality === 'high' ? 3 : 2) : (quality === 'high' ? 4 : 3);
+  const tracks = [];
+  for (let t = 0; t < n; t++) {
+    const list = [];
+    for (let k = 0; k < per; k++) {
+      const z = new Zombie(ZOMBIE_LOOKS[(t * 2 + k) % ZOMBIE_LOOKS.length], 1 + t * 5 + k * 3);
+      z.yaw = Math.PI; // đuổi theo bé về phía trước (-z)
+      z.root.scale.setScalar(k === 0 ? 0.92 : 0.82 + 0.05 * (k % 2)); // cao gần bằng các bạn thú, không to dữ
+      z.root.position.set(world.trackX[t] + ZSLOT[k][0], 0, CHASE.start + ZSLOT[k][1]);
+      stage.add(z.root);
+      list.push({ z, pend: null, pendT: 0, wob: k * 1.9 + t });
+    }
+    tracks.push({ list, d: -CHASE.start, v: 0, x: 0, freeze: 0, lunge: 0 });
+  }
+  app.zombies = { tracks, n: n * per };
+}
+// bị đuổi kịp: con đầu đàn vồ tới, rồi cả đàn vấp ngã dây chuyền, nằm chóng mặt một lúc
+function zombieCatch(T) {
+  T.list[0].z.setMode('lunge');
+  T.lunge = 0.24;
+  T.freeze = 0.24 + 1.65 + (T.list.length - 1) * 0.14;
+}
+function updateZombies(dt) {
+  const Z = app.zombies, race = app.race;
+  if (!Z || !race || !race.chase) return;
+  const L = race.length, allDone = race.allPlayersFinished;
+  const back = world.lookBack;
+  let near = 99, hold = false;
+  Z.tracks.forEach((T, i) => {
+    const P = race.players[i], C = race.chase[i];
+    // cả đàn bám theo khoảng cách trong luật đuổi, không bao giờ đi lùi; về đích thì đi tới đứng ngoài cổng
+    let v;
+    if (P.finished) v = clamp((L - 2.3 - T.d) * 3, 0, 7.5);
+    else if (!race.started) v = clamp((P.d - Math.min(C.gap, 6) - T.d) * 4, 0, 6);
+    else v = clamp(C.speed + (P.d - C.gap - T.d) * 4, 0, C.speed + 5);
+    if (T.lunge > 0) {
+      T.lunge -= dt;
+      if (T.lunge <= 0) T.list.forEach((q, k) => { q.pend = 'trip'; q.pendT = k * 0.14; });
+    }
+    if (T.freeze > 0) { T.freeze -= dt; T.v = 0; if (T.freeze > 0.6 && !P.finished) hold = true; } else T.v = damp(T.v, v, 8, dt);
+    T.d += T.v * dt;
+    if (P.finished) T.d = Math.min(T.d, L - 2.3);
+    T.x = damp(T.x, P.x, 2, dt);
+    if (!P.finished) near = Math.min(near, P.d - T.d);
+    const atGate = P.finished && T.d > L - 2.8;
+    T.list.forEach((q, k) => {
+      const z = q.z;
+      if (q.pend) { q.pendT -= dt; if (q.pendT <= 0) { z.setMode(q.pend); q.pend = null; } }
+      if (z.mode !== 'trip' && z.mode !== 'lunge' && !q.pend) z.setMode(!race.started ? 'idle' : atGate ? (allDone ? 'dance' : 'idle') : 'chase');
+      let x, d;
+      if (atGate) { // đứng dàn hàng ngang ngoài cổng
+        const j = i * T.list.length + k;
+        x = (j - (Z.n - 1) / 2) * 1.45 - world.trackX[P.track]; d = T.d - (j % 2) * 0.75;
+      } else {
+        x = clamp(T.x + ZSLOT[k][0] + Math.sin(app.time * 1.3 + q.wob) * 0.25, -TRACK_W / 2 + 0.6, TRACK_W / 2 - 0.6);
+        d = T.d - ZSLOT[k][1] + (z.mode === 'lunge' ? 0.9 : 0); // con đầu đàn vồ tới sát lưng bé
+      }
+      const wx = world.trackX[P.track] + x;
+      z.root.position.x = atGate ? damp(z.root.position.x, wx, 3, dt) : wx;
+      z.root.position.z = -d;
+      z.update(dt, { speed: T.v, after: P.finished ? 'idle' : 'chase' });
+      // chỉ hiện khi đầu zombie đã vào khung hình (không lộ nửa cái đầu khổng lồ ở mép dưới)
+      ZV.set(z.root.position.x, 1.6, z.root.position.z).project(cam);
+      z.root.visible = back || (ZV.z < 1 && ZV.y > -0.92);
+    });
+  });
+  // zombie đến sát thì lùi camera lại một chút để bé nhìn thấy chúng phía sau
+  const zc = app.zcam;
+  if (zc) {
+    const want = hold ? 1 : race.started && near < 99 ? clamp((9 - near) / 3.5, 0, 1) : 0; // vừa bị đuổi kịp: giữ camera lùi xa để thấy zombie ngã
+    zc.pull = damp(zc.pull, want, want > zc.pull ? 4 : 1.8, dt);
+  }
+  setZVig(app.screen === 'race' && race.started ? clamp((7 - near) / 5, 0, 1) * 0.9 : 0);
+}
+const ZV = new THREE.Vector3();
+let zvig = -1;
+function setZVig(o) {
+  o = Math.round(o * 20) / 20;
+  if (o !== zvig) { zvig = o; $('zvig').style.opacity = o; }
+}
+// camera màn Trốn Zombie: trước khi chạy đứng trước mặt bé nhìn về phía đàn zombie, lúc chạy thì lượn vòng ra sau lưng;
+// về đích thì lượn vòng vào trong sân nhà an toàn, nhìn ra cổng thấy zombie nhảy múa bên ngoài
+const CA = { p: new THREE.Vector3(), t: new THREE.Vector3() }, CB = { p: new THREE.Vector3(), t: new THREE.Vector3() }, CO = { p: new THREE.Vector3(), t: new THREE.Vector3() }, CPIV = new THREE.Vector3();
+const ease = (k) => k * k * (3 - 2 * k);
+function orbitLerp(A, B, piv, k, out) {
+  const ax = A.p.x - piv.x, az = A.p.z - piv.z, bx = B.p.x - piv.x, bz = B.p.z - piv.z;
+  const aa = Math.atan2(ax, az);
+  let d = Math.atan2(bx, bz) - aa;
+  if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+  const s = Math.sin(Math.PI * k), rl = Math.hypot(ax, az) * (1 - k) + Math.hypot(bx, bz) * k, rm = world.halfW + 1.3;
+  const a = aa + d * k, r = rl > rm ? rl - (rl - rm) * s : rl;
+  out.p.set(piv.x + Math.sin(a) * r, A.p.y + (B.p.y - A.p.y) * k + s * 1.5, piv.z + Math.cos(a) * r);
+  out.t.lerpVectors(A.t, B.t, k);
+  return out;
+}
+function yardCam(o) {
+  const L = app.race.length, fx = innerWidth / innerHeight > 1.34 ? -4.8 : -0.4;
+  o.p.set(fx, 2.2, -L - 10.8);
+  o.t.set(fx, 1.15, -L);
+  return o;
+}
+function chaseCam(dt) {
+  const zc = app.zcam, race = app.race, ps = race.players;
+  if (race.started) zc.k = Math.min(1, zc.k + dt / 1.3);
+  if (race.allPlayersFinished) zc.yard = Math.min(1, zc.yard + dt / 1.7);
+  if (zc.k >= 1 && zc.yard <= 0) return;
+  CA.p.copy(cam.position); CA.t.copy(CL);
+  const back = Math.min(...ps.map((P) => P.d));
+  const mx = ps.reduce((a, P) => a + world.trackX[P.track] + P.x, 0) / ps.length;
+  if (zc.k < 1) {
+    if (ps.length === 2) { CB.p.set(mx + 6.2, 3.2, -back - 7.4); CB.t.set(mx - 1.6, 1.2, -back + 5.2); }
+    else { const P = ps[0]; CB.p.set(P.x + 4.2, 2.1, -P.d - 4.2); CB.t.set(P.x - 1.2, 1.25, -P.d + 4.0); }
+    CPIV.set(mx, 0, -back);
+    orbitLerp(CB, CA, CPIV, ease(zc.k), CO);
+    CA.p.copy(CO.p); CA.t.copy(CO.t);
+  }
+  if (zc.yard > 0) {
+    CPIV.set(0, 0, -race.length - 4);
+    orbitLerp(CA, yardCam(CB), CPIV, ease(zc.yard), CO);
+    CA.p.copy(CO.p); CA.t.copy(CO.t);
+  }
+  cam.position.copy(CA.p);
+  cam.lookAt(CA.t);
+}
+
+// Khúc cua / đồi dốc: uốn cảnh (shader uốn có sẵn trong mọi vật liệu), nghiêng camera, xoay phông nền
+const BEND_Y = 0.0011; // độ cong mặt đất mặc định (đường cong xuống ở xa)
+function updateTerrainView(dt) {
+  const race = app.race, A = app.terra;
+  if (!race || !A) return;
+  const ps = race.players;
+  const dRef = ps.reduce((a, P) => a + P.d, 0) / ps.length;
+  const ahead = race.terrainAt(dRef + 26), here = race.terrainAt(dRef);
+  A.bx = damp(A.bx, ahead.curve * 0.0024, 2, dt);
+  A.by = damp(A.by, BEND_Y - ahead.slope * (ahead.slope > 0 ? 0.0034 : 0.0023), 2, dt); // lên dốc: đường phía trước nhô lên; xuống dốc: chúi xuống
+  bend.uBendX.value = A.bx;
+  bend.uBendY.value = A.by;
+  A.roll = damp(A.roll, -here.curve * 0.035, 2.4, dt);
+  A.pitch = damp(A.pitch, here.slope * 0.065, 2.4, dt);
+  cam.rotateX(A.pitch);
+  cam.rotateZ(A.roll);
+  const sp = ps.reduce((a, P) => a + P.speed, 0) / ps.length;
+  if (!app.pauseReason) world.heading += here.curve * sp * dt * 0.011;
+}
+function resetTerrainView() {
+  bend.uBendX.value = 0;
+  bend.uBendY.value = BEND_Y;
+  world.heading = 0;
 }
 
 // ---------------- Bảng điểm khi đua ----------------
@@ -1090,9 +1325,12 @@ function setupHUD() {
   race.players.forEach((P, i) => {
     $('pc' + i + '-av').innerHTML = avatarSVG(P.def);
     $('pc' + i + '-of').textContent = '/' + race.racers.length;
-    hud[i] = { rank: 0, stars: -1, meter: -1, full: null, prompt: null };
+    hud[i] = { rank: 0, stars: -1, meter: -1, full: null, prompt: null, gap: -2 };
   });
-  $('prog-who').innerHTML = race.racers.map((R) => `<div class="who${R.isPlayer ? ' me p' + R.track : ''}">${avatarSVG(R.def)}</div>`).join('');
+  $('prog-who').innerHTML = race.racers.map((R) => `<div class="who${R.isPlayer ? ' me p' + R.track : ''}">${avatarSVG(R.def)}</div>`).join('')
+    + (race.chase ? race.players.map((P, i) => `<div class="who zom" id="zwho${i}">${zombieSVG(ZOMBIE_LOOKS[(i * 2) % ZOMBIE_LOOKS.length])}</div>`).join('') : '');
+  race.players.forEach((P, i) => { $('pc' + i + '-zf').innerHTML = race.chase ? zombieSVG(ZOMBIE_LOOKS[(i * 2) % ZOMBIE_LOOKS.length]) : ''; });
+  setZVig(0);
   for (const i of [0, 1]) { $('prompt' + i).classList.remove('on'); $('shout' + i).classList.remove('on'); }
   notice('');
 }
@@ -1122,6 +1360,21 @@ function updateHUD() {
   });
   const whos = $('prog-who').children;
   race.racers.forEach((R, i) => { if (whos[i]) whos[i].style.left = (clamp(R.d / race.length, 0, 1) * 92).toFixed(2) + '%'; });
+  if (race.chase) {
+    race.players.forEach((P, i) => {
+      const C = race.chase[i], h = hud[i];
+      const g = P.finished ? -1 : Math.max(0, Math.round(C.gap));
+      if (g !== h.gap) {
+        h.gap = g;
+        const box = $('pc' + i + '-zom');
+        box.classList.toggle('safe', g < 0);
+        box.classList.toggle('near', g >= 0 && C.gap < CHASE.close);
+        $('pc' + i + '-zd').textContent = g < 0 ? 'An toàn!' : g;
+      }
+      const zw = $('zwho' + i);
+      if (zw) zw.style.left = (clamp((P.d - C.gap) / race.length, 0, 1) * 92).toFixed(2) + '%';
+    });
+  }
 }
 
 // ---------------- Kết quả ----------------
@@ -1134,11 +1387,14 @@ const PLACE_TXT = {
 function fmtTime(t) { const s = Math.max(0, Math.round(t)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 const tile = (icon, value, label) => `<div><span class="ic">${ICONS[icon]}</span><b>${esc(value)}</b><small>${esc(label)}</small></div>`;
 function showResults() {
+  resetTerrainView();
   const race = app.race;
   const res = race.results();
   const duo = race.players.length === 2;
   const mine = race.players.map((P) => res.find((x) => x.R === P));
   const steps = (i) => (camMode() ? String(Math.max(0, app.ctls[i].steps - app.stepsAtStart[i])) : '—');
+  $('res-list').hidden = !!race.chase;
+  if (race.chase) { showChaseResults(mine); return; }
   if (duo) {
     const w = mine[0].t <= mine[1].t ? 0 : 1;
     const best = mine[w];
@@ -1178,7 +1434,62 @@ function showResults() {
   go('results', { focus: '[data-act=again]' });
 }
 
+// Trốn Zombie: không xếp hạng; các bé reo hò trong sân, zombie nhảy múa ngoài cổng
+function showChaseResults(mine) {
+  const race = app.race, duo = race.players.length === 2;
+  const caught = race.chase.reduce((a, c) => a + c.caught, 0);
+  const t = Math.max(...mine.map((x) => x.t));
+  $('res-medal').innerHTML = ICONS.home;
+  $('res-medal').style.background = '#5fd068';
+  $('res-title').textContent = duo ? 'Cả hai bé đã thoát!' : 'Thoát khỏi zombie!';
+  $('res-sub').textContent = caught
+    ? `Zombie đuổi kịp ${caught} lần nhưng ${duo ? 'hai bé' : 'bé'} vẫn về nhà an toàn!`
+    : (duo ? 'Zombie không đuổi kịp lần nào. Hai bé giỏi quá!' : 'Zombie không đuổi kịp bé lần nào. Giỏi quá!');
+  $('res-stats').innerHTML = duo
+    ? tile('star', race.players[0].starCount, 'sao của bé trái') + tile('star', race.players[1].starCount, 'sao của bé phải') + tile('clock', fmtTime(t), 'thời gian')
+    : tile('star', race.players[0].starCount, 'ngôi sao') + tile('zombie', caught, 'lần bị đuổi kịp') + tile('clock', fmtTime(t), 'thời gian');
+  const L = race.length;
+  race.players.forEach((P, i) => {
+    const ch = app.racers[race.racers.indexOf(P)];
+    ch.setFacing('away'); // quay mặt về phía camera đặt trong sân
+    ch.setTag(null);
+    ch.root.position.set(duo ? (i ? 1.5 : -1.5) : 0, 0, -L - 4.4);
+    ch.podiumMode = 'cheer';
+  });
+  const Z = app.zombies;
+  if (Z) {
+    let j = 0;
+    for (const T of Z.tracks) {
+      T.d = L - 2.3;
+      for (const q of T.list) {
+        q.z.root.position.set((j - (Z.n - 1) / 2) * 1.45, 0, -L + 2.3 + (j % 2) * 0.75);
+        q.z.root.visible = true; q.pend = null;
+        q.z.setMode('dance');
+        j++;
+      }
+    }
+  }
+  app.scene = 'podium';
+  app.yard = true;
+  $('speed').classList.remove('on');
+  for (const i of [0, 1]) $('prompt' + i).classList.remove('on');
+  notice('');
+  setZVig(0);
+  setFov(60);
+  go('results', { focus: '[data-act=again]' });
+}
+function updateYard(dt) {
+  yardCam(CB);
+  cam.position.copy(CB.p);
+  cam.lookAt(CB.t);
+  for (const ch of app.racers) ch.animate(dt, { mode: 'cheer' });
+  if (app.zombies) for (const T of app.zombies.tracks) for (const q of T.list) q.z.update(dt, { speed: 0, after: 'dance' });
+  const L = app.race.length;
+  if (Math.random() < dt * 2.5) confetti.emit(14, { x: (Math.random() - 0.5) * 6, y: 6, z: -L - 4.4, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
+}
+
 function updatePodium(dt) {
+  if (app.yard) { updateYard(dt); return; }
   const z = app.podZ;
   const wide = innerWidth / innerHeight > 1.34;
   const fx = wide ? 5.2 : 0.9;
@@ -1194,6 +1505,7 @@ const KEYHINT = { up: 'Bấm OK / Enter', left: 'Bấm ◀', right: 'Bấm ▶',
 const KEYHINT2 = { up: 'Bé trái: E · Bé phải: Enter', left: 'Bé trái: A · Bé phải: ◀', right: 'Bé trái: D · Bé phải: ▶', squat: 'Bé trái: S · Bé phải: ▼', jump: 'Bé trái: W · Bé phải: ▲', stomp: 'Bấm liên tục nhiều phím' };
 
 function setupDance() {
+  resetTerrainView();
   syncWorld();
   const n = nPlayers();
   app.dance = new Dance({ players: n, length: settings.length, seed: (Math.random() * 1e9) | 0 });
@@ -1553,6 +1865,7 @@ function startTut() {
 }
 
 function setupTutScene() {
+  resetTerrainView();
   const U = app.tut, duo = U.n === 2;
   clearStage();
   applyWorld();
@@ -1835,6 +2148,7 @@ function updatePoseBox() {
 const T = (window.__ddcv = { frames: 0, skipRender: false }); // móc kiểm thử: đếm khung hình, tạm ngừng vẽ
 let last = performance.now();
 let fpsAcc = 0, fpsN = 0, fpsT = 0;
+const FWD = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0.0001, (now - last) / 1000));
@@ -1861,6 +2175,10 @@ function frame(now) {
     puffs.emit(1, { x: cam.position.x + (Math.random() - 0.5) * 28, y: 0.2 + Math.random() * 2, z: cam.position.z - 5 - Math.random() * 45, spread: 0.1, speed: 0.2, up: 1.4, life: 3.4, size: 0.34, gravity: -0.7, drag: 0.2, colors: [0xffffff, 0xd9f7ff] });
   }
   sparkle.update(dt); puffs.update(dt); confetti.update(dt);
+  FWD.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  world.lookBack = FWD.z > 0.15;
+  if (view.banners) for (const b of view.banners) b.rotation.y = world.lookBack ? Math.PI : 0;
+  if (app.scene !== 'race') setZVig(0);
   world.update(dt, cam.position.z, app.time);
   T.frames++;
   if (!T.skipRender) renderer.render(world.scene, cam);
@@ -1898,6 +2216,7 @@ async function boot() {
   const m = storage.get('ddcv.mode', '');
   if (m === 'keys' || PREVIEW) setMode('keys');
   go('title');
+  updateFsUI();
   sound.unlock();
   requestAnimationFrame(frame);
 }
@@ -1912,4 +2231,4 @@ Object.assign(T, {
   danceSeek(b) { if (app.dance) { app.danceT = b * app.dance.spb; sound.danceResync(); } },
   startTut, TUT_STEPS,
 });
-Object.defineProperties(T, { quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut } });
+Object.defineProperties(T, { zombies: { get: () => app.zombies }, quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut } });
