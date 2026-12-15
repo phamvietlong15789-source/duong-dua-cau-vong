@@ -159,6 +159,8 @@ export class ControllerLink {
   }
 
   get connected() { return !!(this.conn && this.conn.open); }
+  // số byte đang chờ gửi trên kênh dữ liệu (gửi file lớn từng mảnh, chờ bớt rồi gửi tiếp)
+  get buffered() { try { return this.conn && this.conn.dataChannel ? this.conn.dataChannel.bufferedAmount : 0; } catch (e) { return 0; } }
 
   send(msg) {
     if (!this.connected) return false;
