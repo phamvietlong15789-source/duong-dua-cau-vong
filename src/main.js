@@ -6,6 +6,9 @@ import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
 import { Race, CHASE } from './game/race.js';
 import { Zombie, ZOMBIE_LOOKS, zombieSVG } from './game/zombies.js';
 import { Dance, MOVES } from './game/dance.js';
+import { Fishing, promptOf, POND } from './game/fishing.js';
+import { FishView } from './game/fishview.js';
+import { ArmGestures, blankArm } from './motion/arms.js';
 import { listSongs, getSong, getSongBytes, saveSong, removeSong, prepareSong, decodeSong, songName, songBeats, MAX_SONGS, MAX_BYTES } from './game/songs.js';
 import { tapGrid } from './game/beat.js';
 import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
@@ -61,6 +64,7 @@ const puffs = new Particles(world.scene, { max: 420, kind: 'soft' });
 const confetti = new Particles(world.scene, { max: 500, kind: 'square' });
 const stage = new THREE.Group();
 world.scene.add(stage);
+const fview = new FishView(world, world.scene, { puffs, sparkle }); // cần câu, phao, cá của màn Hồ Câu Cá
 let pixelScale = 1;
 
 function resize() {
@@ -85,14 +89,16 @@ const sound = new Sound();
 sound.setMusic(settings.music === '1');
 sound.setSfx(settings.sfx === '1');
 const trackers = [new MotionTracker(), new MotionTracker()];
+const arms = [new ArmGestures(), new ArmGestures()]; // động tác tay (câu cá)
 for (const t of trackers) t.setSensitivity(settings.sens);
+for (const a of arms) a.setSensitivity(settings.sens);
 const detector = new PoseDetector();
 const host = new HostLink({ onMessage: onPhoneMsg, onStatus: onPhoneStatus });
 const ui = new UI({ onAct: act, sound });
 
 const blankCtl = () => ({
   present: false, run: 0, lane: 0, laneX: 0, crouch: false, air: false, jumpSeq: 0, boostSeq: 0, handsUp: false,
-  cursor: null, steps: 0, calibProgress: 0, calibrated: false, calibrating: false, hint: 'noperson', fullBody: false,
+  cursor: null, steps: 0, calibProgress: 0, calibrated: false, calibrating: false, hint: 'noperson', fullBody: false, arm: blankArm(),
 });
 
 const app = {
@@ -105,6 +111,7 @@ const app = {
   dance: null, kidChars: [], backChars: [], kidFx: [], danceT: 0, danceRun: false, danceEndT: 0,
   tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
   zombies: null, zcam: null, yard: false, // màn Trốn Zombie: đàn zombie, camera mở màn / cuối màn
+  fish: null, fishRun: false, fishEndT: 0, fishSeen: {}, fseq: [{ cast: 0, hook: 0, sync: true }, { cast: 0, hook: 0, sync: true }], reelTick: [0, 0], // màn Hồ Câu Cá
   songs: [], songBuf: null, beatChk: null, songBusy: false, rx: null, delArm: null, delT: 0, // nhạc của bé (Sân Khấu Nhảy)
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
@@ -119,10 +126,12 @@ function resetControl() {
   app.pts = [null, null];
   app.sync = [true, true];
   for (const t of trackers) { t.reset(); t.setSensitivity(settings.sens); }
+  for (const a of arms) { a.reset(); a.setSensitivity(settings.sens); }
 }
 function syncSeq(i) {
   if (!app.sync[i]) return;
   app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false;
+  app.fseq[i].sync = true;
 }
 
 // ---------------- Thế giới (màn chơi) ----------------
@@ -194,7 +203,7 @@ function removeCharAt(k) {
   for (const key of [...app.charCache.keys()]) if (key.startsWith(def.id)) app.charCache.delete(key);
   app.charSel = app.charSel.map((s) => (s === k ? Math.max(0, k - 1) : s > k ? s - 1 : s));
 }
-function clearStage() { for (const c of [...stage.children]) stage.remove(c); }
+function clearStage() { for (const c of [...stage.children]) stage.remove(c); fview.clear(); }
 
 // ---------------- Chuyển màn hình ----------------
 function go(name, opts) {
@@ -215,6 +224,8 @@ function goHome() {
   app.pauseReason = null;
   app.dance = null;
   app.danceRun = false;
+  app.fish = null;
+  app.fishRun = false;
   $('speed').classList.remove('on');
   showLineup();
   go('title');
@@ -244,6 +255,7 @@ function gotoWorlds() {
   showLineup();
   go('worlds', { focus: `.world[data-w="${settings.world}"]` });
   updateWorldNote();
+  $('world-twist').textContent = theme().twist;
 }
 function updateWorldNote() {
   let t = '';
@@ -267,7 +279,12 @@ function chooseWorld(w, now) {
   if (now) run(); else previewTimer = setTimeout(run, 320);
 }
 // đưa tiêu điểm tới thẻ nào thì nền 3D đổi sang thế giới đó để xem trước
-ui.onFocus = (el) => { if (app.screen === 'worlds' && el.classList.contains('world')) chooseWorld(el.dataset.w, false); };
+ui.onFocus = (el) => {
+  if (app.screen !== 'worlds') return;
+  const w = el.classList.contains('world') ? el.dataset.w : settings.world;
+  if (THEMES[w]) $('world-twist').textContent = THEMES[w].twist; // thẻ đang chọn: hiện cách chơi ở dòng dưới
+  if (el.classList.contains('world')) chooseWorld(w, false);
+};
 
 // ---------------- Chọn nhân vật ----------------
 const duoPicking = () => app.flow === 'play' && nPlayers() === 2;
@@ -354,7 +371,7 @@ addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (!f) return;
   e.preventDefault();
-  if (['race', 'prep', 'loading', 'pause', 'dance', 'tut'].includes(app.screen) || modalOpen() || beatOpen()) return;
+  if (['race', 'prep', 'loading', 'pause', 'dance', 'fish', 'tut'].includes(app.screen) || modalOpen() || beatOpen()) return;
   if ((f.type || '').startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name || '')) { // file nhạc: thêm bài cho Sân Khấu Nhảy
     (app.screen === 'music' ? Promise.resolve() : gotoMusic()).then(() => addSongFile(f));
     return;
@@ -400,6 +417,7 @@ function pollLocal(now) {
   const asg = assignPoses(poses, n, [trackers[0].cx, trackers[1].cx]);
   for (let i = 0; i < n; i++) {
     app.ctls[i] = trackers[i].update(asg[i], now);
+    app.ctls[i].arm = arms[i].update(asg[i], trackers[i], now);
     app.pts[i] = trackers[i].points();
     syncSeq(i);
   }
@@ -500,7 +518,7 @@ function onPhoneMsg(m) {
   }
   if (m.t === 'nav' && typeof m.k === 'string') { handleKey(m.k, false); return; }
   if (m.t === 'song-begin' && typeof m.id === 'string') {
-    if (['race', 'prep', 'dance', 'pause', 'tut', 'loading'].includes(app.screen) || app.songBusy || beatOpen()) { host.send({ t: 'song-err', why: 'busy' }); return; }
+    if (['race', 'prep', 'dance', 'fish', 'pause', 'tut', 'loading'].includes(app.screen) || app.songBusy || beatOpen()) { host.send({ t: 'song-err', why: 'busy' }); return; }
     const size = +m.size || 0;
     if (size <= 0 || size > MAX_BYTES) { host.send({ t: 'song-err', why: 'big' }); return; }
     app.rx = { id: m.id, name: songName(typeof m.name === 'string' ? m.name : 'Bài nhạc'), size, parts: [], got: 0, shown: -1 };
@@ -562,7 +580,7 @@ function normKey(e) {
     case 'w': case 'W': return 'p1up';
     case 's': case 'S': return 'p1down';
     case 'e': case 'E': return 'p1boost';
-    case '1': case '2': case '3': case '4': case '5': return 'n' + e.key;
+    case '1': case '2': case '3': case '4': case '5': case '6': case '7': return 'n' + e.key;
     default: break;
   }
   if (e.keyCode === 23 || e.keyCode === 66) return 'ok';
@@ -595,6 +613,13 @@ function handleKey(k, repeat) {
     let i = duoKeys() ? 1 : 0, kk = k;
     if (k.startsWith('p1')) { if (!duoKeys()) return; i = 0; kk = k.slice(2); }
     danceKey(i, kk);
+    return;
+  }
+  if (app.screen === 'fish') { // màn câu cá: ngắm, lấy đà, quăng, giật, quay bằng phím
+    if (k === 'back' || k === 'pause') { pauseRace('manual'); return; }
+    let i = duoKeys() ? 1 : 0, kk = k;
+    if (k.startsWith('p1')) { if (!duoKeys()) return; i = 0; kk = k.slice(2); }
+    fishKey(i, kk, repeat);
     return;
   }
   const playing = app.screen === 'race' || app.screen === 'prep';
@@ -640,7 +665,7 @@ function back() {
   if (beatOpen()) { closeBeat(); return true; }
   if (s === 'music') { gotoWorlds(); return true; }
   if (s === 'title' || s === 'loading') return false;
-  if (s === 'race' || s === 'dance') { pauseRace('manual'); return true; }
+  if (s === 'race' || s === 'dance' || s === 'fish') { pauseRace('manual'); return true; }
   if (s === 'pause') { resumeRace(); return true; }
   if (s === 'phone' || s === 'camera' || s === 'keys') { go('control'); return true; }
   if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else if (theme().stage) gotoMusic(); else gotoWorlds(); return true; }
@@ -684,7 +709,7 @@ document.addEventListener('webkitfullscreenchange', updateFsUI);
 // điện thoại đứng dọc: tấm “Xoay ngang” che màn hình (CSS); đang chơi thì tạm dừng, xoay ngang lại thì chơi tiếp
 const portraitMQ = matchMedia('(orientation: portrait) and (max-width: 900px) and (pointer: coarse)');
 function onOrient() {
-  if (portraitMQ.matches) { if (app.screen === 'race' || app.screen === 'dance') pauseRace('rotate'); }
+  if (portraitMQ.matches) { if (app.screen === 'race' || app.screen === 'dance' || app.screen === 'fish') pauseRace('rotate'); }
   else if (app.pauseReason === 'rotate') resumeRace();
 }
 if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', onOrient); else portraitMQ.addListener(onOrient);
@@ -820,7 +845,7 @@ function setSetting(key, v) {
   settings[key] = v;
   saveSettings();
   syncSettingsUI();
-  if (key === 'sens') { for (const t of trackers) t.setSensitivity(v); host.send({ t: 'sens', v }); }
+  if (key === 'sens') { for (const t of trackers) t.setSensitivity(v); for (const a of arms) a.setSensitivity(v); host.send({ t: 'sens', v }); }
   if (key === 'music') { sound.setMusic(v === '1'); }
   if (key === 'sfx') sound.setSfx(v === '1');
   if (key === 'quality') {
@@ -854,6 +879,8 @@ const HINT_DUO = 'Hai bé cùng đứng vào trước camera nhé!';
 function setupRace() {
   app.dance = null;
   app.danceRun = false;
+  app.fish = null;
+  app.fishRun = false;
   syncWorld();
   const n = nPlayers();
   const th = theme();
@@ -899,7 +926,7 @@ function startPrep(quick) {
     ensureSong().then(() => startPrep(quick));
     return;
   }
-  if (stage) setupDance(); else setupRace();
+  if (stage) setupDance(); else if (theme().fish) setupFish(); else setupRace();
   const steps = camMode() ? STEPS : [];
   app.prep = { steps, i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false] };
   app.countT = 0;
@@ -928,7 +955,7 @@ function updatePrep(dt) {
   const p = app.prep;
   const st = p && p.steps[p.i];
   if (!st) return;
-  const n = app.dance ? app.dance.n : app.race.players.length;
+  const n = app.dance ? app.dance.n : app.fish ? app.fish.n : app.race.players.length;
   p.t += dt;
   if (p.doneT > 0) { p.doneT -= dt; if (p.doneT <= 0) nextStep(); return; }
   let all = true, prog = 0;
@@ -955,7 +982,7 @@ function updatePrep(dt) {
     sound.play('good');
     $('coach').classList.add('done');
     $('coach-title').textContent = pick(PRAISE);
-    const spots = app.dance ? app.kidChars.map((ch) => ch.root.position) : app.race.players.map((P) => ({ x: world.trackX[P.track] + P.x, z: -P.d }));
+    const spots = app.dance || app.fish ? app.kidChars.map((ch) => ch.root.position) : app.race.players.map((P) => ({ x: world.trackX[P.track] + P.x, z: -P.d }));
     for (const q of spots) sparkle.emit(16, { x: q.x, y: 1.4, z: q.z, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: theme().sparkle });
   } else if (p.t > 15 && st.id !== 'stand') {
     nextStep();
@@ -978,6 +1005,7 @@ function skipPrep() {
 // ---------------- Đếm ngược, đua, tạm dừng ----------------
 function startCountdown() {
   if (app.dance) { startDanceShow(); return; }
+  if (app.fish) { startFishRound(); return; }
   app.countT = 3.999;
   app.lastSec = 4;
   app.prep = null;
@@ -1023,6 +1051,7 @@ function gatherInput(i) {
 function pauseRace(reason) {
   if (app.pauseReason) return;
   if (app.screen === 'dance') { if (!app.dance || app.dance.done) return; }
+  else if (app.screen === 'fish') { if (!app.fish || app.fish.done) return; }
   else {
     if (app.screen !== 'race') return;
     const R = app.race;
@@ -1055,6 +1084,12 @@ function resumeRace() {
     go('dance');
     sound.play('go');
     dshout(0, 'Nhảy tiếp nào!');
+    return;
+  }
+  if (app.fish) {
+    go('fish');
+    sound.play('go');
+    fshout(0, 'Câu tiếp nào!');
     return;
   }
   go('race');
@@ -1589,7 +1624,9 @@ function musicStatus(text, busy = false) {
   el.classList.toggle('busy', !!busy);
 }
 async function gotoMusic(focusId) {
+  const from = app.screen;
   await renderSongs();
+  if (app.screen !== from) return; // trong lúc mở danh sách bài, người chơi đã sang màn hình khác
   go('music', { focus: '#music-go' });
   musicStatus(app.songBusy ? $('music-tip').textContent : '', app.songBusy);
   const on = document.querySelector('#song-list .song.on');
@@ -1859,6 +1896,8 @@ const KEYHINT2 = { up: 'Bé trái: E · Bé phải: Enter', left: 'Bé trái: A 
 
 function setupDance() {
   resetTerrainView();
+  app.fish = null;
+  app.fishRun = false;
   syncWorld();
   const n = nPlayers();
   const sb = currentSong();
@@ -2193,6 +2232,378 @@ function updateDanceEnd(dt) {
   if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 7, y: 6, z: -1, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
 }
 
+// ================= Màn Hồ Câu Cá =================
+// Câu như ngoài đời: giơ tay cầm cần → vung xuống để quăng → chờ phao chìm → giật → quay tay cuốn dây (cá vùng thì dừng tay).
+// Lời nhắc theo tình huống: s[0] khi chơi bằng camera, s[1] khi chơi bằng bàn phím / remote
+const FPROMPT = {
+  raise: { t: 'Giơ tay cầm cần lên cao!', s: ['Đưa tay sang trái, sang phải để ngắm chỗ quăng', 'Bấm ◀ ▶ để ngắm, bấm OK để lấy đà'] },
+  swing: { t: 'Vung tay xuống thật mạnh!', s: ['Vung càng mạnh, mồi bay càng xa — cá to ở ngoài xa', 'Bấm OK lần nữa để quăng — thanh càng đầy, mồi bay càng xa'] },
+  wait: { t: 'Chờ cá cắn câu… suỵt!', s: ['Giữ yên cần, nhìn cái phao nhé', 'Nhìn cái phao nhé'] },
+  nibble: { t: 'Cá đang rỉa mồi… khoan đã!', s: ['Phao chìm hẳn mới giật nhé', 'Phao chìm hẳn mới bấm nhé'] },
+  hook: { t: 'PHAO CHÌM RỒI! GIẬT CẦN!', s: ['Giật tay lên thật nhanh!', 'Bấm ▲ hoặc OK thật nhanh!'], alert: true },
+  reel: { t: 'Quay tay để cuốn dây!', s: ['Quay tay vòng tròn như quay máy câu', 'Bấm OK liên tục để cuốn dây'] },
+  warn: { t: 'Cá sắp vùng… chuẩn bị dừng tay!', s: ['Thấy cá vùng thì dừng quay ngay nhé', 'Thấy cá vùng thì ngừng bấm ngay nhé'] },
+  hold: { t: 'CÁ VÙNG! DỪNG TAY!', s: ['Giữ yên cần, cá hết vùng rồi quay tiếp', 'Ngừng bấm, cá hết vùng rồi bấm tiếp'], alert: true },
+};
+const P1KEYS = (s) => s.replace('◀ ▶', 'A D').replace('▲', 'W').replace(/OK/g, 'E'); // phím của bé trái khi 2 bé chơi bàn phím
+const fkeys = [null, null];
+const newFK = () => ({ aim: 0, charge: -1, cast: null, hook: false, reelE: 0 });
+const fpow = (t) => 0.5 - 0.5 * Math.cos(t * 2.4); // thanh lực chạy lên rồi xuống (bàn phím)
+const fhud = [{}, {}];
+const fbt = {};
+
+function setupFish() {
+  resetTerrainView();
+  app.dance = null;
+  app.danceRun = false;
+  syncWorld();
+  const n = nPlayers();
+  // con cá đầu tiên của mỗi lần mở game (theo từng cách điều khiển) có hướng dẫn từng bước, chưa tính giờ
+  const guide = settings.tutorial === '1' && !app.fishSeen[app.mode];
+  app.fish = new Fishing({ players: n, length: settings.length, difficulty: settings.diff, seed: (Math.random() * 1e9) | 0, guide });
+  app.fishRun = false;
+  app.fishEndT = 0;
+  view.clear();
+  if (view.start) view.start.visible = false;
+  clearStage();
+  const pdefs = [app.chars[app.charSel[0]]];
+  if (n === 2) pdefs.push(app.chars[app.charSel[1]]);
+  app.kidChars = pdefs.map((def, i) => {
+    const ch = charObj(def, '#f' + i);
+    ch.setFacing('away'); ch.setTag(null); ch.setMarker(n === 2, PCOLOR[i]);
+    ch.root.position.set(app.fish.players[i].x0, 0, POND.kidZ);
+    ch.root.rotation.y = 0;
+    stage.add(ch.root);
+    return ch;
+  });
+  app.backChars = [];
+  fview.setup(app.fish, app.kidChars, n === 2 ? PCOLOR : [0xffd23f]);
+  fkeys[0] = newFK(); fkeys[1] = newFK();
+  for (const q of app.fseq) q.sync = true;
+  app.scene = 'fish';
+  app.pauseReason = null;
+  app.absentT = 0;
+  sparkle.clear(); puffs.clear(); confetti.clear();
+  setupFishHUD();
+}
+
+function startFishRound() {
+  app.prep = null;
+  app.countT = 0;
+  go('fish');
+  app.fishRun = true;
+  for (const q of app.fseq) q.sync = true;
+  sound.startMusic('pond');
+  if (app.fish.guide) fbanner('fish', nPlayers() === 2 ? 'Hai bé tập câu con cá đầu tiên nào!' : 'Tập câu con cá đầu tiên nào!', 3400);
+  else { fbanner('fish', 'Câu thật nhiều cá nào!', 2400); sound.play('go'); }
+}
+
+function fishKey(i, k, repeat) {
+  const F = app.fish;
+  if (!F || !app.fishRun) return;
+  const P = F.players[i], K = fkeys[i];
+  if (!P) return;
+  const ok = k === 'ok' || k === 'boost';
+  if (P.phase === 'ready') {
+    if (repeat) return;
+    if (k === 'left') K.aim = clamp(K.aim - 0.25, -1, 1);
+    else if (k === 'right') K.aim = clamp(K.aim + 0.25, -1, 1);
+    else if (ok || k === 'up') {
+      if (K.charge < 0) { K.charge = 0; sound.play('move'); } // lấy đà
+      else { K.cast = { pow: fpow(K.charge), aim: K.aim }; K.charge = -1; } // quăng
+    }
+  } else if (P.phase === 'wait' || P.phase === 'bite') {
+    if (repeat) return;
+    if (ok || k === 'up') K.hook = true;
+    else if (k === 'down') K.reelE = Math.min(1.3, K.reelE + 0.5);
+  } else if (P.phase === 'fight') {
+    if (ok || k === 'down' || k === 'up') K.reelE = Math.min(1.3, K.reelE + (repeat ? 0.22 : 0.4));
+  }
+}
+
+// tay thật của bé đang giơ cao tới đâu (0 = buông, 1 = giơ thẳng lên) — để cần câu của nhân vật đi theo tay bé
+function armLift(pts, hand) {
+  if (!pts) return null;
+  const ok = (k) => pts[k] && pts[k][2] > 0.5;
+  if (!ok(1) || !ok(2) || !ok(hand ? 6 : 5)) return null;
+  const sy = (pts[1][1] + pts[2][1]) / 2;
+  const hy = ok(7) && ok(8) ? (pts[7][1] + pts[8][1]) / 2 : sy + Math.abs(pts[2][0] - pts[1][0]) * 1.45;
+  return clamp((0.9 - (pts[hand ? 6 : 5][1] - sy) / Math.max(0.04, hy - sy)) / 2.1, 0, 1);
+}
+
+// động tác câu cá của bé i (camera, điện thoại hoặc bàn phím)
+function fishInput(i, dt) {
+  const K = fkeys[i];
+  if (!camMode()) {
+    K.reelE = Math.max(0, K.reelE - dt * 1.5);
+    if (K.charge >= 0) K.charge += dt;
+    const c = { present: true, up: K.charge >= 0, dots: true, aim: K.aim, cast: K.cast, hook: K.hook, reel: Math.min(1, K.reelE), hand: 1, lift: null, pow: K.charge >= 0 ? fpow(K.charge) : null };
+    K.cast = null; K.hook = false;
+    return c;
+  }
+  const ctl = app.ctls[i], a = ctl.arm || blankArm(), q = app.fseq[i];
+  let cast = null, hook = false;
+  if (q.sync) { q.cast = a.castSeq; q.hook = a.hookSeq; q.sync = false; }
+  if (a.castSeq !== q.cast) { if (a.castSeq > q.cast) cast = { pow: a.castPow, aim: a.castAim }; q.cast = a.castSeq; }
+  if (a.hookSeq !== q.hook) { if (a.hookSeq > q.hook) hook = true; q.hook = a.hookSeq; }
+  return { present: ctl.present, up: a.up, aim: a.aim, cast, hook, reel: a.reel, hand: a.hand, lift: armLift(app.pts[i], a.hand), pow: null };
+}
+
+function fbanner(icon, text, ms = 2300) {
+  const el = $('fbanner');
+  $('fbanner-ic').innerHTML = ICONS[icon] || '';
+  $('fbanner-t').textContent = text;
+  el.classList.add('on');
+  clearTimeout(fbt.b);
+  fbt.b = setTimeout(() => el.classList.remove('on'), ms);
+}
+function fshout(i, t, ms = 1100) {
+  const el = $('fshout' + i);
+  el.textContent = t;
+  el.classList.add('on');
+  clearTimeout(fbt['s' + i]);
+  fbt['s' + i] = setTimeout(() => el.classList.remove('on'), ms);
+}
+function fcatch(i, c) {
+  const el = $('fcatch' + i);
+  el.firstElementChild.textContent = c.name;
+  const star = `<span class="st">${ICONS.star}</span>`;
+  let line = c.junk ? 'Bé nhặt rác giúp hồ sạch đẹp!' : c.chest ? 'Kho báu dưới đáy hồ!' : `Dài ${c.cm} cm`;
+  line = `${esc(line)} ${star}+${c.stars}`;
+  if (c.record) line += ' <em>Kỷ lục mới!</em>';
+  else if (c.first && !c.junk) line += ' <em>Loài mới!</em>';
+  else if (c.big) line += ' <em>To quá!</em>';
+  el.lastElementChild.innerHTML = line;
+  el.classList.add('on');
+  clearTimeout(fbt['c' + i]);
+  fbt['c' + i] = setTimeout(() => el.classList.remove('on'), 2400);
+}
+
+function setupFishHUD() {
+  const F = app.fish;
+  for (let i = 0; i < 2; i++) {
+    if (i < F.n) $('fc' + i + '-av').innerHTML = avatarSVG(app.chars[app.charSel[i]]);
+    fhud[i] = { stars: -1, n: -1, last: null, key: null, mini: null, sub: null, fight: null, ten: -1, dist: -1, dm: -1, pow: -1, demoT: 0 };
+    for (const id of ['fshout', 'fcatch', 'fp', 'fm']) $(id + i).classList.remove('on');
+  }
+  $('fbanner').classList.remove('on');
+  $('fcount').classList.remove('on');
+  fhud.time = null;
+  updateFishHUD([], 0);
+}
+
+// hình que làm mẫu trong thẻ lời nhắc (tay bên phải màn hình cầm cần)
+function fishDemoQ(key, t) {
+  const q = { armL: 0.22, armR: 0.22 };
+  const sm = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
+  if (key === 'raise') { const u = t % 2.4; q.armR = 0.3 + 2.55 * sm(u / 0.7) - 2.55 * sm((u - 2.0) / 0.4); }
+  else if (key === 'swing') { const u = t % 1.7; q.armR = u < 0.7 ? 2.85 : 2.85 - 2.2 * sm((u - 0.7) / 0.2); q.elR = u > 0.9 ? 0.15 : 0; }
+  else if (key === 'hook') { const u = t % 1.3; q.armR = 0.75 + 1.6 * sm((u - 0.4) / 0.14); q.elR = 0.2; }
+  else if (key === 'reel') { const a = t * 9; q.armR = 0.9; q.elR = 0.2; q.armL = 0.55 + Math.sin(a) * 0.2; q.elL = 0.62 + Math.cos(a) * 0.26; }
+  else if (key === 'hold' || key === 'warn') { q.armR = 1.0; q.elR = 0.25; q.armL = 0.5; q.elL = 0.6; }
+  else { q.armR = 0.85; q.elR = 0.18; }
+  return q;
+}
+function drawFishDemo(cv, key, t) {
+  const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  const pts = stickPoints(fishDemoQ(key, t), w / h);
+  drawSkeleton(ctx, pts, BONES, IDX, w, h, { lw: Math.max(4, w / 26), color: '#3a2350', glow: key === 'hook' || key === 'hold' ? '#ff5c8a' : '#7fd0f5' });
+  // cần câu trong tay phải: chĩa lên theo cẳng tay
+  const e = pts[4], wr = pts[6];
+  const dx = (wr[0] - e[0]) * w, dy = (wr[1] - e[1]) * h, L = Math.hypot(dx, dy) || 1;
+  ctx.strokeStyle = '#ff8a5c'; ctx.lineWidth = Math.max(3, w / 40); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(wr[0] * w, wr[1] * h); ctx.lineTo(wr[0] * w + (dx / L) * h * 0.3, wr[1] * h + (dy / L) * h * 0.3); ctx.stroke();
+}
+
+function updateFishHUD(inputs, dt) {
+  const F = app.fish;
+  if (!F) return;
+  const keysMode = !camMode();
+  F.players.forEach((P, i) => {
+    const h = fhud[i], c = inputs[i] || {};
+    if (P.stars !== h.stars) {
+      if (h.stars >= 0) $('fc' + i + '-stars').parentElement.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 220 });
+      h.stars = P.stars; $('fc' + i + '-stars').textContent = P.stars;
+    }
+    if (P.count !== h.n) { h.n = P.count; $('fc' + i + '-n').textContent = P.count; }
+    if (P.best !== h.last) { h.last = P.best; $('fc' + i + '-last').textContent = P.best ? `To nhất: ${P.best.name} ${P.best.cm} cm` : 'Chưa có cá'; }
+    // lời nhắc theo tình huống
+    const key = app.fishRun && app.screen === 'fish' ? promptOf(P, c) : null;
+    const mini = !P.guide && P.count + P.junk >= 2;
+    const el = $('fp' + i);
+    if (key !== h.key || mini !== h.mini) {
+      h.key = key; h.mini = mini;
+      el.classList.toggle('on', !!key);
+      if (key) {
+        const M = FPROMPT[key];
+        let sub = M.s[keysMode ? 1 : 0];
+        if (keysMode && duoKeys() && i === 0) sub = P1KEYS(sub);
+        el.children[1].children[0].textContent = M.t;
+        el.children[1].children[1].textContent = sub;
+        el.classList.toggle('alert', !!M.alert);
+        el.classList.toggle('mini', mini);
+        el.classList.toggle('nodemo', keysMode);
+      }
+    }
+    if (key && !mini && !keysMode) { h.demoT += dt; drawFishDemo(el.firstElementChild, key, h.demoT); }
+    const pw = c.pow == null ? -1 : Math.round(c.pow * 100);
+    if (pw !== h.pow) { h.pow = pw; el.classList.toggle('pow', pw >= 0); if (pw >= 0) el.querySelector('.fp-pow i').style.width = pw + '%'; }
+    // thanh dây câu khi đang kéo cá
+    const fight = P.phase === 'fight';
+    if (fight !== h.fight) { h.fight = fight; $('fm' + i).classList.toggle('on', fight); }
+    if (fight) {
+      const ten = Math.round(clamp(P.tension, 0, 1) * 100);
+      if (ten !== h.ten) { h.ten = ten; const b = $('fm' + i + '-ten'); b.style.width = ten + '%'; b.className = ten > 78 ? 'hot' : ten > 52 ? 'mid' : ''; }
+      const dm = Math.max(0, Math.round(P.d - POND.land));
+      if (dm !== h.dm) { h.dm = dm; $('fm' + i + '-d').textContent = `Cá còn cách ${dm} m`; }
+      const ds = Math.round(clamp(1 - (P.d - POND.land) / Math.max(1, P.d0 - POND.land), 0, 1) * 100);
+      if (ds !== h.dist) { h.dist = ds; $('fm' + i + '-dist').style.width = ds + '%'; }
+    }
+  });
+  const left = Math.ceil(F.timeLeft);
+  const t = F.guide ? 'Tập thử · chưa tính giờ' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  if (t !== fhud.time) {
+    fhud.time = t;
+    $('ftime-t').textContent = t;
+    $('ftime').classList.toggle('guide', F.guide);
+    $('ftime').classList.toggle('low', !F.guide && left <= 10);
+  }
+}
+
+function handleFishEvent(e) {
+  const F = app.fish;
+  fview.onEvent(e);
+  const kid = (i) => app.kidChars[i];
+  switch (e.t) {
+    case 'cast': sound.play('cast'); if (e.pow > 0.85) fshout(e.p, 'Quăng xa quá!', 900); break;
+    case 'plop': sound.play('plop'); break;
+    case 'nibble': sound.play('nibble'); break;
+    case 'bite': sound.play('bite'); break;
+    case 'early': sound.play('oops'); fshout(e.p, 'Giật sớm quá, cá chạy mất!', 1600); break;
+    case 'missed': sound.play('oops'); fshout(e.p, 'Hụt rồi! Lần sau giật nhanh hơn nhé', 1700); break;
+    case 'hooked': sound.play('hooked'); fshout(e.p, 'Dính rồi!', 900); kid(e.p) && kid(e.p).express('wide', 'open', 1, 0.9); break;
+    case 'runWarn': sound.play('strain'); break;
+    case 'run': sound.play('splash'); break;
+    case 'runEnd': fshout(e.p, camMode() ? 'Quay tiếp nào!' : 'Bấm tiếp nào!', 800); break;
+    case 'strain': sound.play('strain'); fshout(e.p, 'Dây căng quá! Cá vùng thì dừng tay nhé', 1800); break;
+    case 'snap': sound.play('snap'); fshout(e.p, 'Ối, đứt dây! Cá vùng thì dừng tay nhé', 2000); kid(e.p) && kid(e.p).express('o', 'open', 1, 1.3); break;
+    case 'slack': fshout(e.p, camMode() ? 'Quay tay tiếp nào!' : 'Bấm OK tiếp nào!', 1200); break;
+    case 'assist': if (e.what !== 'reel') fshout(e.p, 'Để tớ giúp một tay nhé!', 1200); break;
+    case 'catch': {
+      sound.play('catch');
+      fcatch(e.p, e.fish);
+      const q = kid(e.p) && kid(e.p).root.position;
+      if (q) confetti.emit(e.fish.stars >= 4 ? 70 : 34, { x: q.x, y: 3.2, z: q.z + 0.6, spread: 1.6, speed: 4, up: 3, life: 2.2, size: 0.26, gravity: 4.5, drag: 1.3, colors: CONFETTI });
+      if (q) sparkle.emit(18, { x: q.x, y: 2.1, z: 1.3, spread: 0.6, speed: 3.2, up: 2, life: 0.8, size: 0.5, gravity: 2.5, colors: theme().sparkle });
+      break;
+    }
+    case 'guideDone':
+      app.fishSeen[app.mode] = true;
+      fbanner('clock', 'Giỏi lắm! Bắt đầu tính giờ!', 2800);
+      sound.play('go');
+      break;
+    case 'tick': sound.play('tick'); break;
+    case 'timeup': fbanner('clock', 'Hết giờ rồi!', 2400); sound.play('finish'); break;
+    case 'end':
+      app.fishRun = false;
+      app.fishEndT = 0.0001;
+      for (let i = 0; i < 4; i++) confetti.emit(40, { x: (Math.random() - 0.5) * 8, y: 6, z: 0, spread: 5, speed: 5, up: 3, life: 2.6, size: 0.32, gravity: 4, drag: 1.2, colors: CONFETTI });
+      break;
+    default: break;
+  }
+}
+
+const NOINP = { present: true, up: false, aim: 0, cast: null, hook: false, reel: 0, hand: 1, lift: null, pow: null };
+function updateFishScene(dt, now) {
+  const F = app.fish;
+  if (!F) return;
+  const n = F.n, useCam = camMode(), duo = n === 2;
+  const here = activeCtls().every((c) => c.present);
+  // camera luôn đặt đúng chỗ (kể cả lúc chuẩn bị, tạm dừng)
+  const sway = Math.sin(app.time * 0.22) * 0.25;
+  if (duo) { cam.position.set(sway, 4.6, 7.2); cam.lookAt(0, 0.3, -6); setFov(58); }
+  else { cam.position.set(1.75 + sway, 3.5, 5.2); cam.lookAt(-0.3, 0.3, -6.5); setFov(55); }
+  // tự tạm dừng khi không thấy bé hoặc mất điện thoại
+  if (app.screen === 'fish' && app.fishRun && useCam && !app.pauseReason) {
+    const lost = app.mode === 'phone' && (!host.connected || now - app.lastCtlAt > 2500);
+    if (lost) pauseRace('phone');
+    else if (!here) { app.absentT += dt; if (app.absentT > 1.8) pauseRace('absent'); }
+    else app.absentT = 0;
+  }
+  if (app.pauseReason) {
+    if (app.pauseReason !== 'manual') {
+      const okNow = here && (app.mode !== 'phone' || (host.connected && now - app.lastCtlAt < 1000));
+      app.backT = okNow ? app.backT + dt : 0;
+      if (app.backT > 0.8) resumeRace();
+    }
+    return;
+  }
+  if (app.screen === 'prep') updatePrep(dt);
+  const live = app.fishRun && app.screen === 'fish';
+  const inputs = [];
+  for (let i = 0; i < n; i++) inputs.push(live ? fishInput(i, dt) : NOINP);
+  if (live) {
+    for (const e of F.update(dt, inputs)) handleFishEvent(e);
+    // tiếng máy câu tạch tạch theo tốc độ quay
+    F.players.forEach((P, i) => {
+      if (P.phase !== 'fight' && P.phase !== 'wait') return;
+      const r = inputs[i].reel || 0;
+      app.reelTick[i] += dt * r * 16;
+      if (r > 0.12 && app.reelTick[i] >= 1) { app.reelTick[i] = 0; sound.play('reel'); }
+    });
+  }
+  if (app.fishEndT > 0) { app.fishEndT += dt; if (app.fishEndT > 1.6 && app.screen === 'fish') showFishResults(); }
+  const poses = fview.update(dt, app.time, inputs, cam);
+  app.kidChars.forEach((ch, i) => {
+    if (app.fishEndT > 0) { ch.animate(dt, { mode: 'cheer' }); return; }
+    ch.animate(dt, { mode: 'pose', pose: poses[i] });
+  });
+  if (app.screen === 'fish') updateFishHUD(inputs, dt);
+}
+
+function showFishResults() {
+  const F = app.fish, P = F.players, duo = F.n === 2;
+  const total = P.reduce((a, p) => a + p.count, 0), junk = P.reduce((a, p) => a + p.junk, 0);
+  $('res-medal').innerHTML = ICONS.fish;
+  $('res-medal').style.background = '#3db4f2';
+  const bestOf = (p) => (p.best ? `${p.best.name} ${p.best.cm} cm` : 'chưa có');
+  if (duo) {
+    const b = P.map((p) => (p.best ? p.best.cm : 0));
+    $('res-title').textContent = total ? `Hai bé câu được ${total} con cá!` : 'Hai bé đã câu hết giờ!';
+    $('res-sub').textContent = b[0] || b[1] ? `Con to nhất: ${bestOf(P[b[0] >= b[1] ? 0 : 1])} (${PNAME[b[0] >= b[1] ? 0 : 1].toLowerCase()})` + (junk ? ` · nhặt ${junk} món rác giúp hồ sạch` : '') : 'Lần sau thử vung tay mạnh hơn để quăng ra xa nhé!';
+    $('res-stats').innerHTML = tileD('star', P[0].stars, 'sao của bé trái') + tileD('star', P[1].stars, 'sao của bé phải') + tileD('fish', total, 'con cá');
+  } else {
+    const p = P[0];
+    const kinds = new Set(p.list.filter((c) => !c.junk).map((c) => c.id)).size;
+    $('res-title').textContent = p.count >= 6 ? 'Bé câu cá siêu quá!' : p.count >= 3 ? 'Bé câu giỏi quá!' : p.count ? 'Bé đã câu được cá rồi!' : 'Hết giờ rồi!';
+    $('res-sub').textContent = p.count ? `Con to nhất: ${bestOf(p)}` + (junk ? ` · nhặt ${junk} món rác giúp hồ sạch` : '') + (kinds > 1 ? ` · ${kinds} loài khác nhau` : '') : 'Lần sau giơ tay cao rồi vung thật mạnh để quăng câu nhé!';
+    $('res-stats').innerHTML = tileD('star', p.stars, 'ngôi sao') + tileD('fish', p.count, 'con cá') + tileD('ruler', p.best ? p.best.cm + ' cm' : '—', 'con to nhất');
+  }
+  $('res-list').innerHTML = P.map((p, i) => {
+    const def = app.chars[app.charSel[i]];
+    const who = def.name + (duo ? ' (' + PNAME[i].toLowerCase() + ')' : ' (bé)');
+    const names = duo ? '' : [...new Set(p.list.map((c) => c.name))].slice(0, 4).join(', ');
+    return `<li class="me p${i}"><span class="pl">${ICONS.fish}</span><span class="av">${avatarSVG(def)}</span>${esc(who)}<small>${p.count} con · ${p.stars} sao${names ? ' · ' + esc(names) : ''}</small></li>`;
+  }).join('');
+  $('res-list').hidden = false;
+  $('res-music').hidden = true;
+  app.scene = 'fishEnd';
+  fview.clear();
+  for (const ch of app.kidChars) ch.setFacing('camera');
+  go('results', { focus: '[data-act=again]' });
+}
+
+function updateFishEnd(dt) {
+  const wide = innerWidth / innerHeight > 1.34;
+  const fx = wide ? 3.0 : 0;
+  cam.position.set(fx, 1.9, 6.6);
+  cam.lookAt(fx, 1.2, -1);
+  setFov(56);
+  for (const ch of app.kidChars) ch.animate(dt, { mode: 'cheer' });
+  if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 7, y: 6, z: 0, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
+}
+
 // ================= Màn Tập động tác =================
 // Bạn thú làm mẫu từng động tác (kèm hình que mẫu), nhân vật của bé bắt chước bé, máy chấm từng động tác;
 // tập xong (hoặc bỏ qua) thì sang chọn màn chơi. Chơi bằng bàn phím: chỉ hiện bảng phím.
@@ -2469,7 +2880,7 @@ function updateCharsScene(dt) {
 let poseLabel = '';
 function updatePoseBox() {
   if (!document.body.classList.contains('posebox')) return;
-  const vis = ['race', 'dance', 'prep', 'pause'].includes(app.screen);
+  const vis = ['race', 'dance', 'fish', 'prep', 'pause'].includes(app.screen);
   const n = nPlayers();
   if (app.mode === 'local' && (vis || app.screen === 'camera') && app.ptsDirty) {
     if (app.screen === 'camera') drawFrame($('cam-cv'), true);
@@ -2515,7 +2926,7 @@ function frame(now) {
   pollLocal(now);
   updatePoseBox();
   // con trỏ bàn tay trong menu: bé nào giơ tay thì bé đó chọn
-  const pointer = camMode() && !['race', 'dance', 'loading', 'prep', 'tut'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
+  const pointer = camMode() && !['race', 'dance', 'fish', 'loading', 'prep', 'tut'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
   if (pointer) ui.updateHand(pointer.cursor, dt); else ui.hideHand();
   if (app.scene === 'lineup') updateLineup(dt);
   else if (app.scene === 'chars') updateCharsScene(dt);
@@ -2523,6 +2934,8 @@ function frame(now) {
   else if (app.scene === 'podium') updatePodium(dt);
   else if (app.scene === 'dance') updateDanceScene(dt, now);
   else if (app.scene === 'danceEnd') updateDanceEnd(dt);
+  else if (app.scene === 'fish') updateFishScene(dt, now);
+  else if (app.scene === 'fishEnd') updateFishEnd(dt);
   else if (app.scene === 'tut') updateTutScene(dt);
   // lấp lánh bay lên quanh sân khấu
   if (theme().ambient === 'sparkle' && Math.random() < dt * 5) {
@@ -2542,7 +2955,7 @@ function frame(now) {
   T.frames++;
   if (!T.skipRender) renderer.render(world.scene, cam);
   // tự giảm độ phân giải nếu máy yếu (chế độ Tự động)
-  if (settings.quality === 'auto' && ((app.scene === 'race' && app.screen === 'race') || (app.scene === 'dance' && app.screen === 'dance'))) {
+  if (settings.quality === 'auto' && ((app.scene === 'race' && app.screen === 'race') || (app.scene === 'dance' && app.screen === 'dance') || (app.scene === 'fish' && app.screen === 'fish'))) {
     fpsAcc += dt; fpsN++;
     if (fpsAcc > 2.5) {
       const fps = fpsN / fpsAcc;
@@ -2588,6 +3001,6 @@ Object.assign(T, {
   finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
   renderer, cam, stage, charObj, CHARACTERS,
   danceSeek(b) { if (app.dance) { app.danceT = b * app.dance.spb; sound.danceResync(); } },
-  startTut, TUT_STEPS, sound,
+  startTut, TUT_STEPS, sound, fview, arms,
 });
-Object.defineProperties(T, { zombies: { get: () => app.zombies }, quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut } });
+Object.defineProperties(T, { zombies: { get: () => app.zombies }, quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut }, fish: { get: () => app.fish } });
