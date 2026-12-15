@@ -83,8 +83,19 @@ export const THEMES = {
     puff: { colors: [0xffffff, 0xd9f7ff], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0x9fe8ff],
     physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'pond', ambient: null,
   },
+  // Đồi Golf: sân golf thu nhỏ giữa đồi cỏ buổi sáng — không có đường đua, mỗi hố dựng riêng (golfview.js)
+  golf: {
+    id: 'golf', name: 'Đồi Golf', twist: 'Chụm tay như cầm gậy, vung thật để đánh bóng vào lỗ!', flat: true, golf: true,
+    sky: [0x3c9bf5, 0x9fd9ff, 0xfff3d6], fog: [0xe4f5ff, 90, 300],
+    light: { hemi: [0xfffbea, 0x8fd08a, 0.55, 2.1], sun: [0xfff2cf, 2.2, 1.9], kick: [0xbfe9ff, 0.6], rim: [0xfff6e0, 0.5], env: [0x7cc4ff, 0xfff3ea, 0x8fd08a, 0.45] },
+    skyFx: { mode: 0, sun: [-0.42, 0.34, -0.84], sunCol: 0xfff0b0, glow: 1.0 },
+    lanes: ['#ffa9c4', '#ffdf85', '#9fe6cb'], curb: [0x3d8bfd, 0xffffff], arch: RAINBOW, foot: 0xffffff,
+    star: [0xffd23f, 0xd98a00], banner: ['#2f9e57', '#ff8a5c'], balloons: RAINBOW,
+    puff: { colors: [0xffffff, 0xeaffea], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0xa8f0a0],
+    physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'golf', ambient: null,
+  },
 };
-export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish'];
+export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf'];
 const DANCE_BPM = 112;
 
 export function canvasTex(w, h, draw, repeat = true) {
@@ -109,6 +120,15 @@ function blotch(c, w, h, x, y, r, rgb, a) {
 }
 
 export const GROUND = {
+  // cỏ dài quanh sân golf: xanh đậm hơn đường cỏ ngắn, có đốm và ngọn cỏ
+  golf(c, w, h) {
+    c.fillStyle = '#6cc25a'; c.fillRect(0, 0, w, h);
+    const R = rng(23);
+    for (let i = 0; i < 70; i++) blotch(c, w, h, R() * w, R() * h, 30 + R() * 70, R() < 0.5 ? '92,176,78' : '132,214,108', 0.5);
+    for (let i = 0; i < 300; i++) blotch(c, w, h, R() * w, R() * h, 3 + R() * 6, R() < 0.5 ? '84,168,70' : '160,228,128', 0.55);
+    const fl = ['255,255,255', '255,241,166', '255,214,232'];
+    for (let i = 0; i < 26; i++) blotch(c, w, h, R() * w, R() * h, 4, fl[i % fl.length], 0.85);
+  },
   // đáy hồ: cát xanh ngọc, có đốm rêu và sỏi (nhìn xuyên qua mặt nước)
   fish(c, w, h) {
     c.fillStyle = '#2f93b3'; c.fillRect(0, 0, w, h);
@@ -278,6 +298,23 @@ function hills(c, w, h, f, base, stops, rim) {
   }
 }
 const BACKDROPS = {
+  golf: [
+    { r: 380, y: 10, h: 120, draw(c, w, h) { // dãy núi xanh lam phía xa
+      const f = ridge(71, [[3, 22], [6, 12], [13, 6], [23, 3]]);
+      hills(c, w, h, (u) => f(u) + Math.max(0, Math.sin(u * Math.PI * 6 + 1)) * 12, 118, [[0, '#e2ecff'], [0.2, '#afc8f2'], [0.5, '#a2c8ea'], [0.8, '#d8f0e6'], [1, '#e4f5ff']], 'rgba(255,255,255,.5)');
+    } },
+    { r: 330, y: 5, h: 100, draw(c, w, h) { // đồi cỏ tròn, hàng cây xa
+      const f = ridge(72, [[3, 14], [8, 8], [15, 3]]);
+      const R = rng(73);
+      for (let i = 0; i < 110; i++) {
+        const u = R(), x = u * w, y = h - (104 + f(u)) + 5, r = 4 + R() * 7;
+        c.fillStyle = ['#5fbf68', '#49ad62', '#78cf6e', '#8ad87a'][i % 4];
+        c.fillRect(x - 1, y - r * 1.6, 2, r * 1.6);
+        c.beginPath(); c.arc(x, y - r * 1.9, r, 0, 7); c.fill();
+      }
+      hills(c, w, h, f, 104, [[0, '#a4e68e'], [0.25, '#8fdc7c'], [0.7, '#cdf0c2'], [1, '#e4f5ff']], 'rgba(255,255,255,.45)');
+    } },
+  ],
   fish: [
     { r: 380, y: 10, h: 120, draw(c, w, h) { // dãy núi xanh lam phía xa
       const f = ridge(61, [[3, 24], [7, 13], [13, 6], [23, 3]]);
@@ -599,7 +636,7 @@ export class World {
     this.music = { live: false, beat: 0, kick: 0, level: 0.7, freeze: false };
     this._ground();
     if (theme.stage || theme.flat) {
-      this.ground.position.y = -0.6;
+      this.ground.position.y = theme.golf ? -0.02 : -0.6;
       this.trackMeshes = [];
       this.curb = null;
     } else {
@@ -1675,6 +1712,30 @@ export class World {
 
   // ---------------- Hồ Câu Cá ----------------
   _scenery_fish() { buildPond(this, { canvasTex, GROUND, causticsTexture }); }
+
+  // Đồi Golf: chỉ có mây trên trời; sân của từng hố do golfview.js dựng
+  _scenery_golf() {
+    const cmat = this.own(makeSoft(W, { vc: true, emissive: 0xfff6f0, emissiveIntensity: 0.42, fog: false, rimK: 0.4, rough: 1, flatWorld: true }));
+    const puff = this.own(shade(lumpy(27, 2, 0.1), 0.72, 1, 0.7));
+    const C = rng(97);
+    for (let i = 0; i < 12; i++) {
+      const c = new THREE.Group();
+      const n = 3 + Math.floor(C() * 3);
+      for (let k = 0; k < n; k++) {
+        const m = new THREE.Mesh(puff, cmat);
+        m.position.set((k - n / 2) * 5.6 + C() * 2.5, C() * 2.4, C() * 2.5);
+        m.scale.setScalar(4.2 + C() * 3.4);
+        m.scale.y *= 0.72;
+        m.rotation.y = C() * 6;
+        c.add(m);
+      }
+      const a = (i / 12) * Math.PI * 2 + C() * 0.3;
+      c.position.set(Math.sin(a) * (180 + C() * 80), 48 + C() * 35, -Math.cos(a) * (180 + C() * 80));
+      c.userData.speed = 0.5 + C() * 0.7;
+      this.decor.add(c);
+    }
+    this.anim.push((dt) => { for (const c of this.decor.children) { c.position.x += (c.userData.speed || 0) * dt; if (c.position.x > 320) c.position.x = -320; } });
+  }
 
   _arches() {
     const r = this.halfW + 2.6;

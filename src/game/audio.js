@@ -42,6 +42,14 @@ const SONGS = {
     bass: [43, 40, 36, 38, 43, 40, 45, 38],
     lead: 'sine', leadVol: 0.12, drums: false,
   },
+  // Đồi Golf: nhún nhảy, vui tươi như buổi sáng trên đồi cỏ (Đô trưởng)
+  golf: {
+    bpm: 100,
+    melody: [67, 0, 72, 0, 76, 74, 72, 0, 69, 0, 72, 0, 77, 76, 74, 0, 71, 0, 74, 0, 79, 77, 76, 0, 72, 74, 76, 79, 77, 0, 0, 0,
+      76, 0, 79, 0, 84, 81, 79, 0, 77, 0, 81, 0, 79, 77, 76, 0, 74, 0, 77, 76, 74, 72, 71, 0, 72, 0, 67, 0, 72, 0, 0, 0],
+    bass: [48, 45, 41, 43, 48, 45, 43, 48],
+    lead: 'triangle', leadVol: 0.11, drums: false,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -193,6 +201,17 @@ export class Sound {
       case 'snap': this.tone(1200, 0.08, { type: 'square', vol: 0.14, slide: -900 }); this.tone(300, 0.3, { type: 'triangle', vol: 0.12, slide: -160, delay: 0.08 }); break;
       case 'catch': [72, 76, 79, 84, 88].forEach((m, i) => this.tone(mtof(m), 0.22, { type: 'triangle', vol: 0.18, delay: i * 0.07 })); this.noise(0.3, { vol: 0.12, freq: 1300, q: 0.6 }); break;
       case 'tick': this.tone(990, 0.07, { type: 'square', vol: 0.08 }); break;
+      // --- Đồi Golf ---
+      case 'whack': // gậy chạm bóng "cạch" rồi bóng vút đi
+        this.noise(0.05, { vol: 0.3, freq: 3400, q: 1.6 });
+        this.tone(1150, 0.08, { type: 'triangle', vol: 0.22, slide: -520 });
+        this.noise(0.4, { vol: 0.06, freq: 2300, q: 0.8, delay: 0.05 });
+        break;
+      case 'tap': this.tone(1450, 0.05, { type: 'sine', vol: 0.2, slide: -320 }); this.noise(0.03, { vol: 0.12, freq: 4200, q: 2 }); break; // gạt bóng "cốc"
+      case 'thud': this.tone(190, 0.12, { vol: 0.16, slide: -70 }); this.noise(0.07, { vol: 0.05, freq: 700, q: 0.7 }); break;
+      case 'sandhit': this.noise(0.28, { vol: 0.16, freq: 900, q: 0.5 }); break;
+      case 'lip': this.tone(980, 0.05, { type: 'triangle', vol: 0.16 }); this.tone(760, 0.06, { type: 'triangle', vol: 0.14, delay: 0.07 }); break;
+      case 'cup': [0, 0.09, 0.16].forEach((d, i) => this.tone(720 - i * 130, 0.07, { type: 'triangle', vol: 0.2, delay: d })); break; // bóng rơi lộc cộc vào lỗ
       case 'zgroan': // zombie rên "ư…" khe khẽ, nghe ngộ nghĩnh
         this.tone(170, 0.7, { type: 'sawtooth', vol: 0.045, slide: -55, attack: 0.12 });
         this.tone(255, 0.7, { type: 'triangle', vol: 0.05, slide: -70, attack: 0.12 });
