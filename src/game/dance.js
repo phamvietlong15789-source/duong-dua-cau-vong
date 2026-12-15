@@ -18,19 +18,29 @@ export const MOVES = {
 };
 const POOL = ['up', 'left', 'right', 'squat', 'jump', 'stomp'];
 const CYCLES = { short: 2, medium: 4, long: 6 };
+const TARGET_SEC = { short: 60, medium: 110, long: 160 }; // độ dài mong muốn khi nhảy theo bài của bé
 export const SLOT = 4; // số phách cho mỗi động tác mẫu
 const FREEZE_GRACE = 2; // phách đầu khi nhạc dừng: cho bé kịp dừng lại
 
 // Dựng lịch bài nhảy (đơn vị: phách)
-export function buildShow(lengthKey, seed) {
+// music: { bpm, beats } khi nhảy theo bài của bé — nhịp theo bài, số vòng theo độ dài lượt và độ dài bài
+// (mỗi vòng ~40 phách có nhạc + một lần đứng im; nhạc dừng lúc đứng im nên không tốn bài)
+export function buildShow(lengthKey, seed, music = null) {
   const R = rng(seed);
+  let bpm = BPM, cycleN = CYCLES[lengthKey] || CYCLES.short;
+  if (music) {
+    bpm = music.bpm;
+    const spb = 60 / bpm;
+    const byTime = Math.round(((TARGET_SEC[lengthKey] || TARGET_SEC.short) / spb - 20) / 46);
+    const bySong = Math.floor((music.beats - 22) / 40); // bài quá ngắn: vẫn 1 vòng, bài phát lại từ đầu
+    cycleN = Math.max(1, Math.min(8, byTime, bySong));
+  }
   const secs = [];
   let b = 0;
   const add = (type, beats, extra) => { secs.push({ type, b0: b, b1: b + beats, ...(extra || {}) }); b += beats; };
   add('intro', 8);
   let last = null;
-  const cycles = CYCLES[lengthKey] || CYCLES.short;
-  for (let c = 0; c < cycles; c++) {
+  for (let c = 0; c < cycleN; c++) {
     add('free', 8, { after: c === 0 ? 'intro' : 'follow' });
     add('freeze', 5 + Math.floor(R() * 3));
     add('free', 8, { after: 'freeze' });
@@ -49,7 +59,7 @@ export function buildShow(lengthKey, seed) {
   }
   add('free', 8, { after: 'follow', finale: true });
   add('pose', 4);
-  return { bpm: BPM, beats: b, secs };
+  return { bpm, beats: b, secs, music: !!music };
 }
 
 const blankP = () => ({
@@ -58,9 +68,9 @@ const blankP = () => ({
 });
 
 export class Dance {
-  constructor({ players = 1, length = 'short', seed = 1 }) {
+  constructor({ players = 1, length = 'short', seed = 1, music = null }) {
     this.n = players;
-    this.show = buildShow(length, seed);
+    this.show = buildShow(length, seed, music);
     this.spb = 60 / this.show.bpm;
     this.t = 0;
     this.beat = 0;

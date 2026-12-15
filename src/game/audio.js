@@ -42,9 +42,26 @@ const SONGS = {
   },
 };
 
+// Các đoạn phát bài liền mạch (bỏ qua các lần đứng im), kèm số phách nhạc đã dùng trước mỗi đoạn
+function songRuns(show) {
+  const runs = [];
+  let m = 0, cur = null;
+  for (const s of show.secs) {
+    if (s.type === 'freeze') { cur = null; continue; }
+    if (cur && cur.b1 === s.b0) cur.b1 = s.b1;
+    else { cur = { b0: s.b0, b1: s.b1, m0: m, fade: null }; runs.push(cur); }
+    if (s.type === 'pose') cur.fade = s.b0;
+    m += s.b1 - s.b0;
+  }
+  return runs;
+}
+
 export class Sound {
   constructor() {
     this.ctx = null; this.sfxOn = true; this.musicOn = true; this.song = null; this.timer = null; this.noiseBuf = null;
+    this.songSrcs = []; // các đoạn bài nhạc của bé đang phát / đã hẹn giờ phát
+    this.songLog = [];
+    this.prev = null; // nghe thử nhịp
   }
 
   unlock() {
@@ -206,11 +223,17 @@ export class Sound {
   }
 
   // ---------------- Nhạc màn nhảy: lập lịch theo phách của bài (đồng bộ với luật chấm điểm) ----------------
-  startDance(show) {
+  // song (tuỳ chọn): bài nhạc của bé { buffer, t0, loopBeats, vol } — phát bài thay cho nhạc của game
+  startDance(show, song = null) {
     this.stopMusic();
-    this.dance = { show, anchor: null, step: 0 };
+    this.stopPreview();
+    this._songStop(0.02);
+    this.songLog = [];
+    this.dance = { show, anchor: null, step: 0, song: song ? { ...song, runs: songRuns(show), next: 0 } : null };
   }
-  stopDance() { this.dance = null; }
+  stopDance() { this._songStop(0.12); this.dance = null; }
+  // tạm dừng màn nhảy: tắt ngay bài của bé (nhạc của game tự im vì không lập lịch thêm)
+  danceHold() { this._songStop(0.06); if (this.dance) this.dance.anchor = null; }
   get audioRunning() { return !!this.ctx && this.ctx.state === 'running'; }
   // Thời gian bài theo đồng hồ âm thanh (chính xác hơn đồng hồ khung hình) — null nếu chưa có âm thanh
   danceClock() {
@@ -224,12 +247,125 @@ export class Sound {
     if (!d || !this.audioRunning) return;
     const c = this.ctx, spb = 60 / d.show.bpm, sd = spb / 2;
     const want = c.currentTime - songT;
-    if (d.anchor == null || Math.abs(want - d.anchor) > 0.08) { d.anchor = want + 0.03; d.step = Math.max(0, Math.ceil(songT / sd)); }
+    if (d.anchor == null || Math.abs(want - d.anchor) > 0.08) {
+      d.anchor = want + 0.03; d.step = Math.max(0, Math.ceil(songT / sd));
+      if (d.song) { this._songStop(0.03); d.song.next = 0; }
+    }
+    if (d.song && this.musicOn) this._songTick(d, songT);
     while (d.step * sd < songT + 0.3) {
       const at = d.anchor + d.step * sd;
-      if (at >= c.currentTime - 0.01 && this.musicOn) this._danceStep(d.show, d.step, at, sd);
+      if (at >= c.currentTime - 0.01 && this.musicOn) (d.song ? this._songDeco : this._danceStep).call(this, d.show, d.step, at, sd);
       d.step++;
     }
+  }
+
+  // ---- Bài nhạc của bé: phát từng đoạn liền mạch giữa các lần đứng im, đúng theo lưới phách ----
+  _songTick(d, songT) {
+    const S = d.song, spb = 60 / d.show.bpm;
+    for (let k = S.next; k < S.runs.length; k++) {
+      const r = S.runs[k];
+      if (r.b0 * spb > songT + 0.6) break;
+      S.next = k + 1;
+      const to = r.b1 * spb;
+      if (to <= songT + 0.05) continue; // đoạn đã qua
+      this._songPlay(S, r, Math.max(r.b0 * spb, songT + 0.04), to, spb, d.anchor);
+    }
+  }
+  _songPlay(S, r, from, to, spb, anchor) {
+    const c = this.ctx;
+    const loop = Math.max(1, S.loopBeats) * spb; // bài ngắn hơn lượt nhảy: phát lại từ phách đầu
+    let pos = r.m0 * spb + (from - r.b0 * spb), at = anchor + from, left = to - from;
+    const fadeAt = r.fade != null ? anchor + r.fade * spb : null; // đoạn cuối (tạo dáng): nhỏ dần
+    while (left > 0.02) {
+      const p = pos % loop;
+      if (loop - p < 0.01) { pos += loop - p; continue; } // đúng chỗ phát lại từ đầu
+      const chunk = Math.min(left, loop - p);
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = S.buffer;
+      src.connect(g); g.connect(this.music);
+      const end = at + chunk;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(S.vol, at + 0.025);
+      if (fadeAt != null && fadeAt < end) {
+        g.gain.setValueAtTime(S.vol, Math.max(at + 0.03, fadeAt));
+        g.gain.linearRampToValueAtTime(0.0001, end);
+      } else {
+        g.gain.setValueAtTime(S.vol, Math.max(at + 0.03, end - 0.07));
+        g.gain.linearRampToValueAtTime(0.0001, end);
+      }
+      const late = Math.max(0, c.currentTime - at); // hẹn giờ trễ (máy chậm): bắt đầu ngay, nhảy tới đúng chỗ
+      src.start(at + late, S.t0 + p + late, Math.max(0.01, chunk - late) + 0.03);
+      this.songLog.push({ at: at + late, off: S.t0 + p + late, anchor }); // để kiểm tra khớp phách (giữ 40 lần gần nhất)
+      if (this.songLog.length > 40) this.songLog.shift();
+      const item = { src, g };
+      src.onended = () => { const i = this.songSrcs.indexOf(item); if (i >= 0) this.songSrcs.splice(i, 1); };
+      this.songSrcs.push(item);
+      pos += chunk; at += chunk; left -= chunk;
+    }
+  }
+  _songStop(fade = 0.05) {
+    if (!this.ctx) { this.songSrcs = []; return; }
+    const now = this.ctx.currentTime;
+    for (const { src, g } of this.songSrcs) {
+      try {
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(g.gain.value, now);
+        g.gain.linearRampToValueAtTime(0.0001, now + fade);
+        src.stop(now + fade + 0.02);
+      } catch (e) { /* đoạn chưa bắt đầu hoặc đã dừng */ }
+    }
+    this.songSrcs = [];
+  }
+  // tiếng điểm xuyết khi nhảy theo bài của bé: tích tắc lúc đứng im, chuông đổi động tác, đếm 3-2-1, "ta-da"
+  _songDeco(show, step, at, sd) {
+    const beat = step / 2, off = step % 2 === 1;
+    const s = show.secs.find((x) => beat >= x.b0 && beat < x.b1);
+    if (!s || off) return;
+    const lb = beat - s.b0, o = this.music, dl = Math.max(0, at - this.ctx.currentTime);
+    const T = (m, dur, type, vol) => this.tone(mtof(m), dur, { type, vol, delay: dl, out: o, attack: 0.008 });
+    if (s.type === 'freeze') { if (lb >= 1) this.tone(1250, 0.05, { type: 'triangle', vol: 0.07, delay: dl, out: o }); return; }
+    if (s.type === 'follow' && Math.round(lb) % 4 === 0) { T(88, 0.18, 'triangle', 0.12); T(91, 0.22, 'triangle', 0.1); return; }
+    if (s.type === 'pose' && lb === 3) for (const k of [0, 4, 7, 12]) T(72 + k, sd * 5, 'triangle', 0.08);
+  }
+
+  // ---- Nghe thử nhịp: phát bài từ một phách, kèm tiếng "tích" mỗi phách (phách đầu ô nhịp cao hơn) ----
+  // grid: { t0, period }; trả về hàm đổi giờ âm thanh → thời gian trong bài
+  previewSong(buffer, grid, { from = grid.t0, vol = 0.8, ticks = true } = {}) {
+    this.stopPreview();
+    if (!this.ctx) return null;
+    const c = this.ctx, at = c.currentTime + 0.08;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buffer; src.connect(g); g.connect(this.music);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.05);
+    src.start(at, from);
+    const P = { src, g, at, from, grid: { ...grid }, ticks, next: 0, timer: null };
+    P.tick = () => {
+      if (this.prev !== P) return;
+      const songNow = P.from + (c.currentTime - P.at);
+      if (songNow > buffer.duration + 0.5) { clearInterval(P.timer); return; }
+      const { t0, period } = P.grid;
+      let k = Math.max(P.next, Math.ceil((songNow - t0) / period));
+      for (; t0 + k * period < songNow + 0.35; k++) {
+        const t = t0 + k * period, when = P.at + (t - P.from);
+        if (P.ticks && when >= c.currentTime - 0.005) this.tone(((k % 4) + 4) % 4 === 0 ? 1760 : 1320, 0.05, { type: 'square', vol: 0.06, delay: when - c.currentTime, out: this.sfx });
+      }
+      P.next = k;
+    };
+    P.timer = setInterval(P.tick, 60);
+    P.tick();
+    this.prev = P;
+    const lat = (c.outputLatency || c.baseLatency || 0);
+    return () => P.from + (c.currentTime - P.at) - lat; // thời gian bài đang nghe thấy
+  }
+  // đổi lưới phách khi đang nghe thử (nhanh gấp đôi / chậm một nửa / lệch nửa phách / gõ nhịp)
+  previewGrid(grid) { if (this.prev) { this.prev.grid = { ...grid }; this.prev.next = 0; } }
+  previewTicks(on) { if (this.prev) this.prev.ticks = on; }
+  stopPreview() {
+    const P = this.prev;
+    if (!P) return;
+    this.prev = null;
+    clearInterval(P.timer);
+    try { const now = this.ctx.currentTime; P.g.gain.cancelScheduledValues(now); P.g.gain.setValueAtTime(P.g.gain.value, now); P.g.gain.linearRampToValueAtTime(0.0001, now + 0.08); P.src.stop(now + 0.1); } catch (e) { /* đã dừng */ }
   }
   // tạm dừng / chơi tiếp: neo lại đồng hồ ở lần gọi danceTick sau
   danceResync() { if (this.dance) this.dance.anchor = null; }
