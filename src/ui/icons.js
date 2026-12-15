@@ -6,6 +6,8 @@ const head = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="currentColor" st
 
 export const ICONS = {
   fish: S('<path d="M3 12c3.2-4.6 9-5.6 13 0-4 5.6-9.8 4.6-13 0z"/><path d="M16 12l5-3.6v7.2z"/><circle cx="7.6" cy="11" r=".9" fill="currentColor" stroke="none"/>'),
+  golf: S('<path d="M7 3.2l9.6 13.4"/><path d="M15.2 15.6l3.6-1.4 1.2 2.6-4.6 1.4z" fill="currentColor"/><circle cx="6.6" cy="18.4" r="2.6" fill="currentColor" stroke="none"/>'),
+  flag: S('<path d="M6 21V3.5"/><path d="M6 4l11 3.6L6 11.2z" fill="currentColor"/><ellipse cx="9.5" cy="20.6" rx="5.5" ry="1.4"/>'),
   ruler: S('<rect x="2.5" y="8" width="19" height="8" rx="1.6"/><path d="M6.5 8v3M10 8v4M13.5 8v3M17 8v4"/>'),
   play: S('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
   camera: S('<rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 7l1.6-2.5h3.8L15.5 7"/>'),
