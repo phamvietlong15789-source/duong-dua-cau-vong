@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { LANES, LANE_W, TRACK_W, RAINBOW } from './world.js';
 import { FULL } from './race.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { soft, gloss, matte, glow, glass, basic, makeSoft, bendMaterial, shade, lumpy, starGeometry, blobTexture, shadowize, hi } from './materials.js';
+import { soft, gloss, matte, glow, glass, basic, makeSoft, bendMaterial, shade, lumpy, merged, starGeometry, blobTexture, shadowize, hi } from './materials.js';
 import { Glows } from './fx.js';
 
 const BOX_COLORS = [0xff8fb8, 0x8fc9ff, 0xffd86b, 0xb8a2ff, 0x8fe3b0];
@@ -28,6 +28,11 @@ const SKINS = {
     log: { body: 0x6b5bb5, cap: 0x7df9ff, deco: 0x7df9ff, shape: 'crystal' },
     bar: { post: ['#ffffff', '#7a6cff'], rail: ['#ff9ed8', '#7df9ff'], knob: 0x7df9ff, flags: [0x7df9ff, 0xff9ed8, 0xfff38a], flag: 'orb' },
     box: 'rock', pad: ['#5a4bd1', '#9b7bff', '#ff9ed8', '#7df9ff'],
+  },
+  zombie: {
+    log: { body: 0x8a5a3c, cap: 0xffb347, deco: 0xff8c1a, shape: 'ball' },
+    bar: { post: ['#ffffff', '#7b4fd8'], rail: ['#ff8c1a', '#4a3a7a'], knob: 0xffb347, flags: [0xff8c1a, 0xb98cff, 0x7ad86a], flag: 'orb' },
+    box: 'pumpkin', pad: ['#7b4fd8', '#b98cff', '#ff8c1a', '#ffd23f'],
   },
 };
 
@@ -306,6 +311,30 @@ export class RaceView {
       add(this.geo('chLock', () => new THREE.SphereGeometry(0.15, 14, 10)), gold, 0, 0.98, 0.68);
       return g;
     }
+    if (kind === 'pumpkin') { // bí ngô khổng lồ cười toe
+      const pb = this.geo('pk', () => {
+        const s = new THREE.SphereGeometry(1, hi() ? 30 : 18, hi() ? 20 : 12);
+        const pa = s.attributes.position, v = new THREE.Vector3();
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const a = Math.atan2(v.z, v.x); const k = 1 - 0.08 * Math.pow(Math.abs(Math.cos(a * 4)), 3); pa.setXYZ(i, v.x * k, v.y, v.z * k); }
+        s.computeVertexNormals();
+        return shade(s, 0.68, 1.05);
+      });
+      const body2 = add(pb, soft(0xff8c1a, { vc: true, rough: 0.42 }), 0, 0.95, 0);
+      body2.scale.set(1.08, 0.9, 0.98);
+      const st = add(this.geo('pkS', () => new THREE.CylinderGeometry(0.1, 0.15, 0.42, 8)), matte(0x5a8a3a), 0.05, 1.92, 0);
+      st.rotation.z = -0.25;
+      const lf = add(this.geo('pkL', () => shade(lumpy(63, 2, 0.14), 0.7)), soft(0x6fb84a, { vc: true, rough: 0.7 }), 0.28, 1.86, 0.05);
+      lf.scale.set(0.3, 0.08, 0.2);
+      const fm = glow(0xffe28a, 1.2);
+      for (const sx of [-1, 1]) {
+        const e = add(this.geo('pkE', () => { const c = new THREE.ConeGeometry(0.2, 0.26, 3); c.rotateX(Math.PI / 2); return c; }), fm, sx * 0.36, 1.12, 0.9);
+        e.rotation.z = Math.PI;
+      }
+      const m = add(this.geo('pkM', () => { const c = new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18, 1, false, Math.PI / 2, Math.PI); c.rotateX(Math.PI / 2); return c; }), fm, 0, 0.82, 0.93);
+      m.scale.set(1, 0.7, 1);
+      add(this.geo('pkT', () => new THREE.BoxGeometry(0.14, 0.12, 0.06)), soft(0xff8c1a, { rough: 0.42 }), -0.1, 0.78, 0.97);
+      return g;
+    }
     if (kind === 'rock') {
       const r = add(this.geo('rk', () => shade(lumpy(62, hi() ? 3 : 2, 0.16), 0.58, 1.05)), matte(0xa797e2, { vc: true, rimK: 1.3 }), 0, 0.86, 0);
       r.scale.set(0.98, 0.88, 0.84);
@@ -391,6 +420,7 @@ export class RaceView {
     const sb = w.makeBanner('XUẤT PHÁT', Math.min(full - 0.6, 6.4 + (race.tracks - 1) * 3), th.banner[0]);
     sb.position.set(0, 5.1, -0.4);
     start.add(sb);
+    this.banners = [sb];
     this.static.add(shadowize(start));
     this.start = start;
 
@@ -408,9 +438,10 @@ export class RaceView {
     strip.userData.noCast = true;
     fin.add(strip);
     fin.add(w.makeArch(half + 3.0));
-    const fb = w.makeBanner('VỀ ĐÍCH', 6.4 + (race.tracks - 1) * 2, th.banner[1]);
+    const fb = w.makeBanner(th.chase ? 'NHÀ AN TOÀN' : 'VỀ ĐÍCH', 6.4 + (race.tracks - 1) * 2, th.banner[1]);
     fb.position.set(0, half + 2.5, 0.2);
     fin.add(fb);
+    this.banners.push(fb);
     // chùm bóng bay / bong bóng / đèn sao hai bên
     const bg = this.geo('balloon', () => new THREE.SphereGeometry(0.5, 22, 16));
     for (const s of [-1, 1]) {
@@ -421,6 +452,35 @@ export class RaceView {
         b.position.set(s * (half + 4 + (i % 2) * 0.8), 2.4 + i * 0.55, (i - 2) * 0.5);
         fin.add(b);
       }
+    }
+    // Trốn Zombie: cổng gỗ hai cánh mở sẵn, bé chạy qua là đóng lại, zombie đứng ngoài
+    this.gate = null;
+    if (th.chase) {
+      const doorMat = matte(0x9a6a4a, { rimK: 1 }), bandMat = gloss(0xffb347, { rough: 0.3 });
+      const doors = [-1, 1].map((sd) => {
+        const hinge = new THREE.Group();
+        hinge.position.set(sd * half, 0, 0.6);
+        // cánh cổng là hàng rào cọc thấp (cao ~1 m) để vẫn thấy zombie nhảy múa phía sau
+        const n = Math.max(4, Math.round(half / 0.42));
+        const pk = this.geo('gPick' + n, () => {
+          const parts = [];
+          for (let k = 0; k < n; k++) {
+            const x = (k + 0.5) / n - 0.5;
+            parts.push([new THREE.BoxGeometry(0.26, 0.86, 0.12), [x * half, 0.43, 0]], [new THREE.ConeGeometry(0.19, 0.26, 4), [x * half, 0.99, 0], 1, [0, Math.PI / 4, 0]]);
+          }
+          const g = merged(parts);
+          for (const [p] of parts) p.dispose();
+          return g;
+        });
+        const d = new THREE.Mesh(pk, doorMat);
+        d.position.set(-sd * half / 2, 0, 0);
+        hinge.add(d);
+        for (const y of [0.28, 0.7]) { const b = new THREE.Mesh(this.geo('doorB' + half.toFixed(1), () => new RoundedBoxGeometry(half * 0.96, 0.13, 0.2, 2, 0.04)), bandMat); b.position.set(-sd * half / 2, y, 0.08); hinge.add(b); }
+        hinge.rotation.y = sd * 1.45; // mở toang
+        fin.add(hinge);
+        return hinge;
+      });
+      this.gate = { doors, t: -1 };
     }
     this.static.add(shadowize(fin));
     this.finish = fin;
@@ -440,6 +500,14 @@ export class RaceView {
 
   update(dt, race, time) {
     for (const k in this.pools) this.used[k] = 0;
+    if (this.gate) { // đóng cổng khi tất cả các bé đã về đích
+      const G = this.gate;
+      if (G.t < 0 && race.allPlayersFinished) G.t = 0;
+      if (G.t >= 0) G.t += dt;
+      const k = G.t < 0 ? 0 : Math.min(1, G.t / 0.7);
+      const e = 1 - Math.pow(1 - k, 3);
+      G.doors.forEach((h, i) => { h.rotation.y = (i ? 1 : -1) * 1.45 * (1 - e); });
+    }
     const tx = this.world.trackX;
     const ds = race.players.map((p) => p.d);
     const dMin = Math.min(...ds), dMax = Math.max(...ds);

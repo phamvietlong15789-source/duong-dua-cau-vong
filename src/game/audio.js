@@ -26,6 +26,14 @@ const SONGS = {
     bass: [45, 41, 48, 43],
     lead: 'sine', leadVol: 0.13, drums: true,
   },
+  // Trốn Zombie: nhạc rón rén tinh nghịch (Mi thứ, có nốt luyến chromatic)
+  zombie: {
+    bpm: 132,
+    melody: [64, 0, 67, 0, 71, 70, 69, 0, 64, 0, 67, 0, 71, 72, 71, 0, 76, 0, 74, 0, 72, 71, 69, 67, 66, 0, 71, 0, 64, 0, 0, 0,
+      64, 64, 67, 69, 71, 0, 71, 0, 72, 71, 69, 67, 69, 0, 0, 0, 76, 75, 74, 73, 72, 71, 70, 69, 67, 0, 71, 0, 64, 0, 76, 0],
+    bass: [40, 40, 36, 35, 40, 45, 36, 35],
+    lead: 'square', leadVol: 0.065, drums: true,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -142,6 +150,12 @@ export class Sound {
       case 'yay': [72, 76, 79, 84].forEach((m, i) => this.tone(mtof(m), 0.2, { type: 'triangle', vol: 0.17, delay: i * 0.07 })); break;
       case 'oops': this.tone(520, 0.22, { type: 'triangle', vol: 0.12, slide: -260 }); this.tone(390, 0.26, { type: 'triangle', vol: 0.1, slide: -200, delay: 0.14 }); break;
       case 'flash': this.noise(0.35, { vol: 0.12, freq: 5000, q: 0.6 }); this.tone(1760, 0.3, { type: 'sine', vol: 0.08 }); break;
+      case 'zgroan': // zombie rên "ư…" khe khẽ, nghe ngộ nghĩnh
+        this.tone(170, 0.7, { type: 'sawtooth', vol: 0.045, slide: -55, attack: 0.12 });
+        this.tone(255, 0.7, { type: 'triangle', vol: 0.05, slide: -70, attack: 0.12 });
+        break;
+      case 'zgrab': this.tone(620, 0.14, { type: 'square', vol: 0.09, slide: -280 }); this.tone(330, 0.22, { type: 'triangle', vol: 0.14, slide: -120, delay: 0.1 }); break;
+      case 'ztrip': this.tone(980, 0.5, { type: 'sine', vol: 0.1, slide: -760, delay: 0.25 }); this.noise(0.18, { vol: 0.12, freq: 600, q: 0.8, delay: 0.7 }); break;
       default: break;
     }
   }

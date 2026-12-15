@@ -50,7 +50,7 @@ let shadowMat = null;
 
 // Một phần thân: bản sao hình khối, tô màu theo đỉnh (sáng dần lên trên), đặt vị trí / xoay / co giãn
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-function P(geo, hex, pos, scale, rot, lo = 0.8, top = 1.03) {
+export function P(geo, hex, pos, scale, rot, lo = 0.8, top = 1.03) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
   g.computeBoundingBox();
@@ -68,7 +68,7 @@ function P(geo, hex, pos, scale, rot, lo = 0.8, top = 1.03) {
   g.applyMatrix4(_m.compose(_p, _q, _s));
   return g;
 }
-const bake = (parts) => { const g = mergeGeometries(parts, false); for (const p of parts) p.dispose(); return g; };
+export const bake = (parts) => { const g = mergeGeometries(parts, false); for (const p of parts) p.dispose(); return g; };
 
 // "Dán" một hình phẳng (đang nằm ở z = 0) lên bề mặt elip tâm c, bán trục r; giữ độ lệch z ban đầu làm lớp
 function conform(g, c, r, eps) {
@@ -486,7 +486,7 @@ export class Character {
       mouth = 'open';
       if (st.slide) { ll = -1.35; rl = -1.2; axL = axR = 0.7; by = -0.3; bx = -0.95; azL = azR = 0.4; }
       else if (st.air) { ll = -1.0; rl = -0.3; axL = axR = -0.5; azL = azR = 1.9; bx = 0.08; mouth = 'wide'; }
-      else { ll = s * 0.95 * amp; rl = -ll; axL = -s * 0.85 * amp; axR = -axL; by = Math.abs(s) * 0.07 * amp; bx = 0.13 * amp; hx = -0.1 * amp; }
+      else { ll = s * 0.95 * amp; rl = -ll; axL = -s * 0.85 * amp; axR = -axL; by = Math.abs(s) * 0.07 * amp; bx = 0.13 * amp + (st.slope || 0) * 0.2; hx = -0.1 * amp - (st.slope || 0) * 0.12; }
     } else if (mode === 'cheer') {
       const c = Math.sin(this.time * 9);
       by = Math.max(0, c) * 0.32;
