@@ -5,7 +5,8 @@ import { World, LANES, TRACK_W, THEMES, THEME_IDS } from './game/world.js';
 import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
 import { Race, CHASE } from './game/race.js';
 import { Zombie, ZOMBIE_LOOKS, zombieSVG } from './game/zombies.js';
-import { Dance, MOVES } from './game/dance.js';
+import { Dance, MOVES, LEVELS } from './game/dance.js';
+import { poseFlags, keyFlags, keyHint, moveIcon } from './game/dancemoves.js';
 import { Fishing, promptOf, POND } from './game/fishing.js';
 import { FishView } from './game/fishview.js';
 import { ArmGestures, blankArm } from './motion/arms.js';
@@ -35,7 +36,7 @@ const PNAME = ['Bé trái', 'Bé phải'];
 const CONFETTI = [0xff5c5c, 0xffa53d, 0xffd93d, 0x5fd068, 0x3d8bfd, 0x9b5de5];
 
 // ---------------- Cài đặt ----------------
-const DEFAULTS = { length: 'short', diff: 'easy', sens: 'normal', tutorial: '1', music: '1', sfx: '1', quality: 'auto', world: 'rainbow', players: '1', danceSong: 'game' };
+const DEFAULTS = { length: 'short', diff: 'easy', sens: 'normal', tutorial: '1', music: '1', sfx: '1', quality: 'auto', world: 'rainbow', players: '1', danceSong: 'game', danceLevel: 'easy' };
 const settings = Object.assign({}, DEFAULTS, storage.get('ddcv.settings', {}));
 if (!THEMES[settings.world]) settings.world = 'rainbow';
 const saveSettings = () => storage.set('ddcv.settings', settings);
@@ -115,7 +116,7 @@ const app = {
   songs: [], songBuf: null, beatChk: null, songBusy: false, rx: null, delArm: null, delT: 0, // nhạc của bé (Sân Khấu Nhảy)
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
-const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false });
+const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false, recent: {} });
 const keys = [newKeys(), newKeys()];
 const camMode = () => app.mode === 'local' || app.mode === 'phone';
 const duoKeys = () => app.mode === 'keys' && nPlayers() === 2;
@@ -847,6 +848,7 @@ function setSetting(key, v) {
   syncSettingsUI();
   if (key === 'sens') { for (const t of trackers) t.setSensitivity(v); for (const a of arms) a.setSensitivity(v); host.send({ t: 'sens', v }); }
   if (key === 'music') { sound.setMusic(v === '1'); }
+  if (key === 'danceLevel') levelTip();
   if (key === 'sfx') sound.setSfx(v === '1');
   if (key === 'quality') {
     quality = qualityLevel();
@@ -1623,10 +1625,19 @@ function musicStatus(text, busy = false) {
     : 'Thêm file nhạc MP3, M4A hoặc WAV có sẵn trên máy (hoặc kéo thả vào đây). Bài nhạc chỉ lưu trên máy này, không gửi đi đâu.');
   el.classList.toggle('busy', !!busy);
 }
+const LEVEL_TIP = {
+  easy: '6 động tác cơ bản, mỗi động tác 4 phách — hợp với bé nhỏ',
+  normal: 'Thêm 9 động tác tay chân, mỗi động tác chỉ 2 phách, có báo trước động tác kế tiếp',
+  hard: 'Có động tác GHÉP (làm hai động tác cùng lúc) và đoạn “nhớ bài” — cho bé lớn và người lớn',
+};
+function levelTip() { $('mlevel-tip').textContent = LEVEL_TIP[settings.danceLevel] || ''; }
 async function gotoMusic(focusId) {
   const from = app.screen;
   await renderSongs();
   if (app.screen !== from) return; // trong lúc mở danh sách bài, người chơi đã sang màn hình khác
+  if (!LEVELS[settings.danceLevel]) settings.danceLevel = 'easy';
+  syncSettingsUI();
+  levelTip();
   go('music', { focus: '#music-go' });
   musicStatus(app.songBusy ? $('music-tip').textContent : '', app.songBusy);
   const on = document.querySelector('#song-list .song.on');
@@ -1902,7 +1913,7 @@ function setupDance() {
   const n = nPlayers();
   const sb = currentSong();
   app.danceSong = sb;
-  app.dance = new Dance({ players: n, length: settings.length, seed: (Math.random() * 1e9) | 0, music: sb ? { bpm: 60 / sb.meta.period, beats: songBeats(sb.meta, sb.dur) } : null });
+  app.dance = new Dance({ players: n, length: settings.length, seed: (Math.random() * 1e9) | 0, music: sb ? { bpm: 60 / sb.meta.period, beats: songBeats(sb.meta, sb.dur) } : null, level: settings.danceLevel });
   app.danceRun = false;
   app.danceT = 0;
   app.danceEndT = 0;
@@ -1950,6 +1961,7 @@ function startDanceShow() {
 function danceKey(i, k) {
   const K = keys[i];
   K.act = Math.min(1.6, K.act + 0.5);
+  K.recent[k === 'boost' ? 'ok' : k] = app.time; // mức Vừa / Khó: động tác tay chân = bấm 2 phím gần như cùng lúc
   if (k === 'left' || k === 'right') { K.leanDir = k === 'left' ? -1 : 1; K.leanT = 0.7; }
   else if (k === 'up') K.jumpQ = true;
   else if (k === 'down') K.squatT = 0.8;
@@ -1964,12 +1976,12 @@ function danceInput(i, dt) {
     const jumped = K.jumpQ;
     K.jumpQ = false;
     const lean = K.leanT > 0 ? K.leanDir : 0;
-    return { present: true, run: Math.min(1, K.act), laneX: lean, lane: lean, crouch: K.squatT > 0, handsUp: K.upT > 0, air: false, jumped, still: K.act < 0.12 };
+    return { present: true, run: Math.min(1, K.act), laneX: lean, lane: lean, crouch: K.squatT > 0, handsUp: K.upT > 0, air: false, jumped, still: K.act < 0.12, flags: keyFlags(K.recent, app.time) };
   }
   let jumped = false, raised = false;
   if (c.jumpSeq !== app.lastJump[i]) { jumped = c.jumpSeq > app.lastJump[i]; app.lastJump[i] = c.jumpSeq; }
   if (c.boostSeq !== app.lastBoost[i]) { raised = c.boostSeq > app.lastBoost[i]; app.lastBoost[i] = c.boostSeq; }
-  return { present: c.present, run: c.run, laneX: c.laneX, lane: c.lane, crouch: c.crouch, handsUp: c.handsUp, air: c.air, jumped, raised };
+  return { present: c.present, run: c.run, laneX: c.laneX, lane: c.lane, crouch: c.crouch, handsUp: c.handsUp, air: c.air, jumped, raised, flags: app.dance && app.dance.level !== 'easy' ? poseFlags(app.pts[i]) : null };
 }
 
 // góc giơ tay (sang ngang/lên cao) của bé từ hình que: [tay bên trái màn hình, tay bên phải màn hình]
@@ -2009,16 +2021,39 @@ function dshout(i, t, ms = 1100) {
   clearTimeout(dbt['s' + i]);
   dbt['s' + i] = setTimeout(() => el.classList.remove('on'), ms);
 }
-function moveCard(move) {
+const moveSvg = (m) => (MOVES[m].icon ? ICONS[MOVES[m].icon] : moveIcon(m));
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// lời nhắc phím cho (các) động tác khi chơi bằng bàn phím / remote
+function moveKeys(moves) {
+  if (moves.length === 1 && KEYHINT[moves[0]]) return (duoKeys() ? KEYHINT2 : KEYHINT)[moves[0]];
+  return duoKeys() ? 'Bé trái: ' + keyHint(moves, true).slice(4) + ' · Bé phải: ' + keyHint(moves).slice(4) : keyHint(moves);
+}
+// thẻ động tác: moves = 1 động tác, hoặc 2 động tác ghép; next = động tác kế tiếp (mức Vừa / Khó)
+function moveCard(moves, next) {
   const el = $('movecard');
-  if (!move) { el.classList.remove('on', 'ok'); return; }
-  const M = MOVES[move];
-  $('mc-ic').innerHTML = ICONS[M.icon];
-  $('mc-t').textContent = M.t;
-  $('mc-sub').textContent = camMode() ? M.sub : (duoKeys() ? KEYHINT2 : KEYHINT)[move];
-  el.classList.remove('ok');
+  if (!moves) { el.classList.remove('on', 'ok', 'combo', 'hasnext', 'memo', 'onbeat'); return; }
+  if (typeof moves === 'string') moves = [moves];
+  const combo = moves.length > 1;
+  $('mc-ic').innerHTML = moveSvg(moves[0]);
+  $('mc-ic2').innerHTML = combo ? moveSvg(moves[1]) : '';
+  $('mc-t').textContent = combo ? cap1(MOVES[moves[0]].short) + ' + ' + MOVES[moves[1]].short + '!' : MOVES[moves[0]].t;
+  $('mc-sub').textContent = camMode() ? (combo ? 'Làm cả hai động tác cùng một lúc' : MOVES[moves[0]].sub) : moveKeys(moves);
+  $('mc-next').innerHTML = next ? next.map((m) => `<i>${moveSvg(m)}</i>`).join('+') : '';
+  el.classList.remove('ok', 'memo', 'onbeat');
+  el.classList.toggle('combo', combo);
+  el.classList.toggle('hasnext', !!next);
   el.classList.add('on');
 }
+// thẻ của đoạn "nhớ bài": các ô tròn lần lượt hiện động tác mẫu (lúc xem), rồi thành dấu ? (lúc bé làm lại)
+function memoCard(title, sub, cells) {
+  const el = $('movecard');
+  $('mc-t').textContent = title;
+  $('mc-sub').textContent = sub;
+  $('mc-memo').innerHTML = cells.map((c) => `<i class="${c.cls || ''}">${c.move ? moveSvg(c.move) : c.text || ''}</i>`).join('');
+  el.classList.remove('ok', 'combo', 'hasnext', 'onbeat');
+  el.classList.add('on', 'memo');
+}
+const LEG_MOVES = ['kneeL', 'kneeR', 'kickL', 'kickR', 'bow'], ALL_NEW = ['armL', 'armR', 'tee', 'clap', ...LEG_MOVES];
 const dhud = [{}, {}];
 function setupDanceHUD() {
   const D = app.dance;
@@ -2032,6 +2067,8 @@ function setupDanceHUD() {
   bigD('');
   document.body.classList.remove('freeze');
   for (const el of $('beatbar').children) el.classList.remove('on');
+  $('dlevel').textContent = D.level === 'easy' ? '' : 'Mức ' + LEVELS[D.level];
+  app.memoUI = null;
   updateDanceHUD();
 }
 function updateDanceHUD() {
@@ -2050,7 +2087,7 @@ function updateDanceHUD() {
   bar.classList.toggle('off', D.freezing);
   const bi = D.freezing || !app.danceRun ? -1 : ((Math.floor(D.beat) % 4) + 4) % 4;
   [...bar.children].forEach((el, k) => el.classList.toggle('on', k === bi && D.beat - Math.floor(D.beat) < 0.45));
-  if (D.move) $('mc-bar').style.width = Math.round((1 - D.slotProg) * 100) + '%';
+  if (D.curSlot || D.memoPhase) $('mc-bar').style.width = Math.round((1 - D.slotProg) * 100) + '%';
 }
 
 function handleDanceEvent(e) {
@@ -2061,10 +2098,16 @@ function handleDanceEvent(e) {
     case 'section': {
       const s = e.s;
       document.body.classList.toggle('freeze', s.type === 'freeze');
-      if (s.type !== 'follow') moveCard(null);
+      if (s.type !== 'follow' && !(app.memoUI && app.memoUI.reveal)) moveCard(null);
+      if (s.type === 'memo') { // nhớ bài: xem bạn thú làm mẫu
+        app.memoUI = { memo: s.memo, got: [0, 0], shown: 0 };
+        memoCard('Nhớ bài nhé!', 'Nhìn kỹ bạn thú làm ' + s.memo.length + ' động tác', s.memo.map(() => ({ text: '' })));
+        dbanner('star', 'Nhìn kỹ rồi nhớ nhé!', 2200);
+      }
       if (s.type === 'intro') dbanner('music', app.danceSong ? 'Sẵn sàng nhảy bài “' + app.danceSong.meta.name.slice(0, 28) + '”!' : 'Sẵn sàng nhảy nào!', 3000);
       else if (s.type === 'free') {
         if (s.after === 'intro') { bigD('NHẢY!', 800); sound.play('go'); }
+        if (s.after === 'memo') moveCard(null);
         dbanner('music', s.finale ? 'Nhảy hết mình nào!' : s.after === 'freeze' ? 'Nhảy tiếp nào!' : 'Nhảy tự do theo nhạc!');
       } else if (s.type === 'freeze') {
         sound.play('freeze');
@@ -2075,7 +2118,50 @@ function handleDanceEvent(e) {
       break;
     }
     case 'count': bigD(String(e.n), 450); sound.play('count'); break;
-    case 'move': moveCard(e.move); break;
+    case 'move': moveCard(e.moves, D.level === 'easy' ? null : e.next); break;
+    case 'memoShow': {
+      const U = app.memoUI;
+      if (!U) break;
+      U.shown = e.k + 1;
+      memoCard(`Động tác ${e.k + 1}: ${MOVES[e.move].short}`, 'Nhìn kỹ rồi nhớ nhé!', U.memo.map((m, k) => (k <= e.k ? { move: m, cls: k === e.k ? 'on' : '' } : { text: '' })));
+      break;
+    }
+    case 'memoRecall': {
+      const U = app.memoUI;
+      if (!U) break;
+      sound.play('go');
+      bigD('ĐẾN LƯỢT BÉ!', 900);
+      memoCard('Làm lại đúng thứ tự!', camMode() ? 'Không có hình nhắc đâu — bé nhớ lại nhé' : 'Bấm phím của từng động tác theo đúng thứ tự', U.memo.map((m, k) => ({ text: '?', cls: k === 0 ? 'on' : '' })));
+      break;
+    }
+    case 'memoOk': {
+      const U = app.memoUI;
+      sound.play('good');
+      burst(e.p, 14, CONFETTI);
+      if (!U) break;
+      U.got[e.p] = e.k + 1;
+      const best = Math.max(U.got[0], U.got[1]); // 2 bé: ô hiện ra khi một bé làm được
+      memoCard('Làm lại đúng thứ tự!', `Đúng ${best}/${U.memo.length} rồi!`, U.memo.map((m, k) => (k < best ? { move: m, cls: 'ok' } : { text: '?', cls: k === best ? 'on' : '' })));
+      break;
+    }
+    case 'memoAll':
+      sound.play('yay');
+      dshout(e.p, pick(['Trí nhớ siêu quá!', 'Nhớ hết luôn!', 'Thuộc bài rồi!']), 1500);
+      burst(e.p, 30, CONFETTI);
+      app.kidChars[e.p] && app.kidChars[e.p].express('wide', 'happy', 0, 1.4);
+      break;
+    case 'memoEnd': {
+      const U = app.memoUI;
+      if (U && e.n < e.of) { // chưa nhớ hết: cho xem lại đáp án một chút
+        if (!U.reveal && Math.max(U.got[0], U.got[1]) < e.of) {
+          U.reveal = true; // hiện đáp án thêm 2 giây rồi mới cất thẻ
+          memoCard('Bài là thế này nhé', 'Lần sau nhớ kỹ hơn nào!', U.memo.map((m) => ({ move: m })));
+          setTimeout(() => { U.reveal = false; if (app.memoUI === U && $('movecard').classList.contains('memo')) moveCard(null); }, 2000);
+        }
+        dshout(e.p, e.n ? `Nhớ được ${e.n}/${e.of}!` : 'Lần sau nhé!', 1200);
+      }
+      break;
+    }
     case 'star': burst(e.p, 3, theme().sparkle); break;
     case 'streak':
       sound.play('good');
@@ -2083,11 +2169,11 @@ function handleDanceEvent(e) {
       burst(e.p, 18, CONFETTI);
       break;
     case 'moveOk':
-      sound.play('yay');
-      dshout(e.p, pick(PRAISE));
-      burst(e.p, 20, CONFETTI);
+      sound.play(e.onBeat ? 'yay' : 'good');
+      dshout(e.p, e.onBeat ? pick(['Đúng nhịp!', 'Chuẩn nhịp luôn!', 'Nhanh quá!']) : e.combo ? pick(['Ghép đẹp quá!', 'Hai động tác luôn!']) : pick(PRAISE));
+      burst(e.p, e.combo ? 30 : 20, CONFETTI);
       app.kidChars[e.p] && app.kidChars[e.p].express('wide', 'happy', 0, 0.9);
-      if (D.players.every((P) => P.slotOk)) $('movecard').classList.add('ok');
+      if (D.players.every((P) => P.slotOk) && D.slotMoves && D.slotMoves.join() === e.moves.join()) { $('movecard').classList.add('ok'); if (e.onBeat) $('movecard').classList.add('onbeat'); }
       break;
     case 'moveMiss': dshout(e.p, pick(['Lần sau nhé!', 'Cố lên nào!']), 900); break;
     case 'freezeOk':
@@ -2166,17 +2252,20 @@ function updateDanceScene(dt, now) {
     ch.animate(dt, {
       mode: 'dance', beat: fb, energy: fz ? clamp(c.run * 1.4, 0, 1) : clamp(Math.max(c.run, P.energy * 0.75), 0.15, 1),
       armL: aL, armR: aR, lean: c.laneX, squat: c.crouch ? 1 : 0, handsUp: c.handsUp, air: fx.hop > 0.05, happy: P.happyT > 0,
+      moves: c.flags ? (useCam ? LEG_MOVES : ALL_NEW).filter((m) => c.flags[m]) : null, // chân (và tay khi chơi bàn phím) làm theo bé
     });
   });
   // bạn thú làm mẫu: nhảy theo nhạc, làm động tác mẫu, đứng im khi nhạc dừng
   app.backChars.forEach((ch, i) => {
-    let move = null, y = 0;
-    if (live && D.sec && D.sec.type === 'follow') move = D.move;
-    if (live && D.sec && D.sec.type === 'pose') move = i ? 'up' : 'right';
-    if (move === 'jump') y = Math.max(0, Math.sin((beat - Math.floor(beat)) * Math.PI)) * 0.45;
+    let moves = null, y = 0;
+    if (live && D.sec && D.sec.type === 'follow') moves = D.slotMoves;
+    if (live && D.sec && D.sec.type === 'memo') moves = D.memoDemo ? [D.memoDemo] : null; // lúc bé làm lại thì bạn thú không nhắc
+    if (live && D.sec && D.sec.type === 'pose') moves = [i ? 'up' : 'right'];
+    if (moves && moves.includes('jump')) y = Math.max(0, Math.sin((beat - Math.floor(beat)) * Math.PI)) * 0.45;
     ch.root.position.y = y;
     if (!live) { ch.animate(dt, { mode: app.danceEndT > 0 ? 'clap' : 'idle' }); return; }
-    ch.animate(dt, { mode: 'dance', beat: beat + i * 0.5, energy: 1, move, air: y > 0.05, freeze: fz && beat - D.sec.b0 > 0.3 });
+    const recall = live && D.memoPhase === 'recall';
+    ch.animate(dt, { mode: 'dance', beat: beat + i * 0.5, energy: recall ? 0.25 : 1, moves, air: y > 0.05, freeze: fz && beat - D.sec.b0 > 0.3 });
   });
   // camera nhún nhẹ theo nhịp
   const duo = n === 2;
@@ -2195,7 +2284,7 @@ function showDanceResults() {
   $('res-medal').style.background = '#ffc93d';
   if (duo) {
     $('res-title').textContent = 'Hai bé nhảy giỏi quá!';
-    $('res-sub').textContent = 'Cả hai bé đều là ngôi sao sân khấu!';
+    $('res-sub').textContent = (D.level === 'easy' ? '' : 'Mức ' + LEVELS[D.level] + ' · ') + 'Cả hai bé đều là ngôi sao sân khấu!';
     $('res-stats').innerHTML = tileD('star', P[0].stars, 'sao của bé trái') + tileD('star', P[1].stars, 'sao của bé phải') + tileD('check', `${P[0].moves + P[1].moves}/${P[0].movesTotal + P[1].movesTotal}`, 'động tác đúng');
   } else {
     const p = P[0];
@@ -2204,8 +2293,10 @@ function showDanceResults() {
     const parts = [];
     if (p.movesTotal) parts.push(`làm theo đúng ${p.moves}/${p.movesTotal} động tác`);
     if (p.freezeTotal) parts.push(`đứng im giỏi ${p.freezeOk}/${p.freezeTotal} lần`);
-    $('res-sub').textContent = parts.length ? 'Bé ' + parts.join(', ') + '!' : 'Bé đã nhảy thật vui!';
-    $('res-stats').innerHTML = tileD('star', p.stars, 'ngôi sao') + tileD('hands', `${p.moves}/${p.movesTotal}`, 'động tác đúng') + tileD('stand', `${p.freezeOk}/${p.freezeTotal}`, 'lần đứng im');
+    if (p.memoTotal) parts.push(`nhớ trọn bài ${p.memoFull}/${p.memoTotal} lần`);
+    $('res-sub').textContent = (D.level === 'easy' ? '' : 'Mức ' + LEVELS[D.level] + ' · ') + (parts.length ? 'Bé ' + parts.join(', ') + '!' : 'Bé đã nhảy thật vui!');
+    $('res-stats').innerHTML = tileD('star', p.stars, 'ngôi sao') + tileD('hands', `${p.moves}/${p.movesTotal}`, 'động tác đúng')
+      + (D.level === 'easy' ? tileD('stand', `${p.freezeOk}/${p.freezeTotal}`, 'lần đứng im') : tileD('music', p.onBeat, 'lần đúng nhịp'));
   }
   $('res-list').innerHTML = P.map((p, i) => {
     const def = app.chars[app.charSel[i]];
