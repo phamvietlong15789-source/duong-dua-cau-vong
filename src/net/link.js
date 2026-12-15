@@ -3,6 +3,7 @@
 import Peer from 'peerjs';
 import { makeCode } from '../shared/util.js';
 import { encodeArm, decodeArm } from '../motion/arms.js';
+import { encodeSwing, decodeSwing } from '../motion/swing.js';
 
 export const PREFIX = 'ddcv-'; // "đường đua cầu vồng"
 const peerOpts = () => Object.assign({ debug: 1 }, self.DDCV_PEER || {});
@@ -16,6 +17,7 @@ export function encodeState(s, pts) {
   };
   if (s.cursor) m.k = [Math.round(s.cursor.x * 1000), Math.round(s.cursor.y * 1000)];
   if (s.arm) m.g = encodeArm(s.arm); // động tác tay (câu cá)
+  if (s.swing) m.w = encodeSwing(s.swing); // cú vung golf
   if (pts) {
     const q = [];
     for (const [x, y, v] of pts) q.push(Math.round(x * 1000), Math.round(y * 1000), v > 0.5 ? 1 : 0);
@@ -31,6 +33,7 @@ export function decodeState(m) {
     calibrated: !!m.cd, calibrating: !!m.cl, hint: m.h || 'ok', fullBody: !!m.f,
     cursor: m.k ? { x: m.k[0] / 1000, y: m.k[1] / 1000 } : null,
     arm: decodeArm(m.g),
+    swing: decodeSwing(m.w),
   };
 }
 
