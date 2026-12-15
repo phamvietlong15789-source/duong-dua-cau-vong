@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { soft, gloss, matte, glow, glass, basic, makeSoft, shade, ball, lumpy, merged, starGeometry, textTexture, blobTexture, shadowize, rim, clock, bend, hi } from './materials.js';
 import { Glows } from './fx.js';
 import { rng } from '../shared/util.js';
+import { buildPond } from './pond.js';
 
 export const LANE_W = 2.4;
 export const LANES = [-LANE_W, 0, LANE_W];
@@ -71,11 +72,22 @@ export const THEMES = {
     puff: { colors: [0xf0e6ff, 0xffe6d2], gravity: 0 }, sparkle: [0xffd23f, 0xffffff, 0xff8c1a, 0xb98cff],
     physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'zombie', ambient: 'sparkle',
   },
+  // Hồ Câu Cá: hồ nước trong giữa đồng cỏ buổi sáng — không có đường đua, bé đứng trên cầu gỗ
+  fish: {
+    id: 'fish', name: 'Hồ Câu Cá', twist: 'Vung tay quăng cần, phao chìm thì giật, quay tay kéo cá!', flat: true, fish: true,
+    sky: [0x3f9cf5, 0x9ad8ff, 0xfff0d0], fog: [0xe2f4ff, 70, 250],
+    light: { hemi: [0xfffbea, 0x8fd08a, 0.55, 2.1], sun: [0xfff2cf, 2.2, 1.9], kick: [0xbfe9ff, 0.6], rim: [0xfff6e0, 0.5], env: [0x7cc4ff, 0xfff3ea, 0x8fd08a, 0.45] },
+    skyFx: { mode: 0, sun: [0.38, 0.3, -0.87], sunCol: 0xfff0b0, glow: 1.0 },
+    lanes: ['#ffa9c4', '#ffdf85', '#9fe6cb'], curb: [0x3d8bfd, 0xffffff], arch: RAINBOW, foot: 0xffffff,
+    star: [0xffd23f, 0xd98a00], banner: ['#1c8ec9', '#ff8a5c'], balloons: RAINBOW,
+    puff: { colors: [0xffffff, 0xd9f7ff], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0x9fe8ff],
+    physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'pond', ambient: null,
+  },
 };
-export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie'];
+export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish'];
 const DANCE_BPM = 112;
 
-function canvasTex(w, h, draw, repeat = true) {
+export function canvasTex(w, h, draw, repeat = true) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   draw(cv.getContext('2d'), w, h);
@@ -96,7 +108,14 @@ function blotch(c, w, h, x, y, r, rgb, a) {
   }
 }
 
-const GROUND = {
+export const GROUND = {
+  // đáy hồ: cát xanh ngọc, có đốm rêu và sỏi (nhìn xuyên qua mặt nước)
+  fish(c, w, h) {
+    c.fillStyle = '#2f93b3'; c.fillRect(0, 0, w, h);
+    const R = rng(17);
+    for (let i = 0; i < 60; i++) blotch(c, w, h, R() * w, R() * h, 40 + R() * 80, R() < 0.5 ? '36,120,150' : '92,190,200', 0.5);
+    for (let i = 0; i < 90; i++) blotch(c, w, h, R() * w, R() * h, 5 + R() * 9, R() < 0.5 ? '226,214,170' : '60,150,120', 0.5);
+  },
   rainbow(c, w, h) {
     c.fillStyle = '#84d862'; c.fillRect(0, 0, w, h);
     const R = rng(5);
@@ -259,6 +278,23 @@ function hills(c, w, h, f, base, stops, rim) {
   }
 }
 const BACKDROPS = {
+  fish: [
+    { r: 380, y: 10, h: 120, draw(c, w, h) { // dãy núi xanh lam phía xa
+      const f = ridge(61, [[3, 24], [7, 13], [13, 6], [23, 3]]);
+      hills(c, w, h, (u) => f(u) + Math.max(0, Math.sin(u * Math.PI * 8)) * 14, 124, [[0, '#dfe9ff'], [0.2, '#aac4f2'], [0.5, '#9fc4ea'], [0.8, '#d6efe6'], [1, '#e2f4ff']], 'rgba(255,255,255,.5)');
+    } },
+    { r: 330, y: 5, h: 100, draw(c, w, h) { // đồi cây xanh
+      const f = ridge(62, [[4, 15], [9, 8], [17, 3]]);
+      const R = rng(63);
+      for (let i = 0; i < 90; i++) {
+        const u = R(), x = u * w, y = h - (112 + f(u)) + 5, r = 5 + R() * 7;
+        c.fillStyle = ['#5fbf68', '#49ad62', '#78cf6e', '#8ad87a'][i % 4];
+        c.fillRect(x - 1, y - r * 1.6, 2, r * 1.6);
+        c.beginPath(); c.arc(x, y - r * 1.9, r, 0, 7); c.fill();
+      }
+      hills(c, w, h, f, 112, [[0, '#9be388'], [0.25, '#84d576'], [0.7, '#c8eec0'], [1, '#e2f4ff']], 'rgba(255,255,255,.45)');
+    } },
+  ],
   rainbow: [
     { r: 380, y: 10, h: 120, draw(c, w, h) { // dãy núi xa phủ tuyết
       const f = ridge(31, [[3, 26], [7, 14], [13, 7], [23, 3]]);
@@ -425,7 +461,7 @@ void main(){ vec3 d = normalize(vP); vec3 c = mix(mid, top, smoothstep(0.0, 0.7,
   float sd = max(dot(d, sunDir), 0.0); c += sunCol * (pow(sd, 8.0) * 1.2 + pow(sd, 90.0) * 6.0); gl_FragColor = vec4(c, 1.0); }`;
 
 // đường vân sáng dưới đáy biển (caustics): mép các ô Voronoi, lặp liền mép
-function causticsTexture(size = 256, cells = 6, seed = 3) {
+export function causticsTexture(size = 256, cells = 6, seed = 3) {
   const R = rng(seed);
   const pts = [];
   for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) pts.push([(i + 0.15 + R() * 0.7) / cells, (j + 0.15 + R() * 0.7) / cells]);
@@ -562,7 +598,7 @@ export class World {
     this.own(this.glows);
     this.music = { live: false, beat: 0, kick: 0, level: 0.7, freeze: false };
     this._ground();
-    if (theme.stage) {
+    if (theme.stage || theme.flat) {
       this.ground.position.y = -0.6;
       this.trackMeshes = [];
       this.curb = null;
@@ -571,7 +607,7 @@ export class World {
       this._sprite();
     }
     this['_scenery_' + theme.id]();
-    if (!theme.stage) this._arches();
+    if (!theme.stage && !theme.flat) this._arches();
     this._backdrop(BACKDROPS[theme.id] || []);
     // bóng đổ: mọi vật đặc đều đổ và nhận bóng, trừ trời và vật ở rất xa
     this.decor.traverse((o) => { o.userData.noShadow = true; });
@@ -1636,6 +1672,9 @@ export class World {
       bigStar.material.emissiveIntensity = fz ? 0.3 : 0.6 + 0.5 * kick;
     });
   }
+
+  // ---------------- Hồ Câu Cá ----------------
+  _scenery_fish() { buildPond(this, { canvasTex, GROUND, causticsTexture }); }
 
   _arches() {
     const r = this.halfW + 2.6;

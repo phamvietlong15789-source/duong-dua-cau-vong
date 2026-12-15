@@ -451,7 +451,7 @@ export class Character {
     this.brows.position.y = damp(this.brows.position.y, 0.158 + brows * 0.035, 10, dt);
   }
 
-  // st: { mode: 'run'|'idle'|'cheer'|'clap'|'wave'|'dance', speed, air, slide, stumble, laneV, y, yaw,
+  // st: { mode: 'run'|'idle'|'cheer'|'clap'|'wave'|'dance'|'pose', speed, air, slide, stumble, laneV, y, yaw,
   //       (dance) beat, energy, armL, armR, lean, squat, handsUp, move, freeze, happy }
   animate(dt, st) {
     const mode = st.mode || 'idle';
@@ -513,6 +513,11 @@ export class Character {
       ({ by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mo } = this._dancePose(st));
       mouth = st.happy ? 'wide' : 'open'; eyes = st.happy ? 'happy' : 'open';
       k = 1.6; // động tác nhảy dứt khoát hơn
+    } else if (mode === 'pose') { // tư thế cho sẵn (câu cá…): st.pose = { by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mouth, eyes, k }
+      const q = st.pose || {};
+      by = q.by || 0; bx = q.bx || 0; bz = q.bz || 0; ll = q.ll || 0; rl = q.rl || 0; axL = q.axL || 0; axR = q.axR || 0;
+      azL = q.azL == null ? 0.1 : q.azL; azR = q.azR == null ? 0.1 : q.azR; hx = q.hx || 0; hz = q.hz || 0;
+      mouth = q.mouth || 'grin'; eyes = q.eyes || 'open'; k = q.k || 1.4;
     } else {
       by = Math.sin(this.time * 2.2) * 0.015;
       axL = Math.sin(this.time * 1.6) * 0.08;
@@ -587,6 +592,9 @@ export class Character {
       rz = Math.sin(this.time * 4) * 0.08;
     } else if (mode === 'clap') {
       rz = Math.sin(this.time * 7) * 0.07;
+    } else if (mode === 'pose') {
+      const q = st.pose || {};
+      by = q.by || 0; rz = q.bz || 0;
     } else if (mode === 'dance') {
       const ph = st.beat || 0, e = clamp(st.energy == null ? 1 : st.energy, 0, 1);
       const lean = st.move === 'left' ? -1 : st.move === 'right' ? 1 : (st.lean || 0);

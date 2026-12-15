@@ -34,6 +34,14 @@ const SONGS = {
     bass: [40, 40, 36, 35, 40, 45, 36, 35],
     lead: 'square', leadVol: 0.065, drums: true,
   },
+  // Hồ Câu Cá: thong thả, trong trẻo như buổi sáng bên hồ (Son trưởng ngũ cung)
+  pond: {
+    bpm: 92,
+    melody: [79, 0, 83, 0, 86, 0, 83, 0, 81, 0, 79, 0, 76, 0, 0, 0, 74, 0, 79, 0, 83, 0, 81, 0, 79, 0, 0, 0, 74, 0, 0, 0,
+      83, 0, 86, 0, 88, 0, 86, 0, 83, 0, 81, 0, 79, 0, 0, 0, 76, 0, 79, 0, 81, 0, 83, 0, 79, 0, 0, 0, 0, 0, 0, 0],
+    bass: [43, 40, 36, 38, 43, 40, 45, 38],
+    lead: 'sine', leadVol: 0.12, drums: false,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -167,6 +175,18 @@ export class Sound {
       case 'yay': [72, 76, 79, 84].forEach((m, i) => this.tone(mtof(m), 0.2, { type: 'triangle', vol: 0.17, delay: i * 0.07 })); break;
       case 'oops': this.tone(520, 0.22, { type: 'triangle', vol: 0.12, slide: -260 }); this.tone(390, 0.26, { type: 'triangle', vol: 0.1, slide: -200, delay: 0.14 }); break;
       case 'flash': this.noise(0.35, { vol: 0.12, freq: 5000, q: 0.6 }); this.tone(1760, 0.3, { type: 'sine', vol: 0.08 }); break;
+      // --- Hồ Câu Cá ---
+      case 'cast': this.noise(0.32, { vol: 0.16, freq: 2600, q: 1.2 }); this.tone(900, 0.28, { type: 'sine', vol: 0.06, slide: 900 }); break; // tiếng cần vút
+      case 'plop': this.tone(520, 0.16, { vol: 0.22, slide: -360 }); this.noise(0.14, { vol: 0.1, freq: 900, q: 0.8, delay: 0.03 }); break;
+      case 'nibble': this.tone(880, 0.07, { vol: 0.12 }); break;
+      case 'bite': [0, 0.13, 0.26].forEach((d) => { this.tone(1568, 0.2, { type: 'triangle', vol: 0.2, delay: d }); this.tone(2093, 0.16, { vol: 0.1, delay: d }); }); break; // chuông leng keng
+      case 'hooked': this.tone(392, 0.12, { type: 'triangle', vol: 0.2, slide: 400 }); this.noise(0.2, { vol: 0.14, freq: 1400, q: 0.7, delay: 0.05 }); break;
+      case 'reel': this.tone(1500 + Math.random() * 200, 0.025, { type: 'square', vol: 0.035 }); break; // tiếng máy câu tạch tạch
+      case 'splash': this.noise(0.3, { vol: 0.18, freq: 1100, q: 0.6 }); this.tone(300, 0.2, { vol: 0.12, slide: -160 }); break;
+      case 'strain': this.tone(210, 0.35, { type: 'sawtooth', vol: 0.07, slide: 160 }); break; // dây căng kêu ken két
+      case 'snap': this.tone(1200, 0.08, { type: 'square', vol: 0.14, slide: -900 }); this.tone(300, 0.3, { type: 'triangle', vol: 0.12, slide: -160, delay: 0.08 }); break;
+      case 'catch': [72, 76, 79, 84, 88].forEach((m, i) => this.tone(mtof(m), 0.22, { type: 'triangle', vol: 0.18, delay: i * 0.07 })); this.noise(0.3, { vol: 0.12, freq: 1300, q: 0.6 }); break;
+      case 'tick': this.tone(990, 0.07, { type: 'square', vol: 0.08 }); break;
       case 'zgroan': // zombie rên "ư…" khe khẽ, nghe ngộ nghĩnh
         this.tone(170, 0.7, { type: 'sawtooth', vol: 0.045, slide: -55, attack: 0.12 });
         this.tone(255, 0.7, { type: 'triangle', vol: 0.05, slide: -70, attack: 0.12 });
