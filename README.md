@@ -3,6 +3,7 @@
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
 - **5 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im) và **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp).
+- **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
 - **Tập động tác:** lần chơi đầu mỗi khi mở game, bạn thú làm mẫu từng động tác (kèm hình que mẫu cạnh hình que của bé), game chấm từng động tác rồi mới sang chọn màn chơi.
@@ -88,6 +89,24 @@ Không bao giờ bị trừ điểm. Hai bé cùng nhảy được, mỗi bé c�
 **Bàn phím / remote ở màn nhảy:** ◀ ▶ nghiêng · ▲ bật nhảy · ▼ ngồi xuống · OK (Enter) giơ hai tay · bấm liên tục nhiều phím = dậm chân · Back (Esc) tạm dừng. Hai bé: bé trái dùng **A D W S E**, bé phải dùng phím mũi tên và Enter.
 
 Màn nhảy cần **nhạc**: nếu “Nhạc nền” đang tắt trong Cài đặt, game vẫn chạy theo nhịp nhưng không có tiếng.
+
+### Nhảy theo bài nhạc của bé
+
+Chọn thẻ **Sân Khấu Nhảy** là tới màn hình **Chọn nhạc để nhảy**: “Nhạc của game” và các bài bạn đã thêm. Game nhớ bài chọn lần trước; ở màn kết quả có nút **Đổi bài nhạc**.
+
+1. **Thêm bài:** bấm **Thêm bài nhạc** rồi chọn file **MP3, M4A hoặc WAV** có sẵn trên máy (tối đa 30 MB, 20 bài). Trên Mac có thể kéo thả file nhạc vào cửa sổ game. Trên iPhone, chọn file trong ứng dụng **Tệp**.
+2. **Game tự bắt nhịp** (số nhịp mỗi phút và phách đầu tiên), rồi mở bảng **Nghe thử nhịp**: bài phát kèm tiếng “tích” mỗi phách và 4 chấm sáng theo phách (chấm tím là phách đầu ô nhịp).
+3. Tiếng “tích” khớp nhạc thì bấm **Khớp rồi**. Chưa khớp thì:
+   - **Nhanh gấp đôi / Chậm một nửa** khi “tích” nhanh hoặc chậm gấp đôi nhạc;
+   - **Lệch nửa phách** khi “tích” rơi vào giữa hai tiếng trống;
+   - **Gõ theo nhịp**: bấm nút **Gõ** (hoặc phím OK, phím cách) đúng theo nhạc 8 lần trở lên rồi bấm **Xong**, game lấy nhịp theo bạn gõ.
+4. Mỗi bài chỉ cần làm một lần. Muốn nghe lại / chỉnh lại: bấm nút ▶ cạnh tên bài. Xoá bài: bấm nút thùng rác **2 lần**.
+
+Khi nhảy theo bài của bé, luật chơi giữ nguyên: nhảy tự do được sao theo phách của bài, làm theo bạn thú, “đứng im” thì **bài tạm dừng** rồi phát tiếp đúng chỗ. Bài nhanh (từ 144 nhịp/phút) thì nhảy theo nửa nhịp cho bé dễ theo. Mỗi lượt dài theo “Độ dài mỗi lượt” nhưng không dài hơn bài; bài rất ngắn thì phát lại từ đầu.
+
+- **Trên Android TV:** TV không chọn được file. Dùng chế độ **Điện thoại làm camera**, trên điện thoại bấm **Gửi bài nhạc** → chọn bài → TV tự mở bảng Nghe thử nhịp; bấm OK trên điện thoại để lưu. Gửi khi TV đang ở menu (không gửi lúc đang chơi).
+- **Bài nhạc chỉ lưu trên máy đó** (trong trình duyệt / app TV), không gửi lên mạng hay lên GitHub. Máy khác muốn dùng thì thêm lại. Xoá dữ liệu trình duyệt thì mất các bài đã thêm.
+- **Nguồn nhạc:** dùng file nhạc bạn có quyền dùng (bài đã mua, tải từ nơi cho phép, nhạc miễn phí bản quyền, nhạc tự làm). Game không lấy được nhạc từ YouTube, Spotify, Apple Music (các ứng dụng này khoá bài). Dùng ở nhà cho bé là dùng cá nhân; nếu dùng ở lớp học, trung tâm, sự kiện hay đăng video lên mạng thì cần để ý quyền tác giả của bài hát.
 
 ### Hai bé cùng chơi
 
@@ -238,6 +257,9 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Mac nóng sau khoảng 30 phút | Dùng cáp USB-C → HDMI thay vì AirPlay, bật Chế độ nguồn điện thấp, kê Mac nơi thoáng, hoặc chọn Đồ hoạ: Nhẹ. Xem mục 4. |
 | iPhone phản chiếu lên TV chỉ thấy màn hình dọc | Thêm game vào màn hình chính (Safari → Chia sẻ → Thêm vào MH chính), mở từ biểu tượng, xoay ngang điện thoại, tắt nút khoá xoay trong Trung tâm điều khiển. Xem mục 4. |
 | TV vẫn thấy thanh tab Chrome | Bấm nút **Toàn màn hình** ở màn hình chính của game (hoặc phím F11 / Cmd+Ctrl+F). |
+| Thêm bài nhạc báo “không mở được” | Dùng file MP3 hoặc M4A (một số máy không mở được OGG, FLAC); bài phải dài hơn 8 giây, nhỏ hơn 30 MB. |
+| Tiếng “tích” không khớp bài nhạc | Thử **Nhanh gấp đôi / Chậm một nửa / Lệch nửa phách**, hoặc **Gõ theo nhịp**. Bài thu sống (nhịp không đều) có thể lệch dần về cuối bài. |
+| Điện thoại báo “TV đang bận chơi” khi gửi bài | Cho TV về menu (màn hình chính, chọn màn, chọn nhạc…) rồi gửi lại. |
 | Bấm “Thêm từ ảnh” không thấy gì | Bấm bằng chuột hoặc phím Enter (không dùng trỏ tay), hoặc kéo thả ảnh vào cửa sổ game. Trên TV phải gửi ảnh từ điện thoại. Xem mục 8. |
 | Báo “Ảnh HEIC… chưa mở được” | Đổi ảnh sang JPG/PNG rồi chọn lại. Xem mục 8. |
 | TV mở ứng dụng báo “Chưa mở được game” | Kiểm tra Wi-Fi của TV; kiểm tra link GitHub Pages đã chạy (mở thử trên Mac). |
@@ -269,6 +291,7 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/game/zombies.js` — mô hình zombie hoạt hình (tự thiết kế) và các kiểu cử động: đuổi, vồ, vấp ngã, nhảy múa; phần nối vào game nằm trong `src/main.js` (`setupZombies`, `updateZombies`, `chaseCam`, `showChaseResults`).
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
 - `src/game/tutorial.js` — màn Tập động tác: danh sách động tác, cách chấm, mẹo, tư thế làm mẫu của hình que và bạn thú (`TUT_STEPS`, `demoFrame`, `stickPoints`); phần nối vào game nằm trong `src/main.js` (`startTut`, `updateTut`, `updateTutScene`).
+- `src/game/beat.js` — **bắt nhịp bài nhạc** ngay trên máy (dòng khởi âm, tự tương quan, bám phách, khớp lưới phách đều, đoán phách đầu ô nhịp) và tính nhịp từ các lần gõ; `src/game/songs.js` — kho bài nhạc của bé trong IndexedDB, giải mã 32 kHz một kênh. Phát bài theo lưới phách, tạm dừng lúc đứng im: `src/game/audio.js` (`_songTick`, `previewSong`); màn chọn nhạc, nghe thử, gõ nhịp, nhận bài từ điện thoại: `src/main.js` (`gotoMusic`, `openBeatCheck`, `onPhoneMsg`). Thử bộ bắt nhịp với nhạc tổng hợp có nhịp biết trước: xem mục Kiểm tra trong file quy trình.
 - `src/game/dance.js` — luật màn Sân Khấu Nhảy (lịch bài theo phách, động tác, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
 - `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
