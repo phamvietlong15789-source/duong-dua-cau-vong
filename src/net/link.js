@@ -2,6 +2,7 @@
 // sau đó lệnh điều khiển đi thẳng giữa hai thiết bị (cùng Wi-Fi thì không ra Internet).
 import Peer from 'peerjs';
 import { makeCode } from '../shared/util.js';
+import { encodeArm, decodeArm } from '../motion/arms.js';
 
 export const PREFIX = 'ddcv-'; // "đường đua cầu vồng"
 const peerOpts = () => Object.assign({ debug: 1 }, self.DDCV_PEER || {});
@@ -14,6 +15,7 @@ export function encodeState(s, pts) {
     cp: Math.round(s.calibProgress * 100), cd: s.calibrated ? 1 : 0, cl: s.calibrating ? 1 : 0, h: s.hint, f: s.fullBody ? 1 : 0,
   };
   if (s.cursor) m.k = [Math.round(s.cursor.x * 1000), Math.round(s.cursor.y * 1000)];
+  if (s.arm) m.g = encodeArm(s.arm); // động tác tay (câu cá)
   if (pts) {
     const q = [];
     for (const [x, y, v] of pts) q.push(Math.round(x * 1000), Math.round(y * 1000), v > 0.5 ? 1 : 0);
@@ -28,6 +30,7 @@ export function decodeState(m) {
     jumpSeq: m.j || 0, boostSeq: m.b || 0, handsUp: !!m.u, steps: m.s || 0, calibProgress: (m.cp || 0) / 100,
     calibrated: !!m.cd, calibrating: !!m.cl, hint: m.h || 'ok', fullBody: !!m.f,
     cursor: m.k ? { x: m.k[0] / 1000, y: m.k[1] / 1000 } : null,
+    arm: decodeArm(m.g),
   };
 }
 
