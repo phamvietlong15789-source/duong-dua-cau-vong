@@ -1,0 +1,24 @@
+{
+  "name": "Đường Đua Cầu Vồng",
+  "short_name": "Cầu Vồng",
+  "description": "Game vận động bằng camera cho bé: chạy, nhảy, nhảy múa.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#4fb0ff",
+  "theme_color": "#4fb0ff",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

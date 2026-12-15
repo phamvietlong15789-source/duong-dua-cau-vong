@@ -2,11 +2,17 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Đường Đua Cầu Vồng</title>
 <meta name="claude:search" content="Game vận động 3D cho trẻ em, điều khiển bằng cơ thể qua camera: chạy tại chỗ, nghiêng để đổi làn, nhảy, ngồi xổm, và sân khấu nhảy theo nhạc có trò đứng im khi nhạc dừng. Nhân vật mèo, thỏ, gấu, khủng long hoạt hình 3D dễ thương, bốn màn cầu vồng, đại dương, vũ trụ, sân khấu, và màn tập động tác có bạn thú làm mẫu. Thể loại endless runner, dance game, exergame.">
 <meta name="theme-color" content="#4fb0ff">
 <link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cầu Vồng">
 <style>
 @font-face{font-family:'Baloo 2';font-weight:600;font-display:swap;src:url(fonts/baloo-2-vietnamese-600-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
 @font-face{font-family:'Baloo 2';font-weight:600;font-display:swap;src:url(fonts/baloo-2-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -17,7 +23,7 @@
 :root{--ink:#3a2350;--paper:#fffdf8;--pink:#ff5c8a;--blue:#3d8bfd;--green:#35c46a;--yellow:#ffc93d;--purple:#9b5de5}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{font-size:max(8px,min(1vw,1.7778vh))}
+html{font-size:max(6.5px,min(1vw,1.7778vh))}
 body{margin:0;overflow:hidden;background:#7ec8ff;color:var(--ink);font:600 1.6rem/1.35 'Baloo 2',system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block}
@@ -314,6 +320,31 @@ body[data-screen=title] #floaties,body[data-screen=worlds] #floaties,body[data-s
 #freeze-fx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 50%,rgba(200,240,255,0) 46%,rgba(150,215,255,.6) 100%)}
 body.freeze #freeze-fx{opacity:1}
 body.flash #freeze-fx{opacity:1;background:rgba(255,255,255,.92);transition:none}
+/* màn Trốn Zombie (1.6) */
+.pc-zom{display:none;align-items:center;gap:.7rem;line-height:1}
+body[data-chase] .pc-rank{display:none}
+body[data-chase] .pc-zom{display:flex}
+.pc-zom .zf{width:5rem;height:5rem;flex:none;display:block}
+.pc-zom .zf svg{width:100%;height:100%;display:block}
+.pc-zom .zt{display:flex;flex-direction:column}
+.pc-zom .zt small{font-size:1.3rem;font-weight:800;color:#6f5a86}
+.pc-zom .zt b{font-size:3.6rem;color:#7b4fd8;line-height:1}
+.pc-zom .zt b i{font-style:normal;font-size:1.8rem;margin-left:.2rem;color:#6f5a86}
+.pc-zom em{display:none;font-style:normal;font-size:1.3rem;font-weight:800;margin-left:auto;padding:.1rem .8rem;border-radius:999px;color:#fff;background:var(--pink);align-self:center}
+body[data-players="2"] .pc-zom em{display:inline-block}
+body[data-players="2"] #pc1 .pc-zom em{background:#3d8bfd}
+.pc-zom.near .zt b{color:#e0336b}
+.pc-zom.near .zf{animation:zbob .45s ease-in-out infinite alternate}
+.pc-zom.safe .zt small{visibility:hidden}
+.pc-zom.safe .zt b{font-size:2.8rem;color:#2f9a4f}
+.pc-zom.safe .zt b i{display:none}
+@keyframes zbob{from{transform:scale(1) rotate(6deg)}to{transform:scale(1.2) rotate(-8deg)}}
+.prog .who.zom{border-color:#b98cff;background:#efe6ff;z-index:1}
+#zvig{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse 72% 66% at 50% 48%,rgba(123,79,216,0) 50%,rgba(150,60,200,.5) 78%,rgba(235,40,110,.75) 100%)}
+.worlds{grid-template-columns:repeat(5,minmax(0,1fr));gap:1.3rem;width:min(97vw,150rem)}
+.world b{font-size:2.5rem}
+.world small{font-size:1.25rem}
+@media (max-aspect-ratio:4/3){.worlds{grid-template-columns:repeat(2,minmax(0,1fr))}.world b{font-size:2.2rem}.world small{font-size:1.2rem}}
 /* màn Sân Khấu Nhảy */
 #s-dance{justify-content:flex-start;pointer-events:none}
 #s-dance.show .pause{pointer-events:auto}
@@ -411,6 +442,28 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
 .tut-ktab .k small{font-size:1.35rem;color:#6f5a86;font-weight:800;margin-left:.4rem}
 .tut-ktab kbd{min-width:3.6rem;height:3.6rem;font-size:1.6rem}
 @media (max-aspect-ratio:4/3){.tut-keys{width:92vw;right:4vw;top:auto;bottom:3vh;transform:none}.tut-fig{width:19rem}}
+
+/* ---------- điện thoại / iPhone, toàn màn hình (1.6) ---------- */
+.screen{top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px)}
+#pose-box{left:calc(2vw + env(safe-area-inset-left,0px));bottom:calc(3vh + env(safe-area-inset-bottom,0px))}
+#toast{bottom:calc(4vh + env(safe-area-inset-bottom,0px))}
+.fs-btn{position:absolute;top:2.2vh;right:1.6rem;display:flex;align-items:center;gap:.5rem;padding:.45rem 1.1rem .45rem .8rem;border-radius:999px;border:.25rem solid #fff;background:rgba(255,255,255,.88);color:var(--ink);font:800 1.4rem/1.2 'Baloo 2',sans-serif;box-shadow:0 .35rem .8rem rgba(58,35,80,.22);cursor:pointer}
+.fs-btn svg{width:2rem;height:2rem}
+.fs-btn.focus{outline:.4rem solid #ffd23f;outline-offset:.2rem}
+.fs-btn[hidden],.a2hs[hidden]{display:none}
+.a2hs{position:absolute;top:2.2vh;left:1.6rem;max-width:min(30rem,28vw);display:flex;align-items:center;gap:.7rem;padding:.5rem .6rem .5rem 1rem;border-radius:1.4rem;background:rgba(255,255,255,.92);border:.25rem solid #fff;font-size:1.35rem;line-height:1.3;color:var(--ink);box-shadow:0 .35rem .8rem rgba(58,35,80,.22);text-align:left}
+.a2hs svg{width:2.4rem;height:2.4rem;color:#2f7cf6;flex:none}
+.a2hs button{flex:none;width:2.8rem;height:2.8rem;border:0;border-radius:50%;background:#efe6f7;color:#6f5a86;font-size:1.9rem;line-height:1;cursor:pointer}
+.a2hs button.focus{outline:.35rem solid #ffd23f}
+#rotate{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:5vw;padding:10vw;text-align:center;color:#fff;background:linear-gradient(160deg,#6b4fd8,#ff5c8a)}
+#rotate b{font-size:7vw;line-height:1.2}
+#rotate small{font-size:4.2vw;line-height:1.45;opacity:.94}
+#rotate small b{font-size:inherit}
+.rot-phone{position:relative;width:22vw;height:38vw;margin-bottom:4vw;border:2.2vw solid #fff;border-radius:4vw;animation:rotphone 2.6s ease-in-out infinite}
+.rot-phone::after{content:'';position:absolute;left:50%;bottom:2vw;width:6vw;height:1.2vw;margin-left:-3vw;border-radius:1vw;background:#fff}
+@keyframes rotphone{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (max-height:520px){#s-help .panel,#s-settings .panel,#s-control .panel,#s-keys .panel,#s-camera .panel,#s-phone .panel{max-height:calc(100% - 1rem);overflow-y:auto;-webkit-overflow-scrolling:touch}}
+@media (orientation:portrait) and (max-width:900px) and (pointer:coarse){#rotate{display:flex}}
 </style>
 </head>
 <body data-screen="loading">
@@ -435,6 +488,7 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
 <svg style="left:61%;top:4%;color:#ff9f43;--s:2.6rem;--d:4.4s;--w:-1.2s"><use href="#st1"/></svg>
 </div>
 <div id="speed"></div>
+<div id="zvig"></div>
 
 <section class="screen show" id="s-loading">
   <svg class="logo" viewBox="0 0 1000 400" role="img" aria-label="Đường Đua Cầu Vồng"><defs><linearGradient id="lg-rb" x1="0" x2="1"><stop offset="0" stop-color="#ff5c6e"/><stop offset=".2" stop-color="#ffa53d"/><stop offset=".4" stop-color="#ffd23f"/><stop offset=".6" stop-color="#4fcf70"/><stop offset=".8" stop-color="#3d8bfd"/><stop offset="1" stop-color="#a45cf0"/></linearGradient><linearGradient id="lg-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe9a8"/></linearGradient><linearGradient id="lg-gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".46" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><g font-family="'Baloo 2',sans-serif" font-weight="800" text-anchor="middle" stroke-linejoin="round" stroke-linecap="round"><g font-size="128"><text x="500" y="158" fill="#5b25a6" stroke="#5b25a6" stroke-width="30" transform="translate(0 11)">Đường Đua</text><text x="500" y="158" fill="url(#lg-top)" stroke="#6b2fb8" stroke-width="20" paint-order="stroke">Đường Đua</text><text x="500" y="158" fill="url(#lg-gl)">Đường Đua</text></g><g font-size="178"><text x="500" y="345" fill="#5b25a6" stroke="#5b25a6" stroke-width="44" transform="translate(0 15)">Cầu Vồng</text><text x="500" y="345" fill="#fff" stroke="#fff" stroke-width="30">Cầu Vồng</text><text x="500" y="345" fill="url(#lg-rb)">Cầu Vồng</text><text x="500" y="345" fill="url(#lg-gl)">Cầu Vồng</text></g></g><g fill="#fff6a8" stroke="#fff" stroke-width="4" stroke-linejoin="round"><path class="spk" d="M86 210l9 22 22 9-22 9-9 22-9-22-22-9 22-9z"/><path class="spk" d="M918 92l7 17 17 7-17 7-7 17-7-17-17-7 17-7z"/><path class="spk" d="M944 300l6 14 14 6-14 6-6 14-6-14-14-6 14-6z"/></g></svg>
@@ -458,6 +512,8 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
     </div>
     <p class="hint-hand"><span data-icon="point"></span>Giơ tay trỏ vào nút và giữ yên một chút để chọn</p>
   </div>
+  <button class="fs-btn" id="fs-btn" data-act="fullscreen" hidden><span data-icon="expand"></span><b>Toàn màn hình</b></button>
+  <div class="a2hs" id="a2hs" hidden><span data-icon="share"></span><span>Toàn màn hình trên iPhone: bấm <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>, rồi mở game từ biểu tượng mới.</span><button data-act="a2hs-x" aria-label="Đóng">×</button></div>
 </section>
 
 <section class="screen" id="s-control">
@@ -553,6 +609,10 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
       <svg viewBox="0 0 320 200" aria-hidden="true"><defs><linearGradient id="wg4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f2a8f"/><stop offset=".62" stop-color="#8a4fd6"/><stop offset="1" stop-color="#ff9ccf"/></linearGradient><linearGradient id="wg4b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="320" height="200" fill="url(#wg4)"/><g fill="#fff"><circle cx="28" cy="22" r="1.8"/><circle cx="292" cy="30" r="2"/><circle cx="252" cy="12" r="1.5"/><circle cx="68" cy="46" r="1.5"/><circle cx="210" cy="40" r="1.4"/></g><path d="M44 0l52 150H58z" fill="url(#wg4b)"/><path d="M276 0l-14 150h-40z" fill="url(#wg4b)"/><path d="M160 46l34 104h-68z" fill="url(#wg4b)" opacity=".7"/><g fill="none" stroke-width="9" stroke-linecap="round"><path d="M68 150a92 84 0 0 1 184 0" stroke="#ff5c8a"/><path d="M80 150a80 72 0 0 1 160 0" stroke="#ffd23f"/><path d="M92 150a68 60 0 0 1 136 0" stroke="#7df9ff"/></g><path d="M160 0v30" stroke="#e8e4ff" stroke-width="2.5"/><circle cx="160" cy="44" r="15" fill="#efeaff" stroke="#fff" stroke-width="2.5"/><path d="M146 40h28M147 49h26M156 30v28M165 30v28" stroke="#b9a8ff" stroke-width="1.6"/><circle cx="154" cy="39" r="3.2" fill="#fff"/><ellipse cx="160" cy="176" rx="150" ry="28" fill="#5a3aa8"/><ellipse cx="160" cy="166" rx="150" ry="28" fill="#ff7ab8"/><g fill="#fff6a8"><circle cx="70" cy="166" r="5"/><circle cx="110" cy="174" r="5"/><circle cx="160" cy="178" r="5"/><circle cx="210" cy="174" r="5"/><circle cx="250" cy="166" r="5"/><circle cx="160" cy="156" r="5"/><circle cx="105" cy="158" r="4.5"/><circle cx="215" cy="158" r="4.5"/></g><rect x="14" y="104" width="30" height="58" rx="8" fill="#3b2f7a" stroke="#fff" stroke-width="2.5"/><circle cx="29" cy="122" r="8" fill="#7df9ff"/><circle cx="29" cy="146" r="10" fill="#7df9ff"/><rect x="276" y="104" width="30" height="58" rx="8" fill="#3b2f7a" stroke="#fff" stroke-width="2.5"/><circle cx="291" cy="122" r="8" fill="#ff9ed8"/><circle cx="291" cy="146" r="10" fill="#ff9ed8"/><g fill="#ffd23f" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"><path d="M118 70h6c2 5 7 6 9 11-3-2-6-2-9-2v20a7 6 0 1 1-6-6z"/><path d="M200 84l18-5v7l-14 4v16a6 5 0 1 1-4-5zM214 80h4v22a6 5 0 1 1-4-5z"/></g></svg>
       <b>Sân Khấu Nhảy</b><small>Nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im!</small><kbd>4</kbd>
     </button>
+    <button class="world" data-act="world" data-w="zombie" style="--wc:#7b4fd8;--wd:#ffd4a8">
+      <svg viewBox="0 0 320 200" aria-hidden="true"><defs><linearGradient id="wg5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1f66"/><stop offset=".55" stop-color="#9a5cc0"/><stop offset="1" stop-color="#ffa877"/></linearGradient></defs><rect width="320" height="200" fill="url(#wg5)"/><circle cx="262" cy="44" r="26" fill="#fff2c4"/><path d="M250 42a5 5 0 0 1 10 0M266 42a5 5 0 0 1 10 0" fill="none" stroke="#b8863a" stroke-width="3" stroke-linecap="round"/><path d="M256 52q7 6 14 0" fill="none" stroke="#b8863a" stroke-width="3" stroke-linecap="round"/><g fill="#fff" opacity=".8"><circle cx="34" cy="26" r="1.8"/><circle cx="96" cy="16" r="1.5"/><circle cx="150" cy="34" r="1.8"/><circle cx="206" cy="18" r="1.4"/></g><path d="M0 118q50-22 100-6t110-6 110 4v90H0z" fill="#6a4cb0"/><g fill="#5a3f96"><rect x="22" y="88" width="34" height="32"/><path d="M18 90l21-18 21 18z" fill="#ff7a5c"/><rect x="196" y="84" width="40" height="36"/><path d="M191 86l25-20 25 20z" fill="#ff9a3d"/><rect x="258" y="96" width="30" height="26"/><path d="M254 98l19-15 19 15z" fill="#7b4fd8"/></g><g fill="#ffd86b"><rect x="28" y="96" width="8" height="8" rx="1"/><rect x="42" y="96" width="8" height="8" rx="1"/><rect x="203" y="92" width="9" height="9" rx="1"/><rect x="220" y="92" width="9" height="9" rx="1"/><rect x="268" y="104" width="8" height="8" rx="1"/></g><path d="M0 150q80-14 160-10t160 8v52H0z" fill="#74ad66"/><path d="M128 200l20-58h24l20 58z" fill="#c3b1ea"/><path d="M150 200l6-58h8l6 58z" fill="#ffd49a"/><g transform="translate(276 160)"><ellipse rx="18" ry="14" fill="#ff8c1a"/><path d="M-6-13q6-5 12 0" fill="#e07010"/><rect x="-2" y="-20" width="4" height="7" rx="2" fill="#5a8a3a"/><path d="M-10-3l4-5 4 5zM2-3l4-5 4 5z" fill="#ffe28a"/><path d="M-9 4q9 7 18 0" fill="none" stroke="#ffe28a" stroke-width="3" stroke-linecap="round"/></g><g transform="translate(236 176) scale(.7)"><ellipse rx="18" ry="14" fill="#ff8c1a"/><rect x="-2" y="-20" width="4" height="7" rx="2" fill="#5a8a3a"/><path d="M-10-3l4-5 4 5zM2-3l4-5 4 5z" fill="#ffe28a"/><path d="M-9 4q9 7 18 0" fill="none" stroke="#ffe28a" stroke-width="3" stroke-linecap="round"/></g><g transform="translate(70 150)"><path d="M-20 34q0-26 20-28t20 28z" fill="#ff9ec4"/><rect x="-6" y="14" width="10" height="9" rx="3" fill="#ffe36b"/><path d="M-14 12q-20-4-30-12" stroke="#9fe08a" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M14 12q22-6 32-14" stroke="#9fe08a" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M-10-44l4 10M0-48v12M10-44l-4 10" stroke="#4f8a45" stroke-width="5" stroke-linecap="round"/><circle cy="-16" r="24" fill="#9fe08a"/><rect x="-17" y="-36" width="14" height="5" rx="2" fill="#ffe2bd" transform="rotate(-30 -10 -34)"/><rect x="-17" y="-36" width="14" height="5" rx="2" fill="#ffe2bd" transform="rotate(30 -10 -34)"/><circle cx="-9" cy="-18" r="8" fill="#fff"/><circle cx="10" cy="-16" r="5.5" fill="#fff"/><circle cx="-10" cy="-20" r="4" fill="#2b1d3a"/><circle cx="11" cy="-16" r="3" fill="#2b1d3a"/><circle cx="-11.5" cy="-22" r="1.4" fill="#fff"/><ellipse cx="-16" cy="-6" rx="4.5" ry="2.6" fill="#ff8fb1"/><ellipse cx="16" cy="-6" rx="4.5" ry="2.6" fill="#ff8fb1"/><ellipse cx="1" cy="-3" rx="6" ry="4.5" fill="#6a2a4a"/><rect x="-2" y="-7" width="3.5" height="3.5" rx="1" fill="#fff"/></g><g transform="translate(150 70)" fill="#6a4cb0"><ellipse rx="6" ry="5"/><path d="M-5-1q-9-8-16-2 6 1 7 6zM5-1q9-8 16-2-6 1-7 6z"/><circle cx="-2" cy="-1" r="1.3" fill="#fff"/><circle cx="2" cy="-1" r="1.3" fill="#fff"/></g></svg>
+      <b>Trốn Zombie</b><small>Chạy thật nhanh, đừng để zombie đuổi kịp!</small><kbd>5</kbd>
+    </button>
   </div>
   <div class="world-bottom">
     <p class="world-note" id="world-note"></p>
@@ -621,7 +681,7 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
       <div><h3><span data-icon="camera"></span>Đặt camera</h3><ul><li>Camera cao ngang bụng, cách bé 2–3 m.</li><li>Thấy cả người, phòng đủ sáng.</li><li>Chơi 1 bé: chỉ một bạn đứng trong khung hình.</li></ul></div>
       <div><h3><span data-icon="shield"></span>An toàn cho bé</h3><ul><li>Dọn trống khoảng 2 × 2 m (3 × 2 m nếu 2 bé), không có cạnh bàn, đồ dễ vỡ.</li><li>Sàn không trơn, chơi chân trần hoặc giày thể thao.</li><li>Người lớn ở bên cạnh, nghỉ uống nước sau 2–3 lượt.</li></ul></div>
     </div>
-    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc để gom sao, làm theo động tác của bạn thú, nhạc dừng thì đứng im như tượng!</p>
+    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im. <b>Trốn Zombie:</b> chạy thật nhanh kẻo zombie lấy mất sao!</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Hai bé:</b> chọn “2 bé cùng chơi” khi chọn màn; đứng cách nhau một sải tay, bé bên trái điều khiển nhân vật bên trái.</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Tập động tác:</b> lần đầu mỗi khi mở game, bạn thú làm mẫu từng động tác để bé tập theo (bấm nút dưới đây để tập lại).</p>
     <p style="margin:0 0 1rem;font-size:1.4rem;color:#6f5a86">Hình ảnh camera chỉ được xử lý ngay trên thiết bị, không gửi đi đâu.</p>
@@ -682,9 +742,9 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
 
 <section class="screen" id="s-race">
   <div class="hud">
-    <div class="pcard" id="pc0"><div class="av" id="pc0-av"></div><div class="pc-main"><div class="pc-rank"><span>Hạng</span><b id="pc0-rank">1</b><small id="pc0-of">/4</small><em>Bé trái</em></div><div class="pc-row"><span class="pc-star"><span data-icon="star"></span><b id="pc0-stars">0</b></span><div class="meter" id="pc0-meter"><i></i></div></div></div></div>
+    <div class="pcard" id="pc0"><div class="av" id="pc0-av"></div><div class="pc-main"><div class="pc-rank"><span>Hạng</span><b id="pc0-rank">1</b><small id="pc0-of">/4</small><em>Bé trái</em></div><div class="pc-zom" id="pc0-zom"><span class="zf" id="pc0-zf"></span><span class="zt"><small>Zombie còn cách</small><b><span id="pc0-zd">12</span><i>m</i></b></span><em>Bé trái</em></div><div class="pc-row"><span class="pc-star"><span data-icon="star"></span><b id="pc0-stars">0</b></span><div class="meter" id="pc0-meter"><i></i></div></div></div></div>
     <div class="prog"><div class="line"></div><svg class="flag" viewBox="0 0 32 42"><path d="M4 40V3" stroke="#3a2350" stroke-width="3.5" stroke-linecap="round"/><path d="M5 4h22l-5 7 5 7H5z" fill="#ff5c8a" stroke="#fff" stroke-width="2"/></svg><div id="prog-who"></div></div>
-    <div class="pcard" id="pc1"><div class="av" id="pc1-av"></div><div class="pc-main"><div class="pc-rank"><span>Hạng</span><b id="pc1-rank">1</b><small id="pc1-of">/4</small><em>Bé phải</em></div><div class="pc-row"><span class="pc-star"><span data-icon="star"></span><b id="pc1-stars">0</b></span><div class="meter" id="pc1-meter"><i></i></div></div></div></div>
+    <div class="pcard" id="pc1"><div class="av" id="pc1-av"></div><div class="pc-main"><div class="pc-rank"><span>Hạng</span><b id="pc1-rank">1</b><small id="pc1-of">/4</small><em>Bé phải</em></div><div class="pc-zom" id="pc1-zom"><span class="zf" id="pc1-zf"></span><span class="zt"><small>Zombie còn cách</small><b><span id="pc1-zd">12</span><i>m</i></b></span><em>Bé phải</em></div><div class="pc-row"><span class="pc-star"><span data-icon="star"></span><b id="pc1-stars">0</b></span><div class="meter" id="pc1-meter"><i></i></div></div></div></div>
   </div>
   <button class="btn round ghost pause" data-act="pause" aria-label="Tạm dừng"><span data-icon="pause"></span></button>
   <div class="big" id="count"></div>
@@ -741,7 +801,8 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
 <div id="hand" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="rgba(255,255,255,.92)" stroke="#3a2350" stroke-width="4"/><circle class="ring" cx="50" cy="50" r="46" fill="none" stroke="#ff5c8a" stroke-width="8" pathLength="100" transform="rotate(-90 50 50)"/><path d="M40 70V44a5 5 0 0 1 10 0v-14a5 5 0 0 1 10 0v26-8a5 5 0 0 1 10 0v12c0 10-6 18-16 18h-4c-8 0-12-4-16-10l-6-10a5 5 0 0 1 8-6z" fill="#ffd23f" stroke="#3a2350" stroke-width="4" stroke-linejoin="round"/></svg></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
+<div id="rotate" aria-live="polite"><div class="rot-phone"></div><b>Xoay ngang điện thoại nhé!</b><small>Màn hình không xoay? Vuốt mở Trung tâm điều khiển và tắt nút <b>khoá xoay</b> (hình ổ khoá có mũi tên vòng).</small></div>
 <noscript><p style="position:fixed;inset:auto 0 2rem;text-align:center;color:#fff">Cần bật JavaScript để chơi.</p></noscript>
-<script type="module" src="js/game.js?v=36d129de39"></script>
+<script type="module" src="js/game.js?v=918250b671"></script>
 </body>
 </html>
