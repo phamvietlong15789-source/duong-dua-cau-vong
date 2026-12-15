@@ -320,6 +320,42 @@ body[data-screen=title] #floaties,body[data-screen=worlds] #floaties,body[data-s
 #freeze-fx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 50%,rgba(200,240,255,0) 46%,rgba(150,215,255,.6) 100%)}
 body.freeze #freeze-fx{opacity:1}
 body.flash #freeze-fx{opacity:1;background:rgba(255,255,255,.92);transition:none}
+/* chọn nhạc nhảy (1.7) */
+.music-panel{width:min(80rem,94vw);text-align:center;padding:1.6rem 2rem}
+.songs{display:flex;flex-direction:column;gap:.7rem;max-height:44vh;overflow-y:auto;padding:.5rem;margin:0 0 .8rem;-webkit-overflow-scrolling:touch}
+.song{display:flex;align-items:center;gap:.6rem}
+.song-pick{flex:1;min-width:0;display:flex;align-items:center;gap:1rem;text-align:left;font:inherit;color:var(--ink);background:#fff;border:.35rem solid #efe6f8;border-radius:1.6rem;padding:.55rem 1.1rem;cursor:pointer}
+.song-pick .ic{width:3.8rem;height:3.8rem;border-radius:50%;background:#ffe3f0;color:#e0489a;display:flex;align-items:center;justify-content:center;flex:none}
+.song-pick .ic svg{width:2.2rem;height:2.2rem}
+.song-t{display:flex;flex-direction:column;flex:1;min-width:0}
+.song-t b{font-size:2rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-t small{font-size:1.35rem;color:#6f5a86;font-weight:600}
+.song-ok{width:3rem;height:3rem;border-radius:50%;background:#5fd068;color:#fff;display:none;align-items:center;justify-content:center;flex:none}
+.song-ok svg{width:1.9rem;height:1.9rem}
+.song.on .song-pick{border-color:#ff5c8a;background:#fff4f8}
+.song.on .song-ok{display:flex}
+.song-x{width:4.8rem;height:4.8rem;border-radius:50%;border:.3rem solid #efe6f8;background:#fff;color:#7b4fd8;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
+.song-x svg{width:2.3rem;height:2.3rem}
+.song-x.del{color:#e0336b}
+.song-pick.focus,.song-x.focus{outline:.45rem solid #ffd23f;outline-offset:.15rem}
+.music-tip{font-size:1.35rem;color:#6f5a86;margin:0 0 1rem;min-height:1.4em}
+.music-tip.busy{color:#7b4fd8;font-weight:800}
+.beat-panel{min-width:min(66rem,92vw)}
+.beat-panel h2{margin:0 0 .2rem}
+.beat-name{font-size:1.8rem;font-weight:800;margin:0 0 .4rem;color:#e0489a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.beat-viz{display:flex;align-items:center;justify-content:center;gap:2.6rem;margin:.4rem 0 .8rem}
+.beat-dots{display:flex;gap:1.1rem}
+.beat-dots i{width:3.6rem;height:3.6rem;border-radius:50%;background:#efe6f8;transition:transform .07s,background .07s}
+.beat-dots i.on{background:#ff5c8a;transform:scale(1.28)}
+.beat-dots i:first-child.on{background:#7b4fd8}
+.beat-bpm{display:flex;flex-direction:column;align-items:center}
+.beat-bpm b{font-size:4.6rem;line-height:1;color:#e0489a}
+.beat-bpm small{font-size:1.4rem;color:#6f5a86;font-weight:800}
+.beat-msg{font-size:1.55rem;margin:0 0 1rem;min-height:2.6em;color:#3a2350}
+.beat-panel .row+.row{margin-top:.6rem}
+#beat-hit{min-width:22rem}
+#beat-hit.hit{transform:scale(.93)}
+@media (max-height:520px){.songs{max-height:38vh}.beat-panel{padding:1rem 1.4rem}.beat-viz{margin:.2rem 0 .4rem}}
 /* màn Trốn Zombie (1.6) */
 .pc-zom{display:none;align-items:center;gap:.7rem;line-height:1}
 body[data-chase] .pc-rank{display:none}
@@ -623,6 +659,41 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
   </div>
 </section>
 
+<section class="screen" id="s-music">
+  <h2 class="float-title">Chọn nhạc để nhảy</h2>
+  <div class="panel music-panel">
+    <div class="songs" id="song-list"></div>
+    <p class="music-tip" id="music-tip">Thêm file nhạc MP3, M4A hoặc WAV có sẵn trên máy. Bài nhạc chỉ lưu trên máy này, không gửi đi đâu.</p>
+    <div class="row">
+      <button class="btn xl pink" data-act="music-go" id="music-go"><span data-icon="play"></span>Nhảy với bài này</button>
+      <button class="btn blue" data-act="music-add" id="music-add"><span data-icon="plus"></span>Thêm bài nhạc</button>
+      <button class="btn ghost" data-act="back"><span data-icon="back"></span>Quay lại</button>
+    </div>
+  </div>
+  <div class="modal" id="m-beat" hidden>
+    <div class="panel beat-panel">
+      <h2>Nghe thử nhịp</h2>
+      <p class="beat-name" id="beat-name"></p>
+      <div class="beat-viz"><div class="beat-dots" id="beat-dots"><i></i><i></i><i></i><i></i></div><div class="beat-bpm"><b id="beat-bpm">120</b><small>nhịp/phút</small></div></div>
+      <p class="beat-msg" id="beat-msg"></p>
+      <div class="row" id="beat-main">
+        <button class="btn xl green" data-act="beat-ok" id="beat-ok"><span data-icon="check"></span>Khớp rồi</button>
+        <button class="btn blue" data-act="beat-tap" id="beat-tap"><span data-icon="hands"></span>Gõ theo nhịp</button>
+        <button class="btn ghost" data-act="beat-cancel" id="beat-cancel">Huỷ</button>
+      </div>
+      <div class="row" id="beat-fix">
+        <button class="btn yellow" data-act="beat-x2">Nhanh gấp đôi</button>
+        <button class="btn yellow" data-act="beat-half">Chậm một nửa</button>
+        <button class="btn yellow" data-act="beat-shift">Lệch nửa phách</button>
+      </div>
+      <div class="row" id="beat-taprow" hidden>
+        <button class="btn xl orange" data-act="beat-hit" id="beat-hit"><span data-icon="hands"></span>Gõ</button>
+        <button class="btn ghost" data-act="beat-tapx" id="beat-tapx">Xong</button>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="screen" id="s-chars">
   <h2 class="float-title" id="chars-title">Chọn nhân vật</h2>
   <button class="btn round arrow left pink" data-act="char-prev" aria-label="Nhân vật trước"><span data-icon="left"></span></button>
@@ -681,7 +752,7 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
       <div><h3><span data-icon="camera"></span>Đặt camera</h3><ul><li>Camera cao ngang bụng, cách bé 2–3 m.</li><li>Thấy cả người, phòng đủ sáng.</li><li>Chơi 1 bé: chỉ một bạn đứng trong khung hình.</li></ul></div>
       <div><h3><span data-icon="shield"></span>An toàn cho bé</h3><ul><li>Dọn trống khoảng 2 × 2 m (3 × 2 m nếu 2 bé), không có cạnh bàn, đồ dễ vỡ.</li><li>Sàn không trơn, chơi chân trần hoặc giày thể thao.</li><li>Người lớn ở bên cạnh, nghỉ uống nước sau 2–3 lượt.</li></ul></div>
     </div>
-    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im. <b>Trốn Zombie:</b> chạy thật nhanh kẻo zombie lấy mất sao!</p>
+    <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Sân Khấu Nhảy:</b> nhảy theo nhạc (chọn được bài của bé), nhạc dừng thì đứng im. <b>Trốn Zombie:</b> chạy nhanh kẻo zombie lấy mất sao!</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Hai bé:</b> chọn “2 bé cùng chơi” khi chọn màn; đứng cách nhau một sải tay, bé bên trái điều khiển nhân vật bên trái.</p>
     <p style="margin:0 0 .3rem;font-size:1.5rem"><b>Tập động tác:</b> lần đầu mỗi khi mở game, bạn thú làm mẫu từng động tác để bé tập theo (bấm nút dưới đây để tập lại).</p>
     <p style="margin:0 0 1rem;font-size:1.4rem;color:#6f5a86">Hình ảnh camera chỉ được xử lý ngay trên thiết bị, không gửi đi đâu.</p>
@@ -790,6 +861,7 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
     <div class="row">
       <button class="btn xl pink" data-act="again" style="font-size:2.2rem"><span data-icon="retry"></span>Chơi lại</button>
       <button class="btn green" data-act="worlds"><span data-icon="sun"></span>Đổi màn chơi</button>
+      <button class="btn purple" data-act="music" id="res-music" hidden><span data-icon="music"></span>Đổi bài nhạc</button>
       <button class="btn blue" data-act="chars"><span data-icon="smile"></span>Đổi nhân vật</button>
       <button class="btn ghost" data-act="home"><span data-icon="home"></span>Trang chính</button>
     </div>
@@ -801,8 +873,9 @@ body[data-tut=keys] #s-tut .tut-keys{display:block}
 <div id="hand" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="rgba(255,255,255,.92)" stroke="#3a2350" stroke-width="4"/><circle class="ring" cx="50" cy="50" r="46" fill="none" stroke="#ff5c8a" stroke-width="8" pathLength="100" transform="rotate(-90 50 50)"/><path d="M40 70V44a5 5 0 0 1 10 0v-14a5 5 0 0 1 10 0v26-8a5 5 0 0 1 10 0v12c0 10-6 18-16 18h-4c-8 0-12-4-16-10l-6-10a5 5 0 0 1 8-6z" fill="#ffd23f" stroke="#3a2350" stroke-width="4" stroke-linejoin="round"/></svg></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="song-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
 <div id="rotate" aria-live="polite"><div class="rot-phone"></div><b>Xoay ngang điện thoại nhé!</b><small>Màn hình không xoay? Vuốt mở Trung tâm điều khiển và tắt nút <b>khoá xoay</b> (hình ổ khoá có mũi tên vòng).</small></div>
 <noscript><p style="position:fixed;inset:auto 0 2rem;text-align:center;color:#fff">Cần bật JavaScript để chơi.</p></noscript>
-<script type="module" src="js/game.js?v=918250b671"></script>
+<script type="module" src="js/game.js?v=1529c99a6e"></script>
 </body>
 </html>
