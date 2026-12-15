@@ -1,14 +1,15 @@
 # Đường Đua Cầu Vồng 🌈 — game vận động bằng camera cho bé
 
-Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
+Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **4 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm) và **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im).
+- **5 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im) và **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp).
+- **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
 - **Tập động tác:** lần chơi đầu mỗi khi mở game, bạn thú làm mẫu từng động tác (kèm hình que mẫu cạnh hình que của bé), game chấm từng động tác rồi mới sang chọn màn chơi.
 - **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng; phông nền nhiều lớp (núi, rặng san hô, rừng tảo, núi Mặt Trăng, khu hội chợ). TV và máy yếu tự dùng bản nhẹ cùng phong cách.
 - Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh — mắt to có tròng màu, miệng cười, biết nháy mắt, cười tít mắt, ngạc nhiên, vẫy tay và nhảy múa.
 - Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
-- Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp.
+- Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp; zombie trong game là zombie hoạt hình dễ thương tự thiết kế, chỉ muốn lấy kẹo / sao, không đáng sợ.
 - Hình ảnh camera **chỉ xử lý ngay trên thiết bị**, không gửi đi đâu.
 
 **Link của kho này:**
@@ -46,7 +47,7 @@ Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xon
 
 ### Chọn màn chơi
 
-Bấm **Chơi ngay** là tới màn hình có **4 thẻ hình lớn**. Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3, 4**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+Bấm **Chơi ngay** là tới màn hình có **5 thẻ hình lớn**. Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3, 4, 5**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
 
 | Màn chơi | Điểm riêng |
 |---|---|
@@ -54,6 +55,25 @@ Bấm **Chơi ngay** là tới màn hình có **4 thẻ hình lớn**. Bấm và
 | Đại Dương | Có **bong bóng nâng**: giẫm lên là bay thật cao, gom được cả chuỗi sao biển |
 | Vũ Trụ | Trọng lực yếu: **nhảy cao hơn, rơi chậm hơn** |
 | Sân Khấu Nhảy | Không đua: **nhảy theo nhạc** (xem phần dưới) |
+| Trốn Zombie | Không có đối thủ: **đàn zombie kẹo dẻo đuổi phía sau** (xem phần dưới) |
+
+### Khúc cua, lên dốc, xuống dốc
+
+Ở các màn đua (Cầu Vồng, Đại Dương, Vũ Trụ, Trốn Zombie), đường chạy có những đoạn uốn cong và đồi dốc. Bé vẫn điều khiển như cũ (3 làn, không phải tự bẻ lái):
+
+- **Khúc cua:** cảnh vật và camera nghiêng theo đường; ở làn phía trong khúc cua có một hàng sao để bé nghiêng người sang lấy.
+- **Lên dốc:** nhân vật chạy chậm lại, game nhắc “Lên dốc! Chạy hăng lên!” — bé chạy tại chỗ thật hăng để leo dốc.
+- **Xuống dốc:** nhân vật chạy nhanh hơn; **ngồi xuống** thì trượt dốc còn nhanh nữa. Trên đoạn xuống dốc chỉ có cổng cần chui qua (không có khúc gỗ cần nhảy).
+
+### Trốn Zombie
+
+Thị trấn mùa thu lúc hoàng hôn, có bí ngô mặt cười, đèn lồng, dơi nhỏ. Một đàn **zombie kẹo dẻo** (đầu tròn màu pastel, mắt to nhỏ lệch nhau, dán băng cá nhân) đuổi phía sau bé.
+
+- Ô ở góc trên hiện **“Zombie còn cách … m”**; trên thanh đường đua có mặt zombie chạy sau mặt bé. Lúc đếm ngược, camera quay lại cho bé thấy đàn zombie đang chờ phía sau.
+- Bé chạy chậm hoặc va vật cản thì zombie đến gần: game nhắc “Zombie đến gần! Chạy nhanh lên!”, viền màn hình chuyển tím hồng, camera lùi lại cho bé thấy đàn zombie sau lưng.
+- **Bị đuổi kịp:** zombie lấy mất tối đa 3 ngôi sao, bé loạng choạng một chút, rồi cả đàn **vấp ngã chóng mặt** và tụt lại phía sau. Bé bị đuổi kịp nhiều lần thì zombie chậm dần. **Không bao giờ thua.**
+- **Về đích:** bé chạy vào sân “Nhà an toàn”, cổng đóng lại, đàn zombie đứng ngoài cổng **nhảy múa**. Màn kết quả không xếp hạng: hiện số sao, số lần bị đuổi kịp và thời gian.
+- Chơi được 1 hoặc 2 bé (mỗi bé có một đàn zombie riêng), có nhạc nền riêng rón rén tinh nghịch. Độ khó (Dễ / Vừa / Khó) đổi tốc độ zombie.
 
 ### Sân Khấu Nhảy
 
@@ -122,7 +142,20 @@ Game cần một **đường link https** để camera và điện thoại hoạ
 2. **Chơi ngay** → **Camera của máy này** → bấm **Cho phép** khi trình duyệt hỏi camera.
 3. Đặt Mac cao ngang bụng bé, bé đứng **cách 2–3 m**, thấy cả người → **Tiếp tục**.
 
-Mẹo: cắm Mac vào TV bằng **cáp HDMI** để bé chơi màn hình lớn, Mac đặt dưới TV làm camera.
+Mẹo: cắm Mac vào TV bằng **cáp HDMI** để bé chơi màn hình lớn, Mac đặt dưới TV làm camera. Ở màn hình chính có nút **Toàn màn hình** để TV không hiện thanh tab của Chrome (bấm phím Esc để thoát).
+
+**Mac nóng khi chơi lâu (ví dụ MacBook Air M1 chơi ~30 phút):** máy vừa chạy nhận diện động tác qua camera vừa vẽ 3D nên nóng lên là bình thường; MacBook Air không có quạt nên sẽ nóng hơn MacBook Pro. Để mát hơn:
+1. Cắm Mac vào TV bằng **cáp USB-C → HDMI** thay vì phản chiếu AirPlay (AirPlay phải nén video liên tục, rất tốn sức máy).
+2. Bật **Chế độ nguồn điện thấp**: Cài đặt hệ thống → Pin → Chế độ nguồn điện thấp.
+3. Kê Mac trên giá hoặc bề mặt cứng, thoáng (không đặt trên chăn, nệm, sofa); tránh nắng trực tiếp.
+4. Nếu vẫn nóng: Cài đặt của game → **Đồ hoạ: Nhẹ**; nghỉ vài phút giữa các lượt.
+
+### Chơi bằng iPhone / iPad phản chiếu lên TV
+
+1. Mở link game bằng **Safari** → bấm nút **Chia sẻ** → **Thêm vào MH chính** (Add to Home Screen).
+2. Mở game bằng biểu tượng **Cầu Vồng** vừa có trên màn hình chính: game chạy **toàn màn hình**, không còn thanh địa chỉ.
+3. **Xoay ngang** điện thoại/iPad. Nếu không xoay được: mở Trung tâm điều khiển → tắt nút **khoá xoay** (hình ổ khoá có mũi tên vòng). Khi đang chơi mà điện thoại bị dựng dọc, game tự tạm dừng và nhắc “Xoay ngang điện thoại nhé”.
+4. Phản chiếu lên TV bằng AirPlay như bình thường; TV sẽ hiện hình ngang, đầy màn hình.
 
 ---
 
@@ -202,6 +235,9 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Chơi 2 bé mà game nhận nhầm bé | Hai bé đứng cách nhau một sải tay, không đổi chỗ, không che nhau; lùi ra để camera thấy cả hai. Bé nào đứng bên trái thì là “bé trái”. |
 | TV bị giật | Cài đặt → **Đồ hoạ: Nhẹ (TV yếu)**. Chế độ điện thoại làm camera giúp TV nhẹ hơn nhiều. |
 | Mac bị giật hoặc quạt kêu to | Ở chế độ Tự động, game tự giảm độ phân giải rồi tự tắt bóng đổ khi chậm. Muốn nhẹ hẳn: Cài đặt → **Đồ hoạ: Nhẹ**. |
+| Mac nóng sau khoảng 30 phút | Dùng cáp USB-C → HDMI thay vì AirPlay, bật Chế độ nguồn điện thấp, kê Mac nơi thoáng, hoặc chọn Đồ hoạ: Nhẹ. Xem mục 4. |
+| iPhone phản chiếu lên TV chỉ thấy màn hình dọc | Thêm game vào màn hình chính (Safari → Chia sẻ → Thêm vào MH chính), mở từ biểu tượng, xoay ngang điện thoại, tắt nút khoá xoay trong Trung tâm điều khiển. Xem mục 4. |
+| TV vẫn thấy thanh tab Chrome | Bấm nút **Toàn màn hình** ở màn hình chính của game (hoặc phím F11 / Cmd+Ctrl+F). |
 | Bấm “Thêm từ ảnh” không thấy gì | Bấm bằng chuột hoặc phím Enter (không dùng trỏ tay), hoặc kéo thả ảnh vào cửa sổ game. Trên TV phải gửi ảnh từ điện thoại. Xem mục 8. |
 | Báo “Ảnh HEIC… chưa mở được” | Đổi ảnh sang JPG/PNG rồi chọn lại. Xem mục 8. |
 | TV mở ứng dụng báo “Chưa mở được game” | Kiểm tra Wi-Fi của TV; kiểm tra link GitHub Pages đã chạy (mở thử trên Mac). |
@@ -229,7 +265,8 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 ```
 
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
-- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua.
+- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua / đồi dốc (`_terrain`, `terrainAt`); luật đuổi của màn Trốn Zombie (`CHASE`).
+- `src/game/zombies.js` — mô hình zombie hoạt hình (tự thiết kế) và các kiểu cử động: đuổi, vồ, vấp ngã, nhảy múa; phần nối vào game nằm trong `src/main.js` (`setupZombies`, `updateZombies`, `chaseCam`, `showChaseResults`).
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
 - `src/game/tutorial.js` — màn Tập động tác: danh sách động tác, cách chấm, mẹo, tư thế làm mẫu của hình que và bạn thú (`TUT_STEPS`, `demoFrame`, `stickPoints`); phần nối vào game nằm trong `src/main.js` (`startTut`, `updateTut`, `updateTutScene`).
 - `src/game/dance.js` — luật màn Sân Khấu Nhảy (lịch bài theo phách, động tác, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
