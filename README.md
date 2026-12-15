@@ -2,7 +2,7 @@
 
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **5 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im) và **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp).
+- **6 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp) và **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời).
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
@@ -48,7 +48,7 @@ Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xon
 
 ### Chọn màn chơi
 
-Bấm **Chơi ngay** là tới màn hình có **5 thẻ hình lớn**. Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3, 4, 5**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+Bấm **Chơi ngay** là tới màn hình có **6 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1, 2, 3, 4, 5, 6**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
 
 | Màn chơi | Điểm riêng |
 |---|---|
@@ -57,6 +57,7 @@ Bấm **Chơi ngay** là tới màn hình có **5 thẻ hình lớn**. Bấm và
 | Vũ Trụ | Trọng lực yếu: **nhảy cao hơn, rơi chậm hơn** |
 | Sân Khấu Nhảy | Không đua: **nhảy theo nhạc** (xem phần dưới) |
 | Trốn Zombie | Không có đối thủ: **đàn zombie kẹo dẻo đuổi phía sau** (xem phần dưới) |
+| Hồ Câu Cá | Không đua: **câu cá bằng động tác tay** như ngoài đời (xem phần dưới) |
 
 ### Khúc cua, lên dốc, xuống dốc
 
@@ -107,6 +108,27 @@ Khi nhảy theo bài của bé, luật chơi giữ nguyên: nhảy tự do đư�
 - **Trên Android TV:** TV không chọn được file. Dùng chế độ **Điện thoại làm camera**, trên điện thoại bấm **Gửi bài nhạc** → chọn bài → TV tự mở bảng Nghe thử nhịp; bấm OK trên điện thoại để lưu. Gửi khi TV đang ở menu (không gửi lúc đang chơi).
 - **Bài nhạc chỉ lưu trên máy đó** (trong trình duyệt / app TV), không gửi lên mạng hay lên GitHub. Máy khác muốn dùng thì thêm lại. Xoá dữ liệu trình duyệt thì mất các bài đã thêm.
 - **Nguồn nhạc:** dùng file nhạc bạn có quyền dùng (bài đã mua, tải từ nơi cho phép, nhạc miễn phí bản quyền, nhạc tự làm). Game không lấy được nhạc từ YouTube, Spotify, Apple Music (các ứng dụng này khoá bài). Dùng ở nhà cho bé là dùng cá nhân; nếu dùng ở lớp học, trung tâm, sự kiện hay đăng video lên mạng thì cần để ý quyền tác giả của bài hát.
+
+### Hồ Câu Cá
+
+Bé đứng trên cầu gỗ bên hồ, cầm cần câu và câu cá bằng **động tác tay giống ngoài đời**. Bé nên đứng cách camera 2–3 m, thấy được từ đầu tới hông; tay nào cầm cần cũng được (nhân vật tự đổi tay theo bé).
+
+1. **Giơ tay cầm cần lên cao** (cao hơn vai). Trên mặt hồ hiện một hàng chấm: đưa tay sang trái / phải để **ngắm**.
+2. **Vung tay thật mạnh xuống phía trước** để quăng câu. Vung càng mạnh, mồi bay càng xa (gần nhất 3,5 m, xa nhất 15 m). **Cá nhỏ ở gần cầu, cá to ở ngoài xa.**
+3. **Chờ cá cắn câu.** Bóng cá bơi lại gần, rỉa mồi vài cái (phao nhấp nháy, tiếng “tinh”) rồi mới cắn hẳn: **phao chìm**, chuông kêu, có dấu **“!”**.
+4. **Giật cần:** hất tay lên thật nhanh. Giật chậm quá thì cá ăn mất mồi rồi bơi đi.
+5. **Quay tay vòng tròn** (như quay máy câu) để cuốn dây kéo cá về. Thanh “Dây câu” cho biết dây căng tới đâu, dòng “Cá còn cách … m” cho biết cá còn xa không.
+6. **Cá vùng thì dừng tay!** Game báo trước “Cá sắp vùng…”, rồi “CÁ VÙNG! DỪNG TAY!”. Lúc đó giữ yên cần; cá hết vùng thì quay tiếp. Cá vùng mà vẫn quay thì dây căng dần.
+7. Cá về tới cầu thì nhảy lên khỏi mặt nước: game hiện **tên loài, chiều dài và số sao**.
+
+- **Muốn quăng lại chỗ khác** khi chưa có cá cắn: quay tay để thu dây về, rồi quăng lại.
+- **Các loài:** Cá Rô Nhí, Cá Vàng (gần cầu, 1 sao), Cá Chép Hồng, Cá Trê Râu (2 sao), Cá Nóc Tròn (3 sao), Cá Lóc Vằn (4 sao), Cá Cầu Vồng (6 sao), **Cá Vua** đội vương miện (10 sao, hiếm, ở rất xa); thỉnh thoảng câu được **Chiếc Ủng Cũ** (nhặt rác giúp hồ sạch, +1 sao) hoặc **Rương Kho Báu** (6 sao). Con nào thuộc loại to của loài thì thêm 1 sao.
+- **Con cá đầu tiên là lượt tập:** mỗi lần mở game, con cá đầu tiên có hướng dẫn từng bước kèm hình que làm mẫu, **chưa tính giờ**; bé loay hoay lâu quá thì game làm giúp một bước. Câu xong con này mới bắt đầu tính giờ. (Tắt ở Cài đặt → “Tập động tác khi mở game”.)
+- **Thời gian mỗi lượt:** khoảng 1,5 / 2,5 / 3,5 phút theo mục “Độ dài mỗi lượt”. Hết giờ mà bé đang kéo dở một con thì được kéo nốt.
+- **Độ khó** (Cài đặt → “Độ khó”): **Dễ** — phao chìm lâu (gần 3 giây), giật sớm không sao, **không bao giờ đứt dây** (dây căng quá thì cá chỉ kéo ra xa thêm một đoạn). **Vừa / Khó** — phao chìm nhanh hơn, giật sớm lúc cá mới rỉa thì cá chạy mất, cá vùng mà cứ quay thì **đứt dây** mất cá.
+- **2 bé:** mỗi bé một cần, một nửa hồ, câu cùng lúc; kết quả tính riêng từng bé và tổng số cá của cả hai.
+- **Bàn phím / remote:** ◀ ▶ để ngắm, **OK** để lấy đà (thanh lực chạy lên xuống), **OK lần nữa** để quăng; phao chìm thì bấm **▲ hoặc OK**; kéo cá thì **bấm OK liên tục**, cá vùng thì ngừng bấm. Hai bé dùng bàn phím: bé trái dùng A D, W, E.
+- **Game chưa nhận động tác?** Giơ tay cao hẳn qua vai rồi mới vung; vung một mạch từ trên xuống; quay tay thành vòng to trước bụng; đứng đủ sáng và để camera thấy cả hai tay. Có thể chỉnh Cài đặt → “Độ nhạy chuyển động” → **Nhạy** (áp dụng cả cho động tác tay).
 
 ### Hai bé cùng chơi
 
@@ -244,6 +266,9 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| Hồ Câu Cá: vung tay mà mồi không bay | Giơ tay **cao hơn vai** trước (thấy hàng chấm ngắm hiện ra) rồi mới vung mạnh xuống. Camera phải thấy cả cánh tay; đứng lùi ra nếu tay giơ lên bị ra ngoài khung hình. Chỉnh “Độ nhạy chuyển động” sang **Nhạy** nếu bé vung nhẹ. |
+| Hồ Câu Cá: quay tay mà cá không về | Quay thành **vòng tròn to** trước bụng, đều tay. Đang lúc “CÁ VÙNG” thì quay không có tác dụng — dừng tay chờ cá hết vùng. |
+| Hồ Câu Cá: mồi toàn rơi gần | Vung nhanh và dứt khoát hơn (lực tính theo tốc độ tay lúc vung). Cá to chỉ có ở ngoài xa. |
 | “Không tải được mô hình nhận diện” | Kiểm tra Internet (lần đầu cần tải khoảng 20 MB bộ nhận diện: mô hình từ Google và bộ xử lý từ jsDelivr), rồi bấm **Thử lại**. |
 | Trình duyệt không hỏi / chặn camera | Bấm biểu tượng camera trên thanh địa chỉ → **Cho phép**. Game phải mở bằng link **https** (GitHub Pages). Tắt Zoom/FaceTime đang dùng camera. |
 | Điện thoại báo “Không thấy TV với mã này” | Kiểm tra lại mã 6 ký tự; trên TV bấm **Mã mới** rồi quét lại. |
@@ -282,11 +307,13 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
 npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
-npm test             # kiểm tra bộ nhận diện động tác bằng dữ liệu mô phỏng
+npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay và luật câu cá bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
 
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
+- `src/motion/arms.js` — **động tác tay cho màn Hồ Câu Cá** (giơ cần + ngắm, quăng theo tốc độ vung, giật, quay máy câu); chạy riêng, không đụng tới `tracker.js`; ngưỡng nằm trong `TH`, độ nhạy trong `ARM_SENS`. Thử bằng `tools/test-arms.mjs`.
+- `src/game/fishing.js` — **luật màn Hồ Câu Cá** (các loài trong `SPECIES`, độ khó trong `DIFF`, các bước quăng → chờ → cắn → kéo); `src/game/fishview.js` — cần câu, dây, phao, bóng cá, hình các loài cá; `src/game/pond.js` — cảnh hồ; phần nối vào game nằm trong `src/main.js` (`setupFish`, `fishInput`, `updateFishScene`). Thử luật bằng `tools/test-fishing.mjs`.
 - `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua / đồi dốc (`_terrain`, `terrainAt`); luật đuổi của màn Trốn Zombie (`CHASE`).
 - `src/game/zombies.js` — mô hình zombie hoạt hình (tự thiết kế) và các kiểu cử động: đuổi, vồ, vấp ngã, nhảy múa; phần nối vào game nằm trong `src/main.js` (`setupZombies`, `updateZombies`, `chaseCam`, `showChaseResults`).
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
