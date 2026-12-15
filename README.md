@@ -2,7 +2,7 @@
 
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **6 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp) và **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời).
+- **6 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp) và **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời).
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
@@ -90,6 +90,23 @@ Không bao giờ bị trừ điểm. Hai bé cùng nhảy được, mỗi bé c�
 **Bàn phím / remote ở màn nhảy:** ◀ ▶ nghiêng · ▲ bật nhảy · ▼ ngồi xuống · OK (Enter) giơ hai tay · bấm liên tục nhiều phím = dậm chân · Back (Esc) tạm dừng. Hai bé: bé trái dùng **A D W S E**, bé phải dùng phím mũi tên và Enter.
 
 Màn nhảy cần **nhạc**: nếu “Nhạc nền” đang tắt trong Cài đặt, game vẫn chạy theo nhịp nhưng không có tiếng.
+
+#### Ba mức nhảy: Dễ, Vừa, Khó
+
+Chọn mức bằng ba nút **Mức nhảy** ngay ở màn “Chọn nhạc để nhảy” (game nhớ lựa chọn; dùng được với nhạc của game lẫn bài của bé). Mức nào cũng **không bao giờ trừ điểm**.
+
+| Mức | Phần “Làm theo bạn thú” |
+|---|---|
+| **Dễ** | 6 động tác cơ bản, mỗi động tác 4 phách (như mô tả ở trên) — hợp với bé nhỏ |
+| **Vừa** | Thêm **9 động tác tay chân**, mỗi động tác chỉ **2 phách**; thẻ có ô **“Tiếp theo”** báo trước động tác kế tiếp |
+| **Khó** | Động tác đơn 2 phách xen **động tác GHÉP** (làm hai động tác cùng lúc, 4 phách), và thêm đoạn **“nhớ bài”** |
+
+- **9 động tác tay chân:** giơ tay trái, giơ tay phải (tay kia buông), dang hai tay ngang, vỗ tay trên đầu, nhấc gối trái, nhấc gối phải, đá chân sang trái, đá chân sang phải, cúi chạm gối. “Trái / phải” tính theo bé, màn hình như tấm gương: bạn thú giơ tay bên nào của màn hình thì bé giơ tay bên đó. Các động tác chân cần camera **thấy cả người, tới cổ chân**.
+- **Động tác ghép (mức Khó):** ví dụ *ngồi xuống + giơ hai tay*, *nghiêng trái + giơ tay phải*, *nhấc gối trái + giơ tay phải*, *dang tay ngang + nhấc gối*, *bật nhảy + vỗ tay trên đầu*. Làm được cả hai trong cùng một lúc là được 5 sao.
+- **Nhớ bài (mức Khó):** bạn thú làm mẫu 3 động tác (thẻ hiện lần lượt), rồi “ĐẾN LƯỢT BÉ!” — bé làm lại **đúng thứ tự**, không có hình nhắc và bạn thú cũng không nhắc. Mỗi động tác nhớ đúng được 4 sao, nhớ trọn cả 3 thưởng thêm 5 sao. Chưa nhớ hết thì game cho xem lại đáp án.
+- **Thưởng “đúng nhịp” (Vừa, Khó):** làm đúng động tác ngay trong nửa đầu ô nhịp thì được thêm sao (viền thẻ sáng hồng). Làm hơi trễ — kể cả trễ sang đầu ô sau một chút — vẫn được tính động tác, chỉ không có thưởng này.
+- **Bàn phím / remote:** động tác tay chân = bấm **2 phím gần như cùng lúc** (thẻ có ghi): giơ tay trái OK + ◀ · giơ tay phải OK + ▶ · dang tay ◀ + ▶ · vỗ tay OK + ▲ · nhấc gối ▲ + ◀ / ▲ + ▶ · đá chân ▼ + ◀ / ▼ + ▶ · cúi ▼ + ▲. Động tác ghép thì bấm đủ các phím của cả hai động tác.
+- **Lượt chơi ở mức Khó** dài hơn một chút (khoảng 1,5 / 2 / 2,5 phút) vì có thêm đoạn nhớ bài.
 
 ### Nhảy theo bài nhạc của bé
 
@@ -269,6 +286,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Hồ Câu Cá: vung tay mà mồi không bay | Giơ tay **cao hơn vai** trước (thấy hàng chấm ngắm hiện ra) rồi mới vung mạnh xuống. Camera phải thấy cả cánh tay; đứng lùi ra nếu tay giơ lên bị ra ngoài khung hình. Chỉnh “Độ nhạy chuyển động” sang **Nhạy** nếu bé vung nhẹ. |
 | Hồ Câu Cá: quay tay mà cá không về | Quay thành **vòng tròn to** trước bụng, đều tay. Đang lúc “CÁ VÙNG” thì quay không có tác dụng — dừng tay chờ cá hết vùng. |
 | Hồ Câu Cá: mồi toàn rơi gần | Vung nhanh và dứt khoát hơn (lực tính theo tốc độ tay lúc vung). Cá to chỉ có ở ngoài xa. |
+| Sân Khấu Nhảy mức Vừa / Khó: làm đúng mà không được tính | Giữ tư thế một nhịp ngắn (đừng lướt qua); động tác chân cần camera thấy tới cổ chân — lùi ra xa hơn; giơ **một** tay thì tay kia buông hẳn xuống; dang tay thì duỗi thẳng ngang vai. |
 | “Không tải được mô hình nhận diện” | Kiểm tra Internet (lần đầu cần tải khoảng 20 MB bộ nhận diện: mô hình từ Google và bộ xử lý từ jsDelivr), rồi bấm **Thử lại**. |
 | Trình duyệt không hỏi / chặn camera | Bấm biểu tượng camera trên thanh địa chỉ → **Cho phép**. Game phải mở bằng link **https** (GitHub Pages). Tắt Zoom/FaceTime đang dùng camera. |
 | Điện thoại báo “Không thấy TV với mã này” | Kiểm tra lại mã 6 ký tự; trên TV bấm **Mã mới** rồi quét lại. |
@@ -307,7 +325,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
 npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
-npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay và luật câu cá bằng dữ liệu mô phỏng
+npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá và ba mức nhảy bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
 
@@ -319,7 +337,8 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
 - `src/game/tutorial.js` — màn Tập động tác: danh sách động tác, cách chấm, mẹo, tư thế làm mẫu của hình que và bạn thú (`TUT_STEPS`, `demoFrame`, `stickPoints`); phần nối vào game nằm trong `src/main.js` (`startTut`, `updateTut`, `updateTutScene`).
 - `src/game/beat.js` — **bắt nhịp bài nhạc** ngay trên máy (dòng khởi âm, tự tương quan, bám phách, khớp lưới phách đều, đoán phách đầu ô nhịp) và tính nhịp từ các lần gõ; `src/game/songs.js` — kho bài nhạc của bé trong IndexedDB, giải mã 32 kHz một kênh. Phát bài theo lưới phách, tạm dừng lúc đứng im: `src/game/audio.js` (`_songTick`, `previewSong`); màn chọn nhạc, nghe thử, gõ nhịp, nhận bài từ điện thoại: `src/main.js` (`gotoMusic`, `openBeatCheck`, `onPhoneMsg`). Thử bộ bắt nhịp với nhạc tổng hợp có nhịp biết trước: xem mục Kiểm tra trong file quy trình.
-- `src/game/dance.js` — luật màn Sân Khấu Nhảy (lịch bài theo phách, động tác, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
+- `src/game/dancemoves.js` — **động tác của màn nhảy**: danh sách (`MOVES`), bộ nhận tư thế tay chân từ hình que (`poseFlags`, các ngưỡng nằm ngay trong hàm), phím tắt cho bàn phím (`keyFlags`), biểu tượng hình que (`moveIcon`). Thử bằng `tools/test-dance.mjs`.
+- `src/game/dance.js` — luật màn Sân Khấu Nhảy **ba mức** (lịch bài theo phách, ô động tác, động tác ghép `COMBOS`, đoạn nhớ bài, thưởng đúng nhịp, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
 - `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
 - `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.

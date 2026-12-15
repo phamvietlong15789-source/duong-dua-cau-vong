@@ -1,11 +1,11 @@
 {
   "name": "duong-dua-cau-vong",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Game đua chạy điều khiển bằng cơ thể qua camera (MediaPipe Pose + Three.js)",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node tools/test-motion.mjs && node tools/test-beat.mjs && node tools/test-arms.mjs && node tools/test-fishing.mjs"
+    "test": "node tools/test-motion.mjs && node tools/test-beat.mjs && node tools/test-arms.mjs && node tools/test-fishing.mjs && node tools/test-dance.mjs"
   },
   "dependencies": {
     "three": "0.187.0",
