@@ -28,6 +28,7 @@ export const ICONS = {
   music: S('<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
   wifi: S('<path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.5a9 9 0 0 1 12.4 0M9.2 16a4 4 0 0 1 5.6 0"/><path d="M12 19.5h.01"/>'),
   zombie: S('<circle cx="12" cy="13.5" r="8"/><circle cx="9" cy="12.5" r="1.9" fill="currentColor"/><circle cx="15.4" cy="13" r="1.1" fill="currentColor"/><path d="M10 17.6h4M7.5 6l3.4 2.2M10.9 6L7.5 8.2M12 5.5V3.5"/>'),
+  plus: S('<path d="M12 5v14M5 12h14"/>'),
   expand: S('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
   share: S('<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M7 11H5.5A1.5 1.5 0 0 0 4 12.5v7A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H17"/>'),
   snow: S('<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.4 4.4L12 6.6l2.6-2.2M9.4 19.6l2.6-2.2 2.6 2.2"/>'),
