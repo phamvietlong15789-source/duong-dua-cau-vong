@@ -9,7 +9,10 @@ import { Dance, MOVES, LEVELS } from './game/dance.js';
 import { poseFlags, keyFlags, keyHint, moveIcon } from './game/dancemoves.js';
 import { Fishing, promptOf, POND } from './game/fishing.js';
 import { FishView } from './game/fishview.js';
-import { ArmGestures, blankArm } from './motion/arms.js';
+import { Golf, HOLE_COUNT, CLUBS } from './game/golf.js';
+import { GolfView } from './game/golfview.js';
+import { GolfSwing, blankSwing } from './motion/swing.js';
+import { ArmGestures, blankArm, ARM_SENS } from './motion/arms.js';
 import { listSongs, getSong, getSongBytes, saveSong, removeSong, prepareSong, decodeSong, songName, songBeats, MAX_SONGS, MAX_BYTES } from './game/songs.js';
 import { tapGrid } from './game/beat.js';
 import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
@@ -66,6 +69,7 @@ const confetti = new Particles(world.scene, { max: 500, kind: 'square' });
 const stage = new THREE.Group();
 world.scene.add(stage);
 const fview = new FishView(world, world.scene, { puffs, sparkle }); // cần câu, phao, cá của màn Hồ Câu Cá
+const gview = new GolfView(world, world.scene, { puffs, sparkle }); // sân, bóng, gậy của màn Đồi Golf
 let pixelScale = 1;
 
 function resize() {
@@ -91,15 +95,17 @@ sound.setMusic(settings.music === '1');
 sound.setSfx(settings.sfx === '1');
 const trackers = [new MotionTracker(), new MotionTracker()];
 const arms = [new ArmGestures(), new ArmGestures()]; // động tác tay (câu cá)
+const swings = [new GolfSwing(), new GolfSwing()]; // cú vung golf
 for (const t of trackers) t.setSensitivity(settings.sens);
 for (const a of arms) a.setSensitivity(settings.sens);
+for (const g of swings) g.setSensitivity(settings.sens);
 const detector = new PoseDetector();
 const host = new HostLink({ onMessage: onPhoneMsg, onStatus: onPhoneStatus });
 const ui = new UI({ onAct: act, sound });
 
 const blankCtl = () => ({
   present: false, run: 0, lane: 0, laneX: 0, crouch: false, air: false, jumpSeq: 0, boostSeq: 0, handsUp: false,
-  cursor: null, steps: 0, calibProgress: 0, calibrated: false, calibrating: false, hint: 'noperson', fullBody: false, arm: blankArm(),
+  cursor: null, steps: 0, calibProgress: 0, calibrated: false, calibrating: false, hint: 'noperson', fullBody: false, arm: blankArm(), swing: blankSwing(),
 });
 
 const app = {
@@ -113,6 +119,7 @@ const app = {
   tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
   zombies: null, zcam: null, yard: false, // màn Trốn Zombie: đàn zombie, camera mở màn / cuối màn
   fish: null, fishRun: false, fishEndT: 0, fishSeen: {}, fseq: [{ cast: 0, hook: 0, sync: true }, { cast: 0, hook: 0, sync: true }], reelTick: [0, 0], // màn Hồ Câu Cá
+  golf: null, golfRun: false, golfEndT: 0, golfSeen: {}, gseq: [{ n: 0, sync: true }, { n: 0, sync: true }], gsmall: 0, gassist: false, // màn Đồi Golf
   songs: [], songBuf: null, beatChk: null, songBusy: false, rx: null, delArm: null, delT: 0, // nhạc của bé (Sân Khấu Nhảy)
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
@@ -128,11 +135,13 @@ function resetControl() {
   app.sync = [true, true];
   for (const t of trackers) { t.reset(); t.setSensitivity(settings.sens); }
   for (const a of arms) { a.reset(); a.setSensitivity(settings.sens); }
+  for (const g of swings) { g.reset(); g.setSensitivity(settings.sens); }
 }
 function syncSeq(i) {
   if (!app.sync[i]) return;
   app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false;
   app.fseq[i].sync = true;
+  app.gseq[i].sync = true;
 }
 
 // ---------------- Thế giới (màn chơi) ----------------
@@ -204,7 +213,7 @@ function removeCharAt(k) {
   for (const key of [...app.charCache.keys()]) if (key.startsWith(def.id)) app.charCache.delete(key);
   app.charSel = app.charSel.map((s) => (s === k ? Math.max(0, k - 1) : s > k ? s - 1 : s));
 }
-function clearStage() { for (const c of [...stage.children]) stage.remove(c); fview.clear(); }
+function clearStage() { for (const c of [...stage.children]) stage.remove(c); fview.clear(); gview.clear(); }
 
 // ---------------- Chuyển màn hình ----------------
 function go(name, opts) {
@@ -227,6 +236,8 @@ function goHome() {
   app.danceRun = false;
   app.fish = null;
   app.fishRun = false;
+  app.golf = null;
+  app.golfRun = false;
   $('speed').classList.remove('on');
   showLineup();
   go('title');
@@ -260,7 +271,9 @@ function gotoWorlds() {
 }
 function updateWorldNote() {
   let t = '';
-  if (nPlayers() === 2) {
+  if (nPlayers() === 2 && theme().golf) {
+    t = 'Hai bé thay phiên đánh như golf thật: bé nào ở xa lỗ hơn thì đánh trước. Tới lượt bé nào thì bé đó vung, bé kia đứng xa ra một chút.';
+  } else if (nPlayers() === 2) {
     t = app.mode === 'keys'
       ? 'Bàn phím: bé trái dùng A D W S (E để tăng tốc), bé phải dùng các phím mũi tên (Enter để tăng tốc).'
       : 'Hai bé đứng cạnh nhau, cách nhau một sải tay. Bé đứng bên trái điều khiển nhân vật bên trái.';
@@ -276,6 +289,7 @@ function chooseWorld(w, now) {
     settings.world = w;
     saveSettings();
     if (['worlds', 'title'].includes(app.screen)) showLineup(); else applyWorld();
+    if (app.screen === 'worlds') updateWorldNote();
   };
   if (now) run(); else previewTimer = setTimeout(run, 320);
 }
@@ -372,7 +386,7 @@ addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (!f) return;
   e.preventDefault();
-  if (['race', 'prep', 'loading', 'pause', 'dance', 'fish', 'tut'].includes(app.screen) || modalOpen() || beatOpen()) return;
+  if (['race', 'prep', 'loading', 'pause', 'dance', 'fish', 'golf', 'tut'].includes(app.screen) || modalOpen() || beatOpen()) return;
   if ((f.type || '').startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name || '')) { // file nhạc: thêm bài cho Sân Khấu Nhảy
     (app.screen === 'music' ? Promise.resolve() : gotoMusic()).then(() => addSongFile(f));
     return;
@@ -419,6 +433,7 @@ function pollLocal(now) {
   for (let i = 0; i < n; i++) {
     app.ctls[i] = trackers[i].update(asg[i], now);
     app.ctls[i].arm = arms[i].update(asg[i], trackers[i], now);
+    app.ctls[i].swing = swings[i].update(asg[i], trackers[i], now);
     app.pts[i] = trackers[i].points();
     syncSeq(i);
   }
@@ -519,7 +534,7 @@ function onPhoneMsg(m) {
   }
   if (m.t === 'nav' && typeof m.k === 'string') { handleKey(m.k, false); return; }
   if (m.t === 'song-begin' && typeof m.id === 'string') {
-    if (['race', 'prep', 'dance', 'fish', 'pause', 'tut', 'loading'].includes(app.screen) || app.songBusy || beatOpen()) { host.send({ t: 'song-err', why: 'busy' }); return; }
+    if (['race', 'prep', 'dance', 'fish', 'golf', 'pause', 'tut', 'loading'].includes(app.screen) || app.songBusy || beatOpen()) { host.send({ t: 'song-err', why: 'busy' }); return; }
     const size = +m.size || 0;
     if (size <= 0 || size > MAX_BYTES) { host.send({ t: 'song-err', why: 'big' }); return; }
     app.rx = { id: m.id, name: songName(typeof m.name === 'string' ? m.name : 'Bài nhạc'), size, parts: [], got: 0, shown: -1 };
@@ -597,6 +612,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   const k = normKey(e);
+  if (app.screen === 'golf' && k) { let kk = k.startsWith('p1') ? k.slice(2) : k; if (kk === 'boost') kk = 'ok'; golfKey(kk, false, false); }
   if (k === 'down') keys[duoKeys() ? 1 : 0].crouch = false;
   else if (k === 'p1down') keys[0].crouch = false;
 });
@@ -614,6 +630,13 @@ function handleKey(k, repeat) {
     let i = duoKeys() ? 1 : 0, kk = k;
     if (k.startsWith('p1')) { if (!duoKeys()) return; i = 0; kk = k.slice(2); }
     danceKey(i, kk);
+    return;
+  }
+  if (app.screen === 'golf') { // màn golf: hai bé thay phiên nên dùng chung phím; ◀ ▶ ngắm, giữ OK lấy đà rồi thả
+    if (k === 'back' || k === 'pause') { pauseRace('manual'); return; }
+    let kk = k.startsWith('p1') ? k.slice(2) : k;
+    if (kk === 'boost') kk = 'ok';
+    golfKey(kk, repeat, true);
     return;
   }
   if (app.screen === 'fish') { // màn câu cá: ngắm, lấy đà, quăng, giật, quay bằng phím
@@ -666,7 +689,7 @@ function back() {
   if (beatOpen()) { closeBeat(); return true; }
   if (s === 'music') { gotoWorlds(); return true; }
   if (s === 'title' || s === 'loading') return false;
-  if (s === 'race' || s === 'dance' || s === 'fish') { pauseRace('manual'); return true; }
+  if (s === 'race' || s === 'dance' || s === 'fish' || s === 'golf') { pauseRace('manual'); return true; }
   if (s === 'pause') { resumeRace(); return true; }
   if (s === 'phone' || s === 'camera' || s === 'keys') { go('control'); return true; }
   if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else if (theme().stage) gotoMusic(); else gotoWorlds(); return true; }
@@ -710,7 +733,7 @@ document.addEventListener('webkitfullscreenchange', updateFsUI);
 // điện thoại đứng dọc: tấm “Xoay ngang” che màn hình (CSS); đang chơi thì tạm dừng, xoay ngang lại thì chơi tiếp
 const portraitMQ = matchMedia('(orientation: portrait) and (max-width: 900px) and (pointer: coarse)');
 function onOrient() {
-  if (portraitMQ.matches) { if (app.screen === 'race' || app.screen === 'dance' || app.screen === 'fish') pauseRace('rotate'); }
+  if (portraitMQ.matches) { if (app.screen === 'race' || app.screen === 'dance' || app.screen === 'fish' || app.screen === 'golf') pauseRace('rotate'); }
   else if (app.pauseReason === 'rotate') resumeRace();
 }
 if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', onOrient); else portraitMQ.addListener(onOrient);
@@ -883,6 +906,8 @@ function setupRace() {
   app.danceRun = false;
   app.fish = null;
   app.fishRun = false;
+  app.golf = null;
+  app.golfRun = false;
   syncWorld();
   const n = nPlayers();
   const th = theme();
@@ -928,7 +953,7 @@ function startPrep(quick) {
     ensureSong().then(() => startPrep(quick));
     return;
   }
-  if (stage) setupDance(); else if (theme().fish) setupFish(); else setupRace();
+  if (stage) setupDance(); else if (theme().fish) setupFish(); else if (theme().golf) setupGolf(); else setupRace();
   const steps = camMode() ? STEPS : [];
   app.prep = { steps, i: 0, t: 0, doneT: 0, s: [{}, {}], ok: [false, false] };
   app.countT = 0;
@@ -957,7 +982,7 @@ function updatePrep(dt) {
   const p = app.prep;
   const st = p && p.steps[p.i];
   if (!st) return;
-  const n = app.dance ? app.dance.n : app.fish ? app.fish.n : app.race.players.length;
+  const n = app.dance ? app.dance.n : app.fish ? app.fish.n : app.golf ? app.golf.n : app.race.players.length;
   p.t += dt;
   if (p.doneT > 0) { p.doneT -= dt; if (p.doneT <= 0) nextStep(); return; }
   let all = true, prog = 0;
@@ -984,7 +1009,7 @@ function updatePrep(dt) {
     sound.play('good');
     $('coach').classList.add('done');
     $('coach-title').textContent = pick(PRAISE);
-    const spots = app.dance || app.fish ? app.kidChars.map((ch) => ch.root.position) : app.race.players.map((P) => ({ x: world.trackX[P.track] + P.x, z: -P.d }));
+    const spots = app.dance || app.fish || app.golf ? app.kidChars.map((ch) => ch.root.position) : app.race.players.map((P) => ({ x: world.trackX[P.track] + P.x, z: -P.d }));
     for (const q of spots) sparkle.emit(16, { x: q.x, y: 1.4, z: q.z, speed: 4, up: 2, life: 0.8, size: 0.6, gravity: 3, colors: theme().sparkle });
   } else if (p.t > 15 && st.id !== 'stand') {
     nextStep();
@@ -1008,6 +1033,7 @@ function skipPrep() {
 function startCountdown() {
   if (app.dance) { startDanceShow(); return; }
   if (app.fish) { startFishRound(); return; }
+  if (app.golf) { startGolfRound(); return; }
   app.countT = 3.999;
   app.lastSec = 4;
   app.prep = null;
@@ -1054,6 +1080,7 @@ function pauseRace(reason) {
   if (app.pauseReason) return;
   if (app.screen === 'dance') { if (!app.dance || app.dance.done) return; }
   else if (app.screen === 'fish') { if (!app.fish || app.fish.done) return; }
+  else if (app.screen === 'golf') { if (!app.golf || app.golf.done) return; }
   else {
     if (app.screen !== 'race') return;
     const R = app.race;
@@ -1092,6 +1119,12 @@ function resumeRace() {
     go('fish');
     sound.play('go');
     fshout(0, 'Câu tiếp nào!');
+    return;
+  }
+  if (app.golf) {
+    go('golf');
+    sound.play('go');
+    gshout('Đánh tiếp nào!');
     return;
   }
   go('race');
@@ -1909,6 +1942,8 @@ function setupDance() {
   resetTerrainView();
   app.fish = null;
   app.fishRun = false;
+  app.golf = null;
+  app.golfRun = false;
   syncWorld();
   const n = nPlayers();
   const sb = currentSong();
@@ -2347,6 +2382,8 @@ function setupFish() {
   resetTerrainView();
   app.dance = null;
   app.danceRun = false;
+  app.golf = null;
+  app.golfRun = false;
   syncWorld();
   const n = nPlayers();
   // con cá đầu tiên của mỗi lần mở game (theo từng cách điều khiển) có hướng dẫn từng bước, chưa tính giờ
@@ -2695,6 +2732,405 @@ function updateFishEnd(dt) {
   if (Math.random() < dt * 2.5) confetti.emit(16, { x: (Math.random() - 0.5) * 7, y: 6, z: 0, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
 }
 
+// ================= Màn Đồi Golf =================
+// Đánh golf như ngoài đời: chụm hai tay như cầm gậy → đưa tay lên một bên (lấy đà) → vung xuống thật nhanh qua trước bụng.
+// Vung càng nhanh bóng bay càng xa; lên green thì game đổi sang gậy gạt, bé gạt nhẹ như con lắc. Game tự chọn gậy.
+// Lời nhắc theo tình huống: s[0] khi chơi bằng camera, s[1] khi chơi bằng bàn phím / remote
+const GPROMPT = {
+  ready: { t: 'Chụm hai tay như cầm gậy', s: ['Tay để trước bụng · nghiêng người để chỉnh hướng', 'Bấm ◀ ▶ để ngắm, giữ OK để lấy đà'] },
+  swing: { t: 'Đưa tay lên rồi vung thật mạnh!', s: ['Vung càng nhanh, bóng bay càng xa', 'Giữ OK, thanh đầy tới đâu thì thả ra'] },
+  back: { t: 'Vung xuống thật nhanh!', s: ['Vung qua trước bụng sang bên kia', 'Thả phím (hoặc bấm OK lần nữa) để đánh'] },
+  putt: { t: 'Lên green rồi! Gạt nhẹ thôi', s: ['Tay buông thẳng, lắc nhẹ như con lắc', 'Bấm ◀ ▶ để ngắm, giữ OK để lấy đà'] },
+  puttBack: { t: 'Gạt nhẹ về phía lỗ!', s: ['Gạt nhẹ qua trước bụng', 'Thả phím (hoặc bấm OK lần nữa) để gạt'] },
+  bigger: { t: 'Đưa tay lên cao hơn nữa!', s: ['Lấy đà lên ngang vai rồi mới vung nhé', ''], alert: true },
+  assist: { t: 'Để tớ đánh giúp nhé!', s: ['Hoặc bé vung thử lần nữa nào', ''], alert: true },
+};
+const CLUB_HINT = { wood: 'vung mạnh, bóng bay xa', iron: 'vung vừa sức', wedge: 'bóng bay bổng lên cao', sand: 'vung mạnh cho bóng ra khỏi cát', putter: 'gạt nhẹ cho bóng lăn' };
+const gkeys = [null, null];
+const newGK = () => ({ charge: -1, held: false, t0: 0, shot: null, aimStep: 0 });
+const ghud = { p: [{}, {}] };
+const gbt = {};
+const golfPow = (v, putt) => { // tốc độ cú vung thật (thân/giây) → lực 0..1, thấp vẫn có tác dụng, cao thì bão hoà dần
+  const K = ARM_SENS[settings.sens] || 1, v0 = (putt ? 0.35 : 1.5) * K, v1 = (putt ? 3.2 : 11) * K;
+  const p = clamp((v - v0) / (v1 - v0), 0.03, 1);
+  return 1 - Math.pow(1 - p, 1.6);
+};
+
+function setupGolf() {
+  resetTerrainView();
+  bend.uBendY.value = 0; // sân golf phẳng, nhìn xa không bị cong xuống
+  app.dance = null; app.danceRun = false; app.fish = null; app.fishRun = false;
+  syncWorld();
+  const n = nPlayers();
+  const guide = settings.tutorial === '1' && !app.golfSeen[app.mode];
+  const start = (storage.get('ddcv.golfNext', 0) | 0) % HOLE_COUNT;
+  app.golf = new Golf({ players: n, length: settings.length, difficulty: settings.diff, start, guide, seed: (Math.random() * 1e9) | 0 });
+  app.golfRun = false; app.golfEndT = 0;
+  view.clear();
+  if (view.start) view.start.visible = false;
+  clearStage();
+  const pdefs = [app.chars[app.charSel[0]]];
+  if (n === 2) pdefs.push(app.chars[app.charSel[1]]);
+  app.kidChars = pdefs.map((def, i) => {
+    const ch = charObj(def, '#g' + i);
+    ch.setFacing('camera'); ch.setTag(null); ch.setMarker(n === 2, PCOLOR[i]);
+    ch.root.position.set(i ? 1.5 : -1.5, 0, 0.6);
+    ch.root.rotation.y = 0;
+    stage.add(ch.root);
+    return ch;
+  });
+  app.backChars = [];
+  gview.setup(app.golf, app.kidChars, n === 2 ? PCOLOR : [0xffd23f], camMode());
+  gview.buildHole(app.golf.hole, app.golf.D);
+  gkeys[0] = newGK(); gkeys[1] = newGK();
+  for (const q of app.gseq) q.sync = true;
+  app.scene = 'golf';
+  app.pauseReason = null;
+  app.absentT = 0;
+  sparkle.clear(); puffs.clear(); confetti.clear();
+  setupGolfHUD();
+}
+
+function startGolfRound() {
+  app.prep = null;
+  app.countT = 0;
+  go('golf');
+  app.golfRun = true;
+  for (const q of app.gseq) q.sync = true;
+  sound.startMusic('golf');
+  const G = app.golf, H = G.hole;
+  gbanner('flag', `Hố ${H.id} · ${H.name} — par ${H.par}, ${H.len} m`, 3200);
+  if (camMode()) setTimeout(() => { if (app.golf === G && app.screen === 'golf') gshout('Vung tay không — đừng cầm gậy thật nhé!', 2400); }, 600);
+  sound.play('go');
+}
+
+// phím trong màn golf: ◀ ▶ ngắm, giữ OK lấy đà rồi thả (hoặc bấm OK hai lần)
+function golfKey(k, repeat, down = true) {
+  const G = app.golf;
+  if (!G || !app.golfRun || G.phase !== 'aim') return;
+  const i = G.turn, K = gkeys[i];
+  const ok = k === 'ok' || k === 'boost' || k === 'up';
+  if (!down) { // thả phím
+    if (ok && K.held && K.charge >= 0.25) golfFire(i);
+    K.held = false;
+    return;
+  }
+  if (k === 'left' || k === 'right') { if (K.charge < 0) K.aimStep += (k === 'left' ? -1 : 1) * 0.045; return; }
+  if (!ok || repeat) return;
+  if (K.charge < 0) { K.charge = 0; K.held = true; sound.play('move'); }
+  else golfFire(i);
+}
+function golfFire(i) {
+  const K = gkeys[i];
+  if (K.charge < 0) return;
+  K.shot = { q: fpow(K.charge) };
+  K.charge = -1; K.held = false;
+  gview.release(i);
+}
+
+// tư thế cầm gậy, cú vung của bé i (camera, điện thoại hoặc bàn phím) → input cho luật golf
+function golfInput(i, dt) {
+  const G = app.golf, K = gkeys[i];
+  if (!camMode()) {
+    if (K.charge >= 0) { K.charge += dt; gview.charge(i, fpow(K.charge)); }
+    const c = { present: true, noAssist: true, shot: K.shot, aimStep: K.aimStep, busy: K.charge >= 0, live: false, hands: null, side: 0, pow: K.charge >= 0 ? fpow(K.charge) : null, phase: K.charge >= 0 ? 'back' : 'addr' };
+    K.shot = null; K.aimStep = 0;
+    return c;
+  }
+  const ctl = app.ctls[i], s = ctl.swing || blankSwing(), q = app.gseq[i];
+  let shot = null;
+  if (q.sync) { q.n = s.seq; q.sync = false; }
+  if (s.seq !== q.n) {
+    if (s.seq > q.n && i === G.turn && G.phase === 'aim') {
+      const putt = G.clubFor(G.players[i]) === 'putter';
+      if (!putt && s.lift < 0.3 && s.amp < 0.35 && s.v < 2.5) { app.gsmall = 2.2; sound.play('nope'); } // cú vung nhỏ quá với gậy dài: chưa tính
+      else shot = { q: golfPow(s.v, putt), v: s.v };
+    }
+    q.n = s.seq;
+  }
+  const busy = s.phase === 'back' || s.phase === 'follow';
+  const lx = ctl.laneX || 0, lean = Math.abs(lx) < 0.25 ? 0 : (lx - Math.sign(lx) * 0.25) / 0.75;
+  return { present: ctl.present, shot, aimAbs: lean * 0.38, busy, live: true, hands: s.seen ? { x: s.x, y: s.y } : null, side: s.side, phase: s.phase, pow: null };
+}
+
+function gbanner(icon, text, ms = 2400) {
+  const el = $('gbanner');
+  $('gbanner-ic').innerHTML = ICONS[icon] || '';
+  $('gbanner-t').textContent = text;
+  el.classList.add('on');
+  clearTimeout(gbt.b);
+  gbt.b = setTimeout(() => el.classList.remove('on'), ms);
+}
+function gshout(t, ms = 1300) {
+  const el = $('gshout');
+  el.textContent = t;
+  el.classList.add('on');
+  clearTimeout(gbt.s);
+  gbt.s = setTimeout(() => el.classList.remove('on'), ms);
+}
+function gresult(e) {
+  const el = $('gres');
+  el.firstElementChild.textContent = e.label;
+  const stars = Array.from({ length: Math.min(5, e.stars) }, () => `<span class="st">${ICONS.star}</span>`).join('');
+  let line = `${e.strokes} gậy · par ${e.par} ${stars}`;
+  if (e.auto) line += ' <em>Bạn thú giúp</em>';
+  el.lastElementChild.innerHTML = line;
+  el.classList.toggle('ace', !!e.ace);
+  el.classList.add('on');
+  clearTimeout(gbt.r);
+  gbt.r = setTimeout(() => el.classList.remove('on'), 2600);
+}
+
+function setupGolfHUD() {
+  const G = app.golf;
+  for (let i = 0; i < 2; i++) {
+    if (i < G.n) $('gc' + i + '-av').innerHTML = avatarSVG(app.chars[app.charSel[i]]);
+    ghud.p[i] = { stars: -1, sub: null, act: null };
+  }
+  Object.assign(ghud, { hole: null, dist: null, club: null, key: null, demoT: 0, pow: -2, powT: 0, shotQ: null, ideal: null, mini: null });
+  for (const id of ['gbanner', 'gshout', 'gres']) $(id).classList.remove('on');
+  app.gsmall = 0; app.gassist = false;
+  updateGolfHUD([], 0);
+}
+
+// hình que làm mẫu cú vung golf (lấy đà sang bên phải màn hình, như bé soi gương)
+function golfDemoQ(key, t) {
+  const sm = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
+  let phi = 0;
+  if (key === 'swing' || key === 'bigger') { const u = t % 2.6; phi = u < 0.8 ? 2.1 * sm(u / 0.8) : u < 1.0 ? 2.1 : u < 1.3 ? 2.1 - 4.1 * sm((u - 1.0) / 0.3) : u < 1.9 ? -2.0 : -2.0 + 2.0 * sm((u - 1.9) / 0.6); }
+  else if (key === 'back') { const u = t % 1.6; phi = u < 0.5 ? 2.1 : u < 0.8 ? 2.1 - 4.1 * sm((u - 0.5) / 0.3) : -2.0 + 2.0 * sm((u - 0.8) / 0.8); }
+  else if (key === 'putt' || key === 'puttBack') phi = Math.sin(t * 3.2) * 0.42;
+  else phi = Math.sin(t * 1.5) * 0.06;
+  return { phi, q: { armL: -phi - 0.32, armR: phi - 0.32, elL: 0, elR: 0, bow: 0.25 } };
+}
+function drawGolfDemo(cv, key, t) {
+  const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  const { phi, q } = golfDemoQ(key, t);
+  const pts = stickPoints(q, w / h);
+  drawSkeleton(ctx, pts, BONES, IDX, w, h, { lw: Math.max(4, w / 26), color: '#3a2350', glow: key === 'back' || key === 'puttBack' ? '#ff5c8a' : '#8fdc7c' });
+  // gậy golf nối dài từ hai bàn tay
+  const hx = ((pts[5][0] + pts[6][0]) / 2) * w, hy = ((pts[5][1] + pts[6][1]) / 2) * h;
+  const L = h * (key === 'putt' || key === 'puttBack' ? 0.24 : 0.3), a = phi + Math.min(0.9, Math.max(-0.9, phi * 0.35));
+  const ex = hx + Math.sin(a) * L * (w > h ? 1 : 1), ey = hy + Math.cos(a) * L;
+  ctx.strokeStyle = '#8a93a6'; ctx.lineWidth = Math.max(3, w / 48); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.fillStyle = '#3a2350'; ctx.beginPath(); ctx.ellipse(ex, ey, w / 22, w / 34, a, 0, 7); ctx.fill();
+}
+
+function golfPromptKey(G, c) {
+  if (!app.golfRun || app.screen !== 'golf' || G.phase !== 'aim') return null;
+  if (app.gassist) return 'assist';
+  if (app.gsmall > 0) return 'bigger';
+  const putt = G.clubFor(G.active) === 'putter';
+  if (c.phase === 'back') return putt ? 'puttBack' : 'back';
+  if (!camMode()) return putt ? 'putt' : 'ready';
+  if (c.phase === 'addr') return putt ? 'putt' : 'swing';
+  return putt ? 'putt' : 'ready';
+}
+
+function updateGolfHUD(inputs, dt) {
+  const G = app.golf;
+  if (!G || !G.hole) return;
+  const keysMode = !camMode(), duo = G.n === 2;
+  G.players.forEach((P, i) => {
+    const h = ghud.p[i];
+    if (P.stars !== h.stars) {
+      if (h.stars >= 0) $('gc' + i + '-stars').parentElement.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 220 });
+      h.stars = P.stars; $('gc' + i + '-stars').textContent = P.stars;
+    }
+    const over = P.total - P.par;
+    const sub = P.holed ? 'Đã vào lỗ ✓' : `Gậy thứ ${P.strokes + 1}` + (P.holes.length ? ` · tổng ${P.total} (${over > 0 ? '+' + over : over === 0 ? 'đúng par' : over})` : '');
+    if (sub !== h.sub) { h.sub = sub; $('gc' + i + '-sub').textContent = sub; }
+    const act = duo && G.turn === i && G.phase !== 'intro';
+    if (act !== h.act) { h.act = act; $('gc' + i).classList.toggle('turn', act); }
+  });
+  const H = G.hole;
+  const ht = `Hố ${G.hi + 1}/${G.count}`;
+  if (ht !== ghud.hole) { ghud.hole = ht; $('ghole-t').textContent = ht; }
+  const P = G.active, pl = G.phase === 'aim' ? G.plan(P) : null;
+  const dist = G.phase === 'intro' ? `${H.name} · par ${H.par}` : `Par ${H.par} · còn ${Math.max(0, Math.round(G.distOf(P)))} m`;
+  if (dist !== ghud.dist) { ghud.dist = dist; $('ghole-s').textContent = dist; }
+  // gậy đang cầm
+  const club = pl ? pl.club : null;
+  if (club !== ghud.club) {
+    ghud.club = club;
+    $('gclub').classList.toggle('on', !!club);
+    if (club) { $('gclub-t').textContent = CLUBS[club].name; $('gclub-d').textContent = CLUB_HINT[club]; $('gclub-ic').innerHTML = ICONS.golf; }
+  }
+  // lời nhắc
+  const c = inputs[G.turn] || {};
+  const key = golfPromptKey(G, c);
+  const mini = !G.guide && G.shots >= 2 && key !== 'assist' && key !== 'bigger';
+  const el = $('gp');
+  if (key !== ghud.key || mini !== ghud.mini) {
+    ghud.key = key; ghud.mini = mini;
+    el.classList.toggle('on', !!key);
+    if (key) {
+      const M = GPROMPT[key];
+      const sub = M.s[keysMode ? 1 : 0] || M.s[0];
+      el.children[1].children[0].textContent = M.t;
+      el.children[1].children[1].textContent = sub;
+      el.classList.toggle('alert', !!M.alert);
+      el.classList.toggle('mini', mini);
+      el.classList.toggle('nodemo', keysMode);
+    }
+  }
+  if (key && !mini && !keysMode) { ghud.demoT += dt; drawGolfDemo(el.firstElementChild, key, ghud.demoT); }
+  const gs = gview.golferSide > 0 ? 'r' : 'l'; // người đánh đứng bên phải màn hình thì bảng lời nhắc dời sang trái
+  if (document.body.dataset.gside !== gs) document.body.dataset.gside = gs;
+  // thanh lực: lúc giữ phím (bàn phím) và ngay sau cú đánh; vạch vàng = lực vừa đẹp để tới lỗ
+  ghud.powT = Math.max(0, ghud.powT - dt);
+  const live = c.pow != null ? c.pow : null;
+  const pw = live != null ? live : ghud.powT > 0 ? ghud.shotQ : null;
+  const ideal = live != null && pl ? pl.ideal : ghud.ideal;
+  const pk = pw == null ? -1 : Math.round(pw * 100), ik = Math.round((ideal || 0) * 100);
+  if (pk !== ghud.pow || ik !== ghud.ik) {
+    ghud.pow = pk; ghud.ik = ik;
+    $('gpow').classList.toggle('on', pk >= 0);
+    if (pk >= 0) { $('gpow-f').style.width = pk + '%'; $('gpow-i').style.left = ik + '%'; $('gpow-t').textContent = `Lực ${pk}%`; }
+  }
+  app.gsmall = Math.max(0, (app.gsmall || 0) - dt);
+}
+
+function handleGolfEvent(e) {
+  const G = app.golf;
+  gview.onEvent(e);
+  const duo = G.n === 2, who = (p) => (duo ? PNAME[p] : 'Bé');
+  switch (e.t) {
+    case 'hole':
+      gbanner('flag', `Hố ${G.order[e.k] + 1} · ${e.name} — par ${e.par}, ${e.len} m`, 3200);
+      sound.play('go');
+      break;
+    case 'turn':
+      app.gassist = false; app.gsmall = 0;
+      if (duo) gbanner('golf', `Tới lượt ${who(e.p).toLowerCase()}!`, 1700);
+      if (e.club === 'putter' && e.first === false && G.players[e.p].strokes > 0 && e.lie === 'green') gshout('Lên green rồi! Gạt nhẹ thôi', 1500);
+      break;
+    case 'shot':
+      app.gassist = false;
+      ghud.shotQ = e.q; ghud.ideal = e.ideal; ghud.powT = 2.4;
+      sound.play(e.club === 'putter' ? 'tap' : 'whack');
+      if (!camMode() || e.assist) { if (gkeys[e.p] && gkeys[e.p].charge >= 0) gkeys[e.p].charge = -1; if (e.assist) gview.release(e.p); }
+      if (e.assist) gshout('Tớ đánh giúp nè!', 1200);
+      else if (e.club !== 'putter' && e.q >= 0.97) gshout('Vung mạnh quá!', 900);
+      if (camMode() && G.guide === false && e.stroke === 1 && G.hi === 0 && !app.golfSeen[app.mode]) app.golfSeen[app.mode] = true;
+      break;
+    case 'land': sound.play(e.s === 'sand' ? 'sandhit' : e.s === 'green' ? 'thud' : 'thud'); break;
+    case 'bounce': if (e.v > 3) sound.play('thud'); break;
+    case 'water': sound.play('splash'); gbanner('fish', 'Ùm! Bóng xuống nước — đặt lại trên bờ nhé', 2300); break;
+    case 'out': sound.play('oops'); gbanner('flag', 'Bóng bay ra ngoài sân — đặt lại trong sân nhé', 2300); break;
+    case 'lip': sound.play('lip'); gshout('Suýt vào!', 1100); break;
+    case 'rest': {
+      const d = Math.round(e.d);
+      if (e.d <= G.D.gimme) break;
+      const t = e.s === 'sand' ? 'Bóng vào bãi cát rồi!' : e.s === 'green' && e.club !== 'putter' ? 'Lên green rồi!' : e.club === 'putter' ? (d <= 1 ? 'Sát lỗ rồi!' : `Còn ${d} m`) : `Bay ${Math.round(e.len)} m · còn ${d} m`;
+      gshout(t, 1500);
+      break;
+    }
+    case 'rollIn': if (e.gimme) gshout('Sát lỗ rồi, bóng tự lăn vào!', 1500); else if (e.auto) gshout('Để tớ giúp đưa bóng vào lỗ nhé!', 1800); break;
+    case 'holed': {
+      sound.play('cup');
+      setTimeout(() => sound.play(e.ace ? 'finish' : 'yay'), 250);
+      gresult(e);
+      const ch = app.kidChars[e.p];
+      if (ch) ch.express('wide', 'happy', 0, 1.6);
+      const n = e.ace ? 90 : e.stars >= 4 ? 60 : 36;
+      confetti.emit(n, { x: G.hole.cupX, y: 3.2, z: G.hole.cupZ - 1.5, spread: 2.6, speed: 3.6, up: 2.6, life: 2.2, size: 0.13, gravity: 4, drag: 1.3, colors: CONFETTI });
+      break;
+    }
+    case 'holeEnd': break;
+    case 'assistSoon': app.gassist = true; break;
+    case 'guideDone': app.golfSeen[app.mode] = true; break;
+    case 'end':
+      app.golfRun = false;
+      app.golfEndT = 0.0001;
+      storage.set('ddcv.golfNext', (G.order[G.count - 1] + 1) % HOLE_COUNT);
+      for (let i = 0; i < 4; i++) confetti.emit(40, { x: G.hole.cupX + (Math.random() - 0.5) * 8, y: 6, z: G.hole.cupZ, spread: 5, speed: 5, up: 3, life: 2.6, size: 0.32, gravity: 4, drag: 1.2, colors: CONFETTI });
+      sound.play('finish');
+      break;
+    default: break;
+  }
+}
+
+const GNOINP = { present: true, shot: null, busy: false, live: false, hands: null, side: 0, pow: null, noAssist: true };
+function updateGolfScene(dt, now) {
+  const G = app.golf;
+  if (!G) return;
+  const useCam = camMode();
+  const here = activeCtls().every((c) => c.present);
+  setFov(innerWidth / innerHeight < 1.4 ? 60 : 54);
+  // tự tạm dừng khi không thấy bé hoặc mất điện thoại
+  if (app.screen === 'golf' && app.golfRun && useCam && !app.pauseReason) {
+    const lost = app.mode === 'phone' && (!host.connected || now - app.lastCtlAt > 2500);
+    if (lost) pauseRace('phone');
+    else if (!here) { app.absentT += dt; if (app.absentT > 1.8) pauseRace('absent'); }
+    else app.absentT = 0;
+  }
+  if (app.pauseReason) {
+    if (app.pauseReason !== 'manual') {
+      const okNow = here && (app.mode !== 'phone' || (host.connected && now - app.lastCtlAt < 1000));
+      app.backT = okNow ? app.backT + dt : 0;
+      if (app.backT > 0.8) resumeRace();
+    }
+    gview.update(0, app.time, [], cam);
+    return;
+  }
+  if (app.screen === 'prep') updatePrep(dt);
+  const live = app.golfRun && app.screen === 'golf';
+  const inputs = [];
+  for (let i = 0; i < G.n; i++) inputs.push(live ? golfInput(i, dt) : GNOINP);
+  if (live) for (const e of G.update(dt, inputs)) handleGolfEvent(e);
+  if (app.golfEndT > 0) { app.golfEndT += dt; if (app.golfEndT > 2.2 && app.screen === 'golf') showGolfResults(); }
+  gview.update(dt, app.time, inputs, cam);
+  if (app.screen === 'golf') updateGolfHUD(inputs, dt);
+}
+
+function showGolfResults() {
+  const G = app.golf, P = G.players, duo = G.n === 2;
+  $('res-medal').innerHTML = ICONS.golf;
+  $('res-medal').style.background = '#2fb36a';
+  const overTxt = (p) => { const o = p.total - p.par; return o === 0 ? 'đúng par' : o > 0 ? `hơn par ${o}` : `dưới par ${-o}`; };
+  const holes = (p) => p.holes.map((h) => `Hố ${h.idx + 1}: ${h.strokes} gậy`).join(' · ');
+  if (duo) {
+    const s = P.map((p) => p.stars);
+    $('res-title').textContent = s[0] === s[1] ? 'Hai bé đánh golf ngang tài!' : `${PNAME[s[0] > s[1] ? 0 : 1]} nhiều sao hơn!`;
+    $('res-sub').textContent = `Đã chơi ${G.count} hố · ${PNAME[0]}: ${P[0].total} gậy · ${PNAME[1]}: ${P[1].total} gậy`;
+    $('res-stats').innerHTML = tileD('star', P[0].stars, 'sao của bé trái') + tileD('star', P[1].stars, 'sao của bé phải') + tileD('golf', P[0].aces + P[1].aces, 'cú một gậy vào lỗ');
+  } else {
+    const p = P[0];
+    $('res-title').textContent = p.total - p.par <= 0 ? 'Bé đánh golf giỏi quá!' : 'Bé đánh xong cả sân rồi!';
+    $('res-sub').textContent = `${G.count} hố · tổng ${p.total} gậy (${overTxt(p)})` + (p.aces ? ` · ${p.aces} cú một gậy vào lỗ!` : '');
+    $('res-stats').innerHTML = tileD('star', p.stars, 'ngôi sao') + tileD('golf', p.total, 'gậy') + tileD('ruler', p.longest ? Math.round(p.longest) + ' m' : '—', 'cú xa nhất');
+  }
+  $('res-list').innerHTML = P.map((p, i) => {
+    const def = app.chars[app.charSel[i]];
+    const nm = def.name + (duo ? ' (' + PNAME[i].toLowerCase() + ')' : ' (bé)');
+    return `<li class="me p${i}"><span class="pl">${ICONS.golf}</span><span class="av">${avatarSVG(def)}</span>${esc(nm)}<small>${p.stars} sao · ${esc(holes(p))}</small></li>`;
+  }).join('');
+  $('res-list').hidden = false;
+  $('res-music').hidden = true;
+  app.scene = 'golfEnd';
+  const H = G.hole;
+  app.kidChars.forEach((ch, i) => { ch.root.position.set(H.cupX + (G.n === 2 ? (i ? 1.0 : -1.0) : 0) + 1.6, 0, H.cupZ + 1.2); ch.root.rotation.y = 0; ch.setFacing('camera'); });
+  go('results', { focus: '[data-act=again]' });
+}
+
+function updateGolfEnd(dt) {
+  const G = app.golf;
+  if (!G || !G.hole) return;
+  const H = G.hole, wide = innerWidth / innerHeight > 1.34;
+  const fx = H.cupX + 1.6 + (wide ? 3.0 : 0);
+  cam.position.set(fx, 1.9, H.cupZ + 7.8);
+  cam.lookAt(fx, 1.0, H.cupZ);
+  setFov(56);
+  gview.update(dt, app.time, [], cam);
+  cam.position.set(fx, 1.9, H.cupZ + 7.8);
+  cam.lookAt(fx, 1.0, H.cupZ);
+  for (const ch of app.kidChars) ch.animate(dt, { mode: 'cheer' });
+  if (Math.random() < dt * 2.5) confetti.emit(16, { x: H.cupX + (Math.random() - 0.5) * 7, y: 6, z: H.cupZ, spread: 3, speed: 3, up: 1, life: 2.6, size: 0.3, gravity: 3.5, drag: 1.4, colors: CONFETTI });
+}
+
 // ================= Màn Tập động tác =================
 // Bạn thú làm mẫu từng động tác (kèm hình que mẫu), nhân vật của bé bắt chước bé, máy chấm từng động tác;
 // tập xong (hoặc bỏ qua) thì sang chọn màn chơi. Chơi bằng bàn phím: chỉ hiện bảng phím.
@@ -2971,7 +3407,7 @@ function updateCharsScene(dt) {
 let poseLabel = '';
 function updatePoseBox() {
   if (!document.body.classList.contains('posebox')) return;
-  const vis = ['race', 'dance', 'fish', 'prep', 'pause'].includes(app.screen);
+  const vis = ['race', 'dance', 'fish', 'golf', 'prep', 'pause'].includes(app.screen);
   const n = nPlayers();
   if (app.mode === 'local' && (vis || app.screen === 'camera') && app.ptsDirty) {
     if (app.screen === 'camera') drawFrame($('cam-cv'), true);
@@ -3017,7 +3453,7 @@ function frame(now) {
   pollLocal(now);
   updatePoseBox();
   // con trỏ bàn tay trong menu: bé nào giơ tay thì bé đó chọn
-  const pointer = camMode() && !['race', 'dance', 'fish', 'loading', 'prep', 'tut'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
+  const pointer = camMode() && !['race', 'dance', 'fish', 'golf', 'loading', 'prep', 'tut'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
   if (pointer) ui.updateHand(pointer.cursor, dt); else ui.hideHand();
   if (app.scene === 'lineup') updateLineup(dt);
   else if (app.scene === 'chars') updateCharsScene(dt);
@@ -3027,6 +3463,8 @@ function frame(now) {
   else if (app.scene === 'danceEnd') updateDanceEnd(dt);
   else if (app.scene === 'fish') updateFishScene(dt, now);
   else if (app.scene === 'fishEnd') updateFishEnd(dt);
+  else if (app.scene === 'golf') updateGolfScene(dt, now);
+  else if (app.scene === 'golfEnd') updateGolfEnd(dt);
   else if (app.scene === 'tut') updateTutScene(dt);
   // lấp lánh bay lên quanh sân khấu
   if (theme().ambient === 'sparkle' && Math.random() < dt * 5) {
@@ -3042,11 +3480,11 @@ function frame(now) {
   if (view.banners) for (const b of view.banners) b.rotation.y = world.lookBack ? Math.PI : 0;
   if (app.scene !== 'race') setZVig(0);
   if (app.beatChk && app.beatChk.songTime) updateBeatViz();
-  world.update(dt, cam.position.z, app.time);
+  world.update(dt, app.scene === 'golf' || app.scene === 'golfEnd' ? gview.focusZ : cam.position.z, app.time);
   T.frames++;
   if (!T.skipRender) renderer.render(world.scene, cam);
   // tự giảm độ phân giải nếu máy yếu (chế độ Tự động)
-  if (settings.quality === 'auto' && ((app.scene === 'race' && app.screen === 'race') || (app.scene === 'dance' && app.screen === 'dance') || (app.scene === 'fish' && app.screen === 'fish'))) {
+  if (settings.quality === 'auto' && ((app.scene === 'race' && app.screen === 'race') || (app.scene === 'dance' && app.screen === 'dance') || (app.scene === 'fish' && app.screen === 'fish') || (app.scene === 'golf' && app.screen === 'golf'))) {
     fpsAcc += dt; fpsN++;
     if (fpsAcc > 2.5) {
       const fps = fpsN / fpsAcc;
@@ -3092,6 +3530,6 @@ Object.assign(T, {
   finishNow() { if (app.race) app.race.players.forEach((P, i) => { P.d = app.race.length - 2 - i * 2; }); },
   renderer, cam, stage, charObj, CHARACTERS,
   danceSeek(b) { if (app.dance) { app.danceT = b * app.dance.spb; sound.danceResync(); } },
-  startTut, TUT_STEPS, sound, fview, arms,
+  startTut, TUT_STEPS, sound, fview, arms, gview, swings,
 });
-Object.defineProperties(T, { zombies: { get: () => app.zombies }, quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut }, fish: { get: () => app.fish } });
+Object.defineProperties(T, { zombies: { get: () => app.zombies }, quality: { get: () => quality }, fps: { get: () => fpsT }, dance: { get: () => app.dance }, tut: { get: () => app.tut }, fish: { get: () => app.fish }, golf: { get: () => app.golf } });

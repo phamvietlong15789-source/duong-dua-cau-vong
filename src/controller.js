@@ -1,6 +1,7 @@
 // Trang điều khiển trên điện thoại: camera -> nhận diện động tác (1 hoặc 2 bé) -> gửi lệnh sang TV
 import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
 import { ArmGestures } from './motion/arms.js';
+import { GolfSwing } from './motion/swing.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
 import { ControllerLink, encodeState } from './net/link.js';
 import { normCode, prettyCode, prepareCharacterImage, readFileAsDataUrl } from './shared/util.js';
@@ -25,6 +26,7 @@ let link = null;
 let facing = 'user';
 let players = 1;
 const arms = [new ArmGestures(), new ArmGestures()]; // động tác tay cho màn câu cá
+const swings = [new GolfSwing(), new GolfSwing()]; // cú vung cho màn golf
 let states = [trackers[0].state(), trackers[1].state()];
 let lastSend = 0, lastSig = '', tick = 0, wake = null, running = false, upload = null;
 
@@ -91,6 +93,7 @@ function setPlayers(n) {
   detector.setNumPoses(n);
   for (const t of trackers) t.reset();
   for (const a of arms) a.reset();
+  for (const g of swings) g.reset();
   states = [trackers[0].state(), trackers[1].state()];
   $('duo-tip').hidden = n !== 2;
   toast(n === 2 ? 'Chế độ 2 bé: xoay ngang điện thoại để thấy cả hai bé' : 'Chế độ 1 bé', 3500);
@@ -98,7 +101,7 @@ function setPlayers(n) {
 
 function onMessage(m) {
   if (m.t === 'calib') { for (const t of trackers) t.startCalibration(); toast(players === 2 ? 'Hai bé đứng thẳng, yên một chút nhé!' : 'Bé đứng thẳng, yên một chút nhé!'); }
-  else if (m.t === 'sens' && typeof m.v === 'string') { for (const t of trackers) t.setSensitivity(m.v); for (const a of arms) a.setSensitivity(m.v); }
+  else if (m.t === 'sens' && typeof m.v === 'string') { for (const t of trackers) t.setSensitivity(m.v); for (const a of arms) a.setSensitivity(m.v); for (const g of swings) g.setSensitivity(m.v); }
   else if (m.t === 'players') setPlayers(m.n);
   else if (m.t === 'img-ok') toast('Đã gửi nhân vật sang TV!');
   else if (m.t === 'song-got') toast('TV đã nhận bài, đang nghe nhịp. Xem trên TV nhé!', 4000);
@@ -112,7 +115,7 @@ function loop(now) {
   const poses = detector.detect(now);
   if (poses !== undefined) {
     const asg = assignPoses(poses, players, [trackers[0].cx, trackers[1].cx]);
-    for (let i = 0; i < players; i++) { states[i] = trackers[i].update(asg[i], now); states[i].arm = arms[i].update(asg[i], trackers[i], now); }
+    for (let i = 0; i < players; i++) { states[i] = trackers[i].update(asg[i], now); states[i].arm = arms[i].update(asg[i], trackers[i], now); states[i].swing = swings[i].update(asg[i], trackers[i], now); }
     draw();
     send(now, false);
     const seen = states.slice(0, players).filter((s) => s.present).length;
@@ -131,7 +134,7 @@ function loop(now) {
 function send(now, beat) {
   if (!link) return;
   let sig = '';
-  for (let i = 0; i < players; i++) { const s = states[i]; sig += `${s.lane}|${s.crouch}|${s.jumpSeq}|${s.boostSeq}|${s.present}|${s.calibrated}|${s.calibrating}|${s.arm ? s.arm.castSeq + '.' + s.arm.hookSeq + '.' + (s.arm.up ? 1 : 0) : ''};`; }
+  for (let i = 0; i < players; i++) { const s = states[i]; sig += `${s.lane}|${s.crouch}|${s.jumpSeq}|${s.boostSeq}|${s.present}|${s.calibrated}|${s.calibrating}|${s.arm ? s.arm.castSeq + '.' + s.arm.hookSeq + '.' + (s.arm.up ? 1 : 0) : ''}|${s.swing ? s.swing.seq + '.' + s.swing.phase + '.' + s.swing.side : ''};`; }
   if (beat || sig !== lastSig || now - lastSend > 45) {
     const withPts = tick++ % 2 === 0;
     const m = encodeState(states[0], withPts ? trackers[0].points() : null);
@@ -243,4 +246,4 @@ $('song-file').addEventListener('change', async (e) => {
 });
 
 // Móc kiểm thử
-window.__ddcvCtl = { tracker: trackers[0], trackers, arms, get link() { return link; }, get players() { return players; }, send: (m) => link && link.send(m) };
+window.__ddcvCtl = { tracker: trackers[0], trackers, arms, swings, get link() { return link; }, get players() { return players; }, send: (m) => link && link.send(m) };
