@@ -51,6 +51,12 @@ const SONGS = {
 };
 
 // Các đoạn phát bài liền mạch (bỏ qua các lần đứng im), kèm số phách nhạc đã dùng trước mỗi đoạn
+// Chuông báo trong màn nhảy: 1 = động tác mới (đầu mỗi ô động tác, hoặc mỗi động tác mẫu của đoạn nhớ bài), 2 = tới lượt bé làm lại
+function danceCue(s, lb) {
+  if (s.type === 'memo') return lb === 8 ? 2 : lb >= 2 && lb < 8 && lb % 2 === 0 ? 1 : 0;
+  if (s.type !== 'follow') return 0;
+  return (s.slots ? s.slots.some((q) => q.b === lb) : lb % 4 === 0) ? 1 : 0;
+}
 function songRuns(show) {
   const runs = [];
   let m = 0, cur = null;
@@ -344,7 +350,8 @@ export class Sound {
     const lb = beat - s.b0, o = this.music, dl = Math.max(0, at - this.ctx.currentTime);
     const T = (m, dur, type, vol) => this.tone(mtof(m), dur, { type, vol, delay: dl, out: o, attack: 0.008 });
     if (s.type === 'freeze') { if (lb >= 1) this.tone(1250, 0.05, { type: 'triangle', vol: 0.07, delay: dl, out: o }); return; }
-    if (s.type === 'follow' && Math.round(lb) % 4 === 0) { T(88, 0.18, 'triangle', 0.12); T(91, 0.22, 'triangle', 0.1); return; }
+    const cue = danceCue(s, lb);
+    if (cue) { T(88, 0.18, 'triangle', 0.12); T(cue === 2 ? 95 : 91, 0.22, 'triangle', 0.1); if (cue === 2) T(100, 0.3, 'triangle', 0.09); return; }
     if (s.type === 'pose' && lb === 3) for (const k of [0, 4, 7, 12]) T(72 + k, sd * 5, 'triangle', 0.08);
   }
 
@@ -436,12 +443,13 @@ export class Sound {
       const MEL = [76, 0, 79, 0, 81, 79, 76, 0, 72, 0, 76, 0, 79, 76, 72, 0, 74, 0, 77, 0, 81, 77, 74, 72, 74, 0, 79, 0, 83, 81, 79, 0];
       const m = MEL[step % 32];
       if (m) { T(m, sd * 0.85, 'triangle', 0.11); T(m + 12, sd * 0.5, 'sine', 0.03); }
-    } else if (s.type === 'follow') {
+    } else if (s.type === 'follow' || s.type === 'memo') {
       if (!off) T(root, sd * 1.6, 'triangle', 0.2);
       const MEL = [84, 0, 0, 0, 0, 0, 79, 0, 81, 0, 0, 0, 0, 0, 76, 0, 77, 0, 0, 0, 81, 0, 0, 0, 79, 0, 0, 0, 74, 0, 0, 0];
       const m = MEL[step % 32];
       if (m) T(m, sd * 1.4, 'sine', 0.09);
-      if (Math.round(lb * 2) % 8 === 0) { T(88, 0.18, 'triangle', 0.1); T(91, 0.22, 'triangle', 0.08); } // chuông báo động tác mới
+      const cue = off ? 0 : danceCue(s, lb);
+      if (cue) { T(88, 0.18, 'triangle', 0.1); T(cue === 2 ? 95 : 91, 0.22, 'triangle', 0.08); if (cue === 2) T(100, 0.3, 'triangle', 0.07); } // chuông báo động tác mới / tới lượt bé
     }
   }
 

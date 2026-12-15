@@ -58,13 +58,15 @@ export const GROUND_Y = 0.905;
 
 // q: drop (hạ hông, gập gối 0..1), lift (bật khỏi mặt đất), lean (nghiêng thân, rad; âm = sang trái màn hình), shift (dịch hông),
 //    armL/armR (góc giơ tay: 0 = buông, PI = thẳng lên), elL/elR (gập khuỷu, tay đưa vào trước ngực 0..1),
-//    kneeL/kneeR (nhấc gối khi chạy 0..1), tuck (co chân khi bay 0..1)
+//    kneeL/kneeR (nhấc gối khi chạy 0..1), tuck (co chân khi bay 0..1),
+//    kickL/kickR (đá thẳng chân sang bên 0..1), bow (cúi người, vai hạ xuống gần hông 0..1) — hai mục sau dùng cho màn nhảy mức Vừa / Khó
 // Trả về 13 điểm [x, y, hiện] theo thứ tự TRACKED (mũi, vai T/P, khuỷu T/P, cổ tay T/P, hông T/P, gối T/P, cổ chân T/P), đã lật gương
 export function stickPoints(q, aspect = 4 / 3) {
   const drop = q.drop || 0, lift = q.lift || 0, th = q.lean || 0, shift = q.shift || 0, tuck = q.tuck || 0;
   const hipY = B.hip + 0.15 * drop - lift;
   const cos = Math.cos(th), sin = Math.sin(th);
-  const rot = (dx, dy) => [shift + dx * cos - dy * sin, hipY + dx * sin + dy * cos];
+  const up = 1 - 0.7 * (q.bow || 0); // cúi người: phần thân trên ngắn lại khi nhìn từ phía trước
+  const rot = (dx, dy) => [shift + dx * cos - dy * up * sin, hipY + dx * sin + dy * up * cos];
   const dir = (dx, dy) => [dx * cos - dy * sin, dx * sin + dy * cos];
   const nose = rot(0, B.nose - B.hip);
   const sh = { [-1]: rot(-B.shw, B.sh - B.hip), [1]: rot(B.shw, B.sh - B.hip) };
@@ -78,11 +80,15 @@ export function stickPoints(q, aspect = 4 / 3) {
   };
   const [LE, LW] = arm(-1, q.armL == null ? 0.22 : q.armL, q.elL || 0);
   const [RE, RW] = arm(1, q.armR == null ? 0.22 : q.armR, q.elR || 0);
-  const leg = (side, k) => {
+  const leg = (side, k, kick = 0) => {
     const hx = shift * 0.6 + side * B.hipw;
     const H = [hx, hipY];
     let K, A;
-    if (k > 0) { // nhấc gối (chạy tại chỗ): gối lên gần ngang hông, cẳng chân buông xuống
+    if (kick > 0) { // đá thẳng chân sang bên
+      const a = kick * 0.8, len = B.ank - B.hip;
+      A = [hx + side * Math.sin(a) * len, hipY + Math.cos(a) * len];
+      K = [(hx + A[0]) / 2, (hipY + A[1]) / 2];
+    } else if (k > 0) { // nhấc gối (chạy tại chỗ): gối lên gần ngang hông, cẳng chân buông xuống
       const ky = hipY + B.thigh * (1 - 0.8 * k);
       K = [hx + side * 0.004, ky];
       A = [hx, ky + B.thigh * (1 - 0.3 * k)];
@@ -93,8 +99,8 @@ export function stickPoints(q, aspect = 4 / 3) {
     }
     return [H, K, A];
   };
-  const [LH, LK, LA] = leg(-1, q.kneeL || 0);
-  const [RH, RK, RA] = leg(1, q.kneeR || 0);
+  const [LH, LK, LA] = leg(-1, q.kneeL || 0, q.kickL || 0);
+  const [RH, RK, RA] = leg(1, q.kneeR || 0, q.kickR || 0);
   const sx = 1 / aspect; // đổi đơn vị "chiều cao" sang tỉ lệ chiều ngang khung
   const P = (p) => [0.5 + p[0] * sx, p[1], 1];
   return [nose, sh[-1], sh[1], LE, RE, LW, RW, LH, RH, LK, RK, LA, RA].map(P);

@@ -106,6 +106,8 @@ function stickerCanvas(img) {
   return cv;
 }
 
+const ARM_MOVES = ['up', 'armL', 'armR', 'tee', 'clap', 'bow', 'kickL', 'kickR']; // động tác có điều khiển tay (khi đó không bắt chước tay thật của bé)
+
 export class Character {
   constructor(def) {
     this.def = def;
@@ -480,7 +482,7 @@ export class Character {
 
     // tư thế đích: thân (by, bx, bz), chân (ll, rl), tay (ax*, az* = giơ sang ngang), đầu (hx, hz)
     let by = 0, bx = 0, bz = clamp(-(st.laneV || 0) * 0.05, -0.32, 0.32), ll = 0, rl = 0, axL = 0, axR = 0, azL = 0.1, azR = 0.1, hx = 0, hz = 0;
-    let mouth = 'grin', eyes = 'open', mo = 1, k = 1;
+    let mouth = 'grin', eyes = 'open', mo = 1, k = 1, lzL = 0, lzR = 0;
     const brows = 0;
     if (mode === 'run') {
       mouth = 'open';
@@ -510,7 +512,7 @@ export class Character {
       this.winkT -= dt;
       if (this.winkT < 0) { this.winkT = 2.5 + Math.random() * 3; if (!this._busyFace()) this.express('wide', Math.random() < 0.5 ? 'winkL' : 'winkR', 0, 0.45); }
     } else if (mode === 'dance') {
-      ({ by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mo } = this._dancePose(st));
+      ({ by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mo, lzL = 0, lzR = 0 } = this._dancePose(st));
       mouth = st.happy ? 'wide' : 'open'; eyes = st.happy ? 'happy' : 'open';
       k = 1.6; // động tác nhảy dứt khoát hơn
     } else if (mode === 'pose') { // tư thế cho sẵn (câu cá…): st.pose = { by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mouth, eyes, k }
@@ -531,6 +533,8 @@ export class Character {
     this.pivot.rotation.z = damp(this.pivot.rotation.z, bz, 10 * k, dt);
     this.legs[0].rotation.x = damp(this.legs[0].rotation.x, ll, 22, dt);
     this.legs[1].rotation.x = damp(this.legs[1].rotation.x, rl, 22, dt);
+    this.legs[0].rotation.z = damp(this.legs[0].rotation.z, lzL, 18, dt); // đá chân sang bên
+    this.legs[1].rotation.z = damp(this.legs[1].rotation.z, lzR, 18, dt);
     this.arms[0].rotation.x = damp(this.arms[0].rotation.x, axL, 18, dt);
     this.arms[1].rotation.x = damp(this.arms[1].rotation.x, axR, 18, dt);
     this.arms[0].rotation.z = damp(this.arms[0].rotation.z, -azL, 12 * k, dt);
@@ -554,26 +558,37 @@ export class Character {
       axL: -0.25, axR: -0.25, azL: 0.45 + Math.max(0, sw) * 0.6 * e, azR: 0.45 + Math.max(0, -sw) * 0.6 * e,
       hx: 0.05 * pulse, hz: -sw * 0.12 * e, mo: 0.75 + 0.35 * Math.abs(sw),
     };
-    const mv = st.move;
-    const lean = mv === 'left' ? -1 : mv === 'right' ? 1 : clamp(st.lean || 0, -1, 1);
+    const mvs = st.moves || (st.move ? [st.move] : []); // một động tác, hoặc hai động tác ghép
+    const has = (m) => mvs.includes(m);
+    const lean = has('left') ? -1 : has('right') ? 1 : clamp(st.lean || 0, -1, 1);
     if (Math.abs(lean) > 0.05) {
       o.bz = -lean * 0.4; // nghiêng về đúng phía bé nghiêng trên màn hình
       if (lean < 0) { o.azR = 1.3 + 0.9 * -lean; o.azL = 0.5; } else { o.azL = 1.3 + 0.9 * lean; o.azR = 0.5; }
       o.hz = -lean * 0.15;
     }
-    if (mv === 'up' || st.handsUp) { o.azL = o.azR = 2.42 + Math.sin(ph * Math.PI * 2) * 0.1; o.axL = o.axR = -0.1; }
-    const sq = mv === 'squat' ? 1 : clamp(st.squat || 0, 0, 1);
+    if (has('up') || st.handsUp) { o.azL = o.azR = 2.42 + Math.sin(ph * Math.PI * 2) * 0.1; o.axL = o.axR = -0.1; }
+    const sq = has('squat') ? 1 : clamp(st.squat || 0, 0, 1);
     if (sq > 0) {
       o.by = -0.22 * sq; o.ll = o.rl = -1.15 * sq; o.bx = 0.22 * sq;
       o.axL = o.axR = -1.3 * sq; o.azL = o.azR = 0.25;
     }
-    if (mv === 'jump' || st.air) { o.azL = o.azR = 2.2; o.ll = -0.8; o.rl = -0.35; o.mo = 1.25; }
-    if (mv === 'stomp') {
+    if (has('jump') || st.air) { o.azL = o.azR = 2.2; o.ll = -0.8; o.rl = -0.35; o.mo = 1.25; }
+    if (has('stomp')) {
       const r = Math.sin(this.time * 11);
       o.ll = r * 0.9; o.rl = -o.ll; o.axL = -r * 0.85; o.axR = -o.axL; o.azL = o.azR = 0.35; o.by = Math.abs(r) * 0.05;
     }
+    // --- động tác tay chân (mức Vừa / Khó). Nhân vật quay mặt ra: tay / chân số 0 nằm bên trái màn hình ---
+    if (has('armL')) { o.azL = 2.55; o.axL = -0.1; if (!has('armR')) o.azR = Math.min(o.azR, 0.3); }
+    if (has('armR')) { o.azR = 2.55; o.axR = -0.1; if (!has('armL')) o.azL = Math.min(o.azL, 0.3); }
+    if (has('tee')) { o.azL = o.azR = 1.5; o.axL = o.axR = 0; }
+    if (has('clap')) { const c = Math.sin(this.time * 15) > 0 ? 0.28 : 0; o.azL = o.azR = 2.62 + c; o.axL = o.axR = -0.12; o.mo = 1.2; }
+    if (has('kneeL')) { o.ll = -1.3; o.rl = 0; o.by = 0.02; }
+    if (has('kneeR')) { o.rl = -1.3; o.ll = 0; o.by = 0.02; }
+    if (has('kickL')) { o.lzL = -0.85; o.ll = 0; o.rl = 0; o.bz = 0.12; if (!has('tee')) { o.azL = o.azR = 0.75; } }
+    if (has('kickR')) { o.lzR = 0.85; o.ll = 0; o.rl = 0; o.bz = -0.12; if (!has('tee')) { o.azL = o.azR = 0.75; } }
+    if (has('bow')) { o.bx = 0.95; o.by = -0.03; o.axL = o.axR = -0.25; o.azL = o.azR = 0.12; o.hx = -0.45; o.ll = o.rl = 0; }
     // bắt chước góc tay thật của bé (khi có hình que từ camera)
-    if (mv == null && !st.handsUp && sq <= 0) {
+    if (!mvs.some((m) => ARM_MOVES.includes(m)) && !st.handsUp && sq <= 0) {
       if (st.armL != null) o.azL = clamp(st.armL, -0.2, 2.5); // tay giơ cao vẫn chếch ra ngoài, không lẫn vào đầu
       if (st.armR != null) o.azR = clamp(st.armR, -0.2, 2.5);
     }
@@ -597,10 +612,11 @@ export class Character {
       by = q.by || 0; rz = q.bz || 0;
     } else if (mode === 'dance') {
       const ph = st.beat || 0, e = clamp(st.energy == null ? 1 : st.energy, 0, 1);
-      const lean = st.move === 'left' ? -1 : st.move === 'right' ? 1 : (st.lean || 0);
+      const mvs = st.moves || (st.move ? [st.move] : []);
+      const lean = mvs.includes('left') || mvs.includes('kickR') ? -1 : mvs.includes('right') || mvs.includes('kickL') ? 1 : (st.lean || 0);
       by = Math.abs(Math.sin(ph * Math.PI)) * 0.12 * (0.3 + 0.7 * e);
       rz = -lean * 0.3 + Math.sin(ph * Math.PI) * 0.06 * e;
-      sy = st.move === 'squat' || st.squat ? 0.62 : 1 + (st.move === 'up' || st.handsUp ? 0.08 : 0);
+      sy = mvs.includes('squat') || mvs.includes('bow') || st.squat ? 0.62 : 1 + (mvs.includes('up') || mvs.includes('clap') || st.handsUp ? 0.08 : 0);
     } else {
       sy = 1 + Math.sin(this.time * 2.2) * 0.02;
     }
