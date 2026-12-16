@@ -282,7 +282,7 @@ export class Golf {
     this.t = 0;
     const wasGuide = this.guide;
     this.guide = false;
-    this.events.push({ t: 'shot', p: P.i, club: pl.club, q, d: pl.d, ideal: pl.ideal, assist: !!o.assist, stroke: P.strokes });
+    this.events.push({ t: 'shot', p: P.i, club: pl.club, q, d: pl.d, ideal: pl.ideal, assist: !!o.assist, cam: !!o.cam, stroke: P.strokes });
     if (wasGuide) this.events.push({ t: 'guideDone' });
   }
 

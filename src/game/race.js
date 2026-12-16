@@ -21,6 +21,13 @@ const NO_INPUT = { lane: 0, run: 0, jump: false, crouch: false, boost: false };
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // địa hình: lên dốc thì cùng sức chạy sẽ chậm hơn, xuống dốc nhanh hơn, ngồi xuống khi xuống dốc thì trượt nhanh hơn nữa
 const UPHILL = 0.24, DOWNHILL = 0.16, DOWNSLIDE = 0.2;
+// Đua 2 bé: một bé đứng yên lâu (hoặc ra khỏi khung hình) trong lúc bạn còn chạy thì bé đó "nghỉ": một đám mây chở
+// nhân vật bay theo ngay sau lưng bạn (không va vật cản, không nhặt sao, không bao giờ vượt bạn), bạn chạy hết sức không phải
+// chờ. Bé chạy tại chỗ lại (hoặc bật nhảy) là mây hạ xuống, bé chạy tiếp ngay sau bạn.
+// run: sức chạy dưới mức này là đứng yên · after: đứng yên bao lâu thì nghỉ · away: ra khỏi khung hình bao lâu thì nghỉ ·
+// back / backT: chạy lại mạnh cỡ nào, bao lâu thì vào lại · behind: mây bay sau bạn bao nhiêu mét · y: mây cao bao nhiêu
+// (hop: gặp hộp quà / cổng chắn ở làn mình thì mây bay vọt lên cao chừng này để vượt qua, không đi xuyên)
+export const REST = { run: 0.12, after: 2.5, away: 1.0, back: 0.3, backT: 0.4, behind: 4, y: 0.9, hop: 2.35 };
 // Màn Chạy Trốn Zombie: đàn zombie đuổi phía sau mỗi bé (khoảng cách tính bằng mét)
 export const CHASE = { start: 12, catch: 1.3, reset: 10, grace: 2.5, trip: 1.4, close: 6, max: 30, steal: 3, base: { easy: 7.6, normal: 8.8, hard: 10.2 } };
 const slopeFactor = (slope, sliding) => (slope >= 0 ? 1 - UPHILL * slope : 1 + (DOWNHILL + (sliding ? DOWNSLIDE : 0)) * -slope);
@@ -29,6 +36,7 @@ function makeRacer(def, isPlayer, lane, d, track) {
   return {
     def, isPlayer, lane, d, track, idx: 0, x: LANES[lane + 1], laneV: 0, y: 0, vy: 0, speed: 0, slideT: 0, stumbleT: 0, invulnT: 0, boostT: 0,
     jumpBuf: 0, finished: false, finishTime: 0, ai: null, meter: 0, starCount: 0, bumps: 0, seg: -1,
+    resting: false, stillT: 0, awayT: 0, restIn: 0, restSum: 0, // đua 2 bé: đang nghỉ trên mây, đứng yên bao lâu, nghỉ tổng cộng bao lâu
   };
 }
 
@@ -181,7 +189,7 @@ export class Race {
 
   start() { this.started = true; this.practice = false; this.time = 0; }
 
-  // inputs: mảng (mỗi bé một phần tử) { lane, run (0..1), jump, crouch, boost }
+  // inputs: mảng (mỗi bé một phần tử) { lane, run (0..1), jump, crouch, boost, away (camera không thấy bé) }
   update(dt, inputs) {
     const ev = [];
     if (this.started) this.time += dt;
@@ -189,6 +197,7 @@ export class Race {
     // --- các bé ---
     this.players.forEach((P, i) => {
       const input = inputs[i] || NO_INPUT;
+      if (duo && this._rest(P, this.players[1 - i], input, i, dt, ev)) return; // đang nghỉ trên mây
       P.lane = clamp(input.lane | 0, -1, 1);
       let want = MIN_SPEED + (MAX_SPEED - MIN_SPEED) * clamp(input.run, 0, 1);
       if (input.jump) P.jumpBuf = 0.28;
@@ -212,9 +221,9 @@ export class Race {
         if (si !== P.seg) { P.seg = si; if (si >= 0) ev.push({ t: 'terrain', p: i, kind: this.terrain[si].kind }); }
       }
       if (duo && this.started) {
-        // giữ hai bé chạy gần nhau: bé đi sau được trợ lực, bé dẫn đầu chậm lại một chút
+        // giữ hai bé chạy gần nhau: bé đi sau được trợ lực, bé dẫn đầu chậm lại một chút (bạn đang nghỉ trên mây thì không phải chờ)
         const O = this.players[1 - i];
-        if (!O.finished && !P.finished) {
+        if (!O.finished && !P.finished && !O.resting) {
           const gap = O.d - P.d;
           if (gap > 1) want *= 1 + clamp((gap - 1) / 8, 0, 0.4);
           else if (gap < -3) { want *= 1 - clamp((-gap - 3) / 8, 0, 0.45); if (gap < -10) want = Math.min(want, O.speed + 0.3); }
@@ -234,6 +243,7 @@ export class Race {
       this.players.forEach((P, i) => {
         const C = this.chase[i];
         if (P.finished) { C.speed = 0; C.gap += 5 * dt; return; } // về đích: cổng đóng, zombie dừng lại ngoài cổng
+        if (P.resting) { C.speed = P.speed; C.gap = Math.max(C.gap, CHASE.reset); C.close = false; C.graceT = Math.max(C.graceT, 1); return; } // bé ngồi mây: zombie không với tới
         C.tripT -= dt;
         // vừa vấp ngã thì nằm im một chút; bé đã bị đuổi kịp nhiều lần thì zombie chậm dần (bé nhỏ chạy chậm vẫn vui)
         C.speed = C.tripT > 0 ? 0 : zb - Math.min(1.8, C.caught * 0.45) + clamp((C.gap - 14) * 0.22, 0, 4.5);
@@ -254,8 +264,9 @@ export class Race {
       });
     }
 
-    // --- va chạm, đệm tăng tốc, bong bóng nâng ---
+    // --- va chạm, đệm tăng tốc, bong bóng nâng (bé đang ngồi mây bay qua hết) ---
     for (const R of this.racers) {
+      if (R.resting) continue;
       const bit = 1 << R.idx;
       for (const o of this.obstacles) {
         if (o.d < R.d - 1) continue;
@@ -287,8 +298,9 @@ export class Race {
         }
       }
     }
-    // --- sao ---
+    // --- sao (bé đang ngồi mây không nhặt) ---
     for (const P of this.players) {
+      if (P.resting) continue;
       const bit = 1 << P.track;
       for (const s of this.stars) {
         if (s.d < P.d - 1.2) continue;
@@ -313,6 +325,49 @@ export class Race {
       }
     }
     return ev;
+  }
+
+  // Đua 2 bé: bắt đầu / thôi nghỉ; đang nghỉ thì mây chở bé bay theo sau bạn. Trả về true khi bé đang nghỉ (không chạy luật thường).
+  _rest(P, O, input, i, dt, ev) {
+    if (this.started && !this.practice && !P.finished) {
+      const run = clamp(input.run || 0, 0, 1);
+      if (!P.resting) {
+        P.stillT = run < REST.run && !input.jump ? P.stillT + dt : 0;
+        P.awayT = input.away ? P.awayT + dt : 0;
+        const otherRuns = !O.finished && !O.resting && O.stillT < 1 && O.awayT <= 0; // chỉ nghỉ khi bạn còn đang chạy
+        if (otherRuns && (P.stillT >= REST.after || P.awayT >= REST.away)) {
+          P.resting = true; P.restIn = 0; P.slideT = 0; P.stumbleT = 0; P.boostT = 0; P.jumpBuf = 0;
+          ev.push({ t: 'rest', p: i, away: P.awayT >= REST.away });
+        }
+      } else {
+        P.restIn = run >= REST.back && !input.away ? P.restIn + dt : 0;
+        if (P.restIn >= REST.backT || (input.jump && !input.away)) { // chạy tại chỗ / bật nhảy: mây hạ xuống, vào lại cuộc đua
+          P.resting = false; P.stillT = 0; P.awayT = 0; P.vy = 0; P.invulnT = Math.max(P.invulnT, 1.8);
+          ev.push({ t: 'unrest', p: i });
+        }
+      }
+    }
+    if (!P.resting) return false;
+    if (this.started && !P.finished) P.restSum += dt;
+    // mây bay tới chỗ ngay sau lưng bạn và giữ đúng tốc độ của bạn; không bao giờ vượt bạn (đang ở trước thì đứng chờ bạn vượt qua)
+    const slot = O.d - REST.behind;
+    P.speed = damp(P.speed, clamp(O.speed + (slot - P.d) * 1.2, 0, MAX_SPEED + BOOST_ADD + 6), 3, dt);
+    if (P.d + P.speed * dt > O.d - 1.5) P.speed = Math.max(0, (O.d - 1.5 - P.d) / Math.max(dt, 1e-3));
+    if (this.started && !this.practice) P.d += P.speed * dt;
+    const nx = damp(P.x, LANES[P.lane + 1], 11, dt);
+    P.laneV = (nx - P.x) / Math.max(dt, 1e-3);
+    P.x = nx;
+    // khúc gỗ thấp thì mây bay qua; hộp quà, cổng chắn ở làn mình thì mây vọt lên cao rồi hạ xuống
+    let yT = REST.y;
+    const look = Math.max(4, P.speed * 0.5);
+    for (const o of this.obstacles) {
+      if (o.d < P.d - 1.2) continue;
+      if (o.d > P.d + look) break;
+      if (o.type !== 'log' && (o.lane === FULL || Math.abs(P.x - LANES[o.lane + 1]) < 1.3)) yT = REST.hop;
+    }
+    P.y = damp(P.y, yT, yT > P.y ? 7 : 3, dt); P.vy = 0;
+    P.slideT = 0; P.stumbleT = 0; P.boostT = 0; P.jumpBuf = 0; P.invulnT = Math.max(P.invulnT, 0.3);
+    return true;
   }
 
   _physics(R, dt, want) {

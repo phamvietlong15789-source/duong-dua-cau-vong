@@ -387,7 +387,8 @@ export class GolfView {
 
   // ---------------- vung gậy: bàn phím / đánh giúp (camera thì gậy đi theo tay thật của bé) ----------------
   charge(i, q) { const r = this.rigs[i]; if (r) r.anim = { k: 'charge', q, t: 0 }; }
-  release(i) { const r = this.rigs[i]; if (r) r.anim = { k: 'down', t: 0, from: r.phi }; }
+  // đánh: gậy đang ở trên cao thì vung xuống luôn; gậy chưa lên cao (bé vung nhanh quá, camera chưa kịp theo) thì vung lên thật nhanh rồi mới vung xuống — lúc nào cũng là một cú vung trọn
+  release(i) { const r = this.rigs[i]; if (r) r.anim = Math.abs(r.phi) < 0.9 ? { k: 'whip', t: 0, from: r.phi } : { k: 'down', t: 0, from: r.phi }; }
   autoSwing(i, q = 0.7) { const r = this.rigs[i]; if (r) r.anim = { k: 'auto', q, t: 0 }; }
 
   // người đang đánh đứng bên nào của màn hình (1: bên phải) — để bảng lời nhắc tránh sang bên kia
@@ -457,11 +458,12 @@ export class GolfView {
         const A = r.anim;
         if (A) {
           A.t += dt;
-          const sd = r.side;
+          const sd = r.side, amp = (ph === 'aim' ? club : this.shotClub || club) === 'putter' ? 0.55 : 1; // gậy gạt vung ngắn hơn
           if (A.k === 'charge') target = sd * (0.5 + 1.8 * clamp(A.q, 0, 1));
+          else if (A.k === 'whip') { const u = Math.min(1, A.t / 0.12); target = lerp(A.from, sd * 1.9 * amp, u * (2 - u)); r.phi = target; if (A.t >= 0.12) r.anim = { k: 'down', t: 0, from: r.phi }; }
           else if (A.k === 'auto') { target = sd * (0.5 + 1.6 * A.q) * Math.min(1, A.t / 0.7); if (A.t > 0.85) r.anim = { k: 'down', t: 0, from: r.phi }; }
-          else if (A.k === 'down') { const u = Math.min(1, A.t / 0.2); target = lerp(A.from, -sd * 2.1, u * u); r.phi = target; if (A.t > 0.2) r.anim = { k: 'follow', t: 0 }; }
-          else if (A.k === 'follow') { target = -sd * 2.1; if (A.t > 0.9) r.anim = { k: 'back', t: 0 }; }
+          else if (A.k === 'down') { const u = Math.min(1, A.t / 0.2); target = lerp(A.from, -sd * 2.1 * amp, u * u); r.phi = target; if (A.t > 0.2) r.anim = { k: 'follow', t: 0 }; }
+          else if (A.k === 'follow') { target = -sd * 2.1 * amp; if (A.t > 0.9) r.anim = { k: 'back', t: 0 }; }
           else if (A.k === 'back') { target = 0; if (A.t > 0.8) r.anim = null; }
         } else if (live(i) && inp.hands) { // gậy đi theo tay thật của bé (như soi gương); tay giơ thẳng lên đầu thì giữ bên cũ
           let a = Math.atan2(inp.hands.x, inp.hands.y);
@@ -470,7 +472,7 @@ export class GolfView {
         }
         if (club === 'putter' && ph === 'aim' && !A) target = clamp(target, -1.0, 1.0);
         target = clamp(target, -2.6, 2.6);
-        r.phi = A && A.k === 'down' ? r.phi : damp(r.phi, target, live(i) ? 22 : 12, dt);
+        r.phi = A && (A.k === 'down' || A.k === 'whip') ? r.phi : damp(r.phi, target, live(i) ? 22 : 12, dt);
         this._pose(r, club, ph === 'aim' ? club : this.shotClub || club);
         pose = r.pose;
       } else if (ph === 'intro') { // mở màn: các bé đứng sẵn ở điểm phát bóng

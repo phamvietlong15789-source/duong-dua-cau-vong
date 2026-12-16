@@ -393,15 +393,15 @@ export class Character {
     this.dizzy = g;
   }
 
-  // Bảng tên nhỏ trên đầu (đối thủ)
-  setTag(text, color) {
+  // Bảng tên nhỏ trên đầu (đối thủ); h: cao bao nhiêu, lift: cách đỉnh đầu bao nhiêu (bảng "Đang nghỉ" của bé to hơn, nằm trên mũi tên)
+  setTag(text, color, h = 0.34, lift = 0.42) {
     if (this.tag) { this.root.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); this.tag = null; }
     if (!text) return;
     const { tex, aspect } = textTexture(text, { font: '800 56px "Baloo 2", sans-serif', bg: color, color: '#ffffff', pad: 26, radius: 44 });
     const sp = new THREE.Sprite(bendMaterial(new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false })));
-    const h = 0.34;
     sp.scale.set(h * aspect, h, 1);
-    sp.position.y = this.headY + 0.42;
+    this.tagLift = lift;
+    sp.position.y = this.headY + lift;
     this.root.add(sp);
     this.tag = sp;
   }
@@ -466,7 +466,7 @@ export class Character {
     this.dizzy.visible = stumble > 0;
     if (stumble > 0) this.dizzy.rotation.y += dt * 7;
     if (this.marker) this.marker.position.y = this.headY + 0.45 + Math.abs(Math.sin(this.time * 4)) * 0.18;
-    if (this.tag) this.tag.position.y = this.headY + 0.42;
+    if (this.tag) this.tag.position.y = this.headY + (this.tagLift || 0.42);
     this.shadow.scale.setScalar(clamp(1 - (st.y || 0) * 0.25, 0.5, 1) * (hi() ? 0.85 : 1));
     this.shadow.position.y = 0.03 - (st.y || 0);
 

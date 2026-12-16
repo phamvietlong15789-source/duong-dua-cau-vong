@@ -85,7 +85,7 @@ export const THEMES = {
   },
   // Đồi Golf: sân golf thu nhỏ giữa đồi cỏ buổi sáng — không có đường đua, mỗi hố dựng riêng (golfview.js)
   golf: {
-    id: 'golf', name: 'Đồi Golf', twist: 'Chụm tay như cầm gậy, vung thật để đánh bóng vào lỗ!', flat: true, golf: true,
+    id: 'golf', name: 'Đồi Golf', twist: 'Đưa tay lên cao rồi vung thật nhanh để đánh bóng vào lỗ!', flat: true, golf: true,
     sky: [0x3c9bf5, 0x9fd9ff, 0xfff3d6], fog: [0xe4f5ff, 90, 300],
     light: { hemi: [0xfffbea, 0x8fd08a, 0.55, 2.1], sun: [0xfff2cf, 2.2, 1.9], kick: [0xbfe9ff, 0.6], rim: [0xfff6e0, 0.5], env: [0x7cc4ff, 0xfff3ea, 0x8fd08a, 0.45] },
     skyFx: { mode: 0, sun: [-0.42, 0.34, -0.84], sunCol: 0xfff0b0, glow: 1.0 },
