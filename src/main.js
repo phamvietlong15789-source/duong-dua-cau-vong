@@ -17,6 +17,7 @@ import { listSongs, getSong, getSongBytes, saveSong, removeSong, prepareSong, de
 import { tapGrid } from './game/beat.js';
 import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
 import { RaceView } from './game/raceview.js';
+import { updateRestCloud, hideRestCloud } from './game/restcloud.js';
 import { Particles } from './game/fx.js';
 import { setTier, soft, gloss, bend } from './game/materials.js';
 import { Sound } from './game/audio.js';
@@ -119,7 +120,7 @@ const app = {
   tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
   zombies: null, zcam: null, yard: false, // màn Trốn Zombie: đàn zombie, camera mở màn / cuối màn
   fish: null, fishRun: false, fishEndT: 0, fishSeen: {}, fseq: [{ cast: 0, hook: 0, sync: true }, { cast: 0, hook: 0, sync: true }], reelTick: [0, 0], // màn Hồ Câu Cá
-  golf: null, golfRun: false, golfEndT: 0, golfSeen: {}, gseq: [{ n: 0, sync: true }, { n: 0, sync: true }], gsmall: 0, gassist: false, // màn Đồi Golf
+  golf: null, golfRun: false, golfEndT: 0, golfSeen: {}, gseq: [{ n: 0, sync: true }, { n: 0, sync: true }], gsmall: 0, ghint: 0, gassist: false, gpres: [0, 0], gaimK: [0, 0], // màn Đồi Golf
   songs: [], songBuf: null, beatChk: null, songBusy: false, rx: null, delArm: null, delT: 0, // nhạc của bé (Sân Khấu Nhảy)
 };
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
@@ -924,6 +925,7 @@ function setupRace() {
     ch.setFacing('away');
     ch.setTag(R.isPlayer ? null : R.def.name, R.isPlayer ? null : R.def.css);
     ch.setMarker(R.isPlayer, n === 2 ? PCOLOR[R.track] : 0xffd23f);
+    hideRestCloud(ch);
     ch.root.position.set(world.trackX[R.track] + R.x, 0, -R.d);
     stage.add(ch.root);
     return ch;
@@ -1065,7 +1067,7 @@ function gatherInput(i) {
   const c = app.ctls[i], K = keys[i];
   const useCam = camMode();
   const inp = useCam
-    ? { lane: c.lane, run: c.run, jump: false, crouch: c.crouch || K.crouch, boost: false }
+    ? { lane: c.lane, run: c.run, jump: false, crouch: c.crouch || K.crouch, boost: false, away: !c.present }
     : { lane: K.lane, run: app.race.started ? 0.78 : 0, jump: false, crouch: K.crouch, boost: false };
   if (useCam) {
     if (c.jumpSeq !== app.lastJump[i]) { if (c.jumpSeq > app.lastJump[i]) inp.jump = true; app.lastJump[i] = c.jumpSeq; }
@@ -1157,6 +1159,22 @@ function handleEvent(e) {
       puffs.emit(14, { x: wx, y: 0.6, z: -P.d, spread: 1.2, speed: 2.2, up: 2.5, life: 1.0, size: 0.5, gravity: -3, drag: 1, colors: [0xffffff, 0xd9f7ff] });
       break;
     case 'meterfull': sound.play('good'); break;
+    case 'rest': { // 2 bé: bé đứng yên (hoặc ra khỏi khung hình) trong lúc bạn còn chạy → mây chở theo sau bạn
+      sound.play('pad');
+      puffs.emit(16, { x: wx, y: P.y + 0.2, z: -P.d, spread: 0.9, speed: 1.6, up: 0.8, life: 0.8, size: 0.55, gravity: -0.6, drag: 2, colors: [0xffffff, 0xffeef6], grow: 1 });
+      const ch = app.racers[race.racers.indexOf(P)];
+      if (ch) ch.setTag('Đang nghỉ', PCSS[e.p], 0.5, 1.05);
+      shout(e.p, e.away ? 'Bé ra ngoài rồi! Mây chở bé theo bạn nhé' : 'Nghỉ chút nhé! Chạy tại chỗ để vào lại', 2600);
+      break;
+    }
+    case 'unrest': {
+      sound.play('good');
+      puffs.emit(12, { x: wx, y: P.y, z: -P.d, spread: 0.8, speed: 1.8, up: 0.4, life: 0.6, size: 0.5, gravity: -0.4, drag: 2, colors: [0xffffff, 0xffeef6], grow: 1 });
+      const ch = app.racers[race.racers.indexOf(P)];
+      if (ch) ch.setTag(null);
+      shout(e.p, 'Vào lại rồi! Chạy nào!', 1400);
+      break;
+    }
     case 'zclose': shout(e.p, pick(['Zombie đến gần! Chạy nhanh lên!', 'Ư… kẹooo! Chạy nhanh lên!']), 1500); sound.play('zgroan'); break;
     case 'caught': {
       sound.play('zgrab'); sound.play('ztrip');
@@ -1193,13 +1211,17 @@ function updateRaceScene(dt, now) {
   const paused = !!app.pauseReason;
   const useCam = camMode();
   const th = theme();
-  const here = players.every((P, i) => P.finished || app.ctls[i].present);
+  // bé đang nghỉ trên mây (2 bé) thì đi ra khỏi khung hình cũng được, bạn vẫn chạy tiếp
+  const here = players.every((P, i) => P.finished || P.resting || app.ctls[i].present);
+  // 2 bé: một bé vừa ra khỏi khung hình trong lúc bạn còn chạy thì chờ thêm chút cho bé đó lên mây thay vì dừng cả cuộc đua
+  const restSoon = duo && race.started && players.some((P, i) => !P.finished && !P.resting && !app.ctls[i].present && P.awayT > 0)
+    && players.some((P, i) => !P.finished && !P.resting && app.ctls[i].present && P.stillT < 1);
 
   // tự tạm dừng khi không thấy bé hoặc mất điện thoại
   if (app.screen === 'race' && race.started && !race.allPlayersFinished && useCam && !paused) {
     const lost = app.mode === 'phone' && (!host.connected || now - app.lastCtlAt > 2500);
     if (lost) pauseRace('phone');
-    else if (!here) { app.absentT += dt; if (app.absentT > 1.6) pauseRace('absent'); }
+    else if (!here) { app.absentT += dt; if (app.absentT > (restSoon ? 2.4 : 1.6)) pauseRace('absent'); }
     else app.absentT = 0;
   }
   if (paused) {
@@ -1248,9 +1270,10 @@ function updateRaceScene(dt, now) {
     const ch = app.racers[i];
     const wx = world.trackX[R.track] + R.x;
     ch.root.position.set(wx, R.y, -R.d);
-    const running = race.started || (R.isPlayer && R.speed > 3.4);
+    const running = (race.started || (R.isPlayer && R.speed > 3.4)) && !R.resting;
     const safe = race.chase && R.finished && R.speed < 1.6;
-    ch.animate(dt, { mode: safe ? 'cheer' : running ? 'run' : 'idle', speed: R.speed, air: R.y > 0.05, slide: R.slideT > 0, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y, slope: race.terrainAt(R.d).slope });
+    ch.animate(dt, { mode: safe ? 'cheer' : running ? 'run' : 'idle', speed: R.speed, air: R.y > 0.05 && !R.resting, slide: R.slideT > 0, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y, slope: race.terrainAt(R.d).slope });
+    if (R.isPlayer) updateRestCloud(ch, !!R.resting, dt, app.time, R.track * 2.1); // 2 bé: mây chở bé đang nghỉ
     if (ch.tag) ch.tag.visible = R.d > backD - 1.5;
     if (running && R.y < 0.02 && R.speed > 6 && R.d > backD - 1 && Math.random() < dt * 4) {
       puffs.emit(1, { x: wx, y: 0.12, z: -R.d + 0.3, speed: 0.5, up: 0.3, life: 0.4, size: 0.26, gravity: th.puff.gravity, drag: 2, colors: th.puff.colors, grow: 0.8 });
@@ -1493,14 +1516,18 @@ function updateHUD() {
     if (m !== h.meter) { h.meter = m; $('pc' + i + '-meter').firstElementChild.style.width = m + '%'; }
     const full = P.meter >= 1;
     if (full !== h.full) { h.full = full; $('pc' + i + '-meter').classList.toggle('full', full); }
-    const show = app.countT <= 0 && full && race.started && !P.finished && P.boostT <= 0;
-    if (show !== h.prompt) {
-      h.prompt = show;
-      $('prompt' + i).classList.toggle('on', show);
-      if (show) {
-        $('prompt' + i + '-t').textContent = app.mode === 'keys'
-          ? (duo ? (i === 0 ? 'Bấm E để TĂNG TỐC!' : 'Bấm Enter để TĂNG TỐC!') : 'Bấm OK để TĂNG TỐC!')
-          : (duo ? 'Giơ 2 tay để TĂNG TỐC!' : 'Giơ 2 tay lên để TĂNG TỐC!');
+    const kind = P.resting && !P.finished ? 'rest' : app.countT <= 0 && full && race.started && !P.finished && P.boostT <= 0 ? 'boost' : null;
+    if (kind !== h.prompt) {
+      h.prompt = kind;
+      $('prompt' + i).classList.toggle('on', !!kind);
+      $('prompt' + i).classList.toggle('rest', kind === 'rest');
+      if (kind) {
+        const ic = $('prompt' + i).firstElementChild;
+        if (ic) ic.innerHTML = ICONS[kind === 'rest' ? 'run' : 'hands'];
+        $('prompt' + i + '-t').textContent = kind === 'rest' ? 'Chạy tại chỗ để vào lại!'
+          : app.mode === 'keys'
+            ? (duo ? (i === 0 ? 'Bấm E để TĂNG TỐC!' : 'Bấm Enter để TĂNG TỐC!') : 'Bấm OK để TĂNG TỐC!')
+            : (duo ? 'Giơ 2 tay để TĂNG TỐC!' : 'Giơ 2 tay lên để TĂNG TỐC!');
       }
     }
   });
@@ -1548,7 +1575,10 @@ function showResults() {
     $('res-medal').textContent = best.place;
     $('res-medal').style.background = (PLACE_TXT[best.place] || PLACE_TXT[4])[2];
     $('res-title').textContent = PNAME[w] + (best.place === 1 ? ' về nhất!' : ' về trước!');
-    $('res-sub').textContent = 'Cả hai bé đều chạy rất giỏi!';
+    const rested = race.players.map((P) => Math.round(P.restSum || 0));
+    $('res-sub').textContent = rested.some((r) => r >= 3)
+      ? rested.map((r, i) => (r >= 3 ? `${PNAME[i]} nghỉ trên mây ${r} giây` : '')).filter(Boolean).join(' · ') + ' — lần sau cùng chạy hết nhé!'
+      : 'Cả hai bé đều chạy rất giỏi!';
     $('res-stats').innerHTML = tile('star', race.players[0].starCount, 'sao của bé trái') + tile('star', race.players[1].starCount, 'sao của bé phải') + tile('clock', fmtTime(best.t), 'thời gian');
   } else {
     const me = mine[0];
@@ -1561,7 +1591,8 @@ function showResults() {
   }
   $('res-list').innerHTML = res.map((x) => {
     const who = x.R.isPlayer ? x.R.def.name + (duo ? ' (' + PNAME[x.R.track].toLowerCase() + ')' : ' (bé)') : x.R.def.name;
-    return `<li class="${x.R.isPlayer ? 'me p' + x.R.track : ''}"><span class="pl">${x.place}</span><span class="av">${avatarSVG(x.R.def)}</span>${esc(who)}<small>${fmtTime(x.t)}</small></li>`;
+    const rest = x.R.isPlayer && duo && x.R.restSum >= 3 ? ` · nghỉ ${Math.round(x.R.restSum)} giây` : '';
+    return `<li class="${x.R.isPlayer ? 'me p' + x.R.track : ''}"><span class="pl">${x.place}</span><span class="av">${avatarSVG(x.R.def)}</span>${esc(who)}<small>${fmtTime(x.t)}${rest}</small></li>`;
   }).join('');
   // bục nhận giải
   const z = view.podium.position.z;
@@ -1569,6 +1600,7 @@ function showResults() {
     const ch = app.racers[race.racers.indexOf(x.R)];
     ch.setFacing('camera');
     ch.setTag(null);
+    hideRestCloud(ch);
     ch.root.position.set(view.podiumX[x.place - 1], view.podiumHeights[x.place - 1], z + (x.place === 4 ? 0.6 : 0));
     ch.podiumMode = x.place === 1 ? 'cheer' : 'clap';
   });
@@ -1589,9 +1621,10 @@ function showChaseResults(mine) {
   $('res-medal').innerHTML = ICONS.home;
   $('res-medal').style.background = '#5fd068';
   $('res-title').textContent = duo ? 'Cả hai bé đã thoát!' : 'Thoát khỏi zombie!';
-  $('res-sub').textContent = caught
+  const rested = duo ? race.players.map((P, i) => (P.restSum >= 3 ? `${PNAME[i]} nghỉ trên mây ${Math.round(P.restSum)} giây` : '')).filter(Boolean) : [];
+  $('res-sub').textContent = (caught
     ? `Zombie đuổi kịp ${caught} lần nhưng ${duo ? 'hai bé' : 'bé'} vẫn về nhà an toàn!`
-    : (duo ? 'Zombie không đuổi kịp lần nào. Hai bé giỏi quá!' : 'Zombie không đuổi kịp bé lần nào. Giỏi quá!');
+    : (duo ? 'Zombie không đuổi kịp lần nào. Hai bé giỏi quá!' : 'Zombie không đuổi kịp bé lần nào. Giỏi quá!')) + (rested.length ? ' (' + rested.join(' · ') + ')' : '');
   $('res-stats').innerHTML = duo
     ? tile('star', race.players[0].starCount, 'sao của bé trái') + tile('star', race.players[1].starCount, 'sao của bé phải') + tile('clock', fmtTime(t), 'thời gian')
     : tile('star', race.players[0].starCount, 'ngôi sao') + tile('zombie', caught, 'lần bị đuổi kịp') + tile('clock', fmtTime(t), 'thời gian');
@@ -1600,6 +1633,7 @@ function showChaseResults(mine) {
     const ch = app.racers[race.racers.indexOf(P)];
     ch.setFacing('away'); // quay mặt về phía camera đặt trong sân
     ch.setTag(null);
+    hideRestCloud(ch);
     ch.root.position.set(duo ? (i ? 1.5 : -1.5) : 0, 0, -L - 4.4);
     ch.podiumMode = 'cheer';
   });
@@ -2733,16 +2767,18 @@ function updateFishEnd(dt) {
 }
 
 // ================= Màn Đồi Golf =================
-// Đánh golf như ngoài đời: chụm hai tay như cầm gậy → đưa tay lên một bên (lấy đà) → vung xuống thật nhanh qua trước bụng.
-// Vung càng nhanh bóng bay càng xa; lên green thì game đổi sang gậy gạt, bé gạt nhẹ như con lắc. Game tự chọn gậy.
-// Lời nhắc theo tình huống: s[0] khi chơi bằng camera, s[1] khi chơi bằng bàn phím / remote
+// Đánh golf bằng tay không (bản 2.1 — cách nhận đơn giản): ĐƯA TAY LÊN CAO RỒI VUNG XUỐNG THẬT NHANH là đánh.
+// Một tay hay hai tay, đứng quay mặt hay đứng nghiêng đều được. Vung càng nhanh bóng bay càng xa.
+// Lên green thì game đổi sang gậy gạt: bé lắc tay nhẹ một cái là bóng lăn. Game tự chọn gậy.
+// Ở chế độ camera người lớn vẫn bấm OK (giữ rồi thả) để đánh giúp được.
+// Lời nhắc theo tình huống: t, s[0] khi chơi bằng camera; t2, s[1] khi chơi bằng bàn phím / remote
 const GPROMPT = {
-  ready: { t: 'Chụm hai tay như cầm gậy', s: ['Tay để trước bụng · nghiêng người để chỉnh hướng', 'Bấm ◀ ▶ để ngắm, giữ OK để lấy đà'] },
-  swing: { t: 'Đưa tay lên rồi vung thật mạnh!', s: ['Vung càng nhanh, bóng bay càng xa', 'Giữ OK, thanh đầy tới đâu thì thả ra'] },
-  back: { t: 'Vung xuống thật nhanh!', s: ['Vung qua trước bụng sang bên kia', 'Thả phím (hoặc bấm OK lần nữa) để đánh'] },
-  putt: { t: 'Lên green rồi! Gạt nhẹ thôi', s: ['Tay buông thẳng, lắc nhẹ như con lắc', 'Bấm ◀ ▶ để ngắm, giữ OK để lấy đà'] },
-  puttBack: { t: 'Gạt nhẹ về phía lỗ!', s: ['Gạt nhẹ qua trước bụng', 'Thả phím (hoặc bấm OK lần nữa) để gạt'] },
-  bigger: { t: 'Đưa tay lên cao hơn nữa!', s: ['Lấy đà lên ngang vai rồi mới vung nhé', ''], alert: true },
+  ready: { t: 'Đưa tay lên cao rồi vung thật nhanh!', t2: 'Sẵn sàng đánh!', s: ['Một tay hay hai tay đều được · nghiêng người để chỉnh hướng', 'Bấm ◀ ▶ để ngắm, giữ OK để lấy đà'] },
+  down: { t: 'Vung xuống thật nhanh!', s: ['Vung càng nhanh, bóng bay càng xa', ''] },
+  back: { t: 'Thả ra để đánh!', s: ['Thả phím OK để đánh', 'Thả phím (hoặc bấm OK lần nữa) để đánh'] },
+  putt: { t: 'Lên green rồi! Vung nhẹ thôi', t2: 'Lên green rồi! Gạt nhẹ thôi', s: ['Lắc tay nhẹ một cái là bóng lăn', 'Bấm ◀ ▶ để ngắm, giữ OK để lấy đà'] },
+  puttBack: { t: 'Thả ra để gạt!', s: ['Thả phím OK để gạt', 'Thả phím (hoặc bấm OK lần nữa) để gạt'] },
+  bigger: { t: 'Đưa tay lên cao hơn rồi vung nhé!', s: ['Tay lên ngang đầu rồi vung xuống thật nhanh', ''], alert: true },
   assist: { t: 'Để tớ đánh giúp nhé!', s: ['Hoặc bé vung thử lần nữa nào', ''], alert: true },
 };
 const CLUB_HINT = { wood: 'vung mạnh, bóng bay xa', iron: 'vung vừa sức', wedge: 'bóng bay bổng lên cao', sand: 'vung mạnh cho bóng ra khỏi cát', putter: 'gạt nhẹ cho bóng lăn' };
@@ -2750,8 +2786,8 @@ const gkeys = [null, null];
 const newGK = () => ({ charge: -1, held: false, t0: 0, shot: null, aimStep: 0 });
 const ghud = { p: [{}, {}] };
 const gbt = {};
-const golfPow = (v, putt) => { // tốc độ cú vung thật (thân/giây) → lực 0..1, thấp vẫn có tác dụng, cao thì bão hoà dần
-  const K = ARM_SENS[settings.sens] || 1, v0 = (putt ? 0.35 : 1.5) * K, v1 = (putt ? 3.2 : 11) * K;
+const golfPow = (v, putt) => { // tốc độ tay nhanh nhất của cú vung (thân/giây) → lực 0..1, thấp vẫn có tác dụng, cao thì bão hoà dần
+  const K = ARM_SENS[settings.sens] || 1, v0 = (putt ? 0.35 : 1.0) * K, v1 = (putt ? 3.2 : 9.0) * K;
   const p = clamp((v - v0) / (v1 - v0), 0.03, 1);
   return 1 - Math.pow(1 - p, 1.6);
 };
@@ -2828,29 +2864,36 @@ function golfFire(i) {
   gview.release(i);
 }
 
-// tư thế cầm gậy, cú vung của bé i (camera, điện thoại hoặc bàn phím) → input cho luật golf
+// tư thế, cú vung của bé i (camera, điện thoại hoặc bàn phím) → input cho luật golf
 function golfInput(i, dt) {
   const G = app.golf, K = gkeys[i];
-  if (!camMode()) {
-    if (K.charge >= 0) { K.charge += dt; gview.charge(i, fpow(K.charge)); }
-    const c = { present: true, noAssist: true, shot: K.shot, aimStep: K.aimStep, busy: K.charge >= 0, live: false, hands: null, side: 0, pow: K.charge >= 0 ? fpow(K.charge) : null, phase: K.charge >= 0 ? 'back' : 'addr' };
-    K.shot = null; K.aimStep = 0;
-    return c;
-  }
+  if (K.charge >= 0) { K.charge += dt; gview.charge(i, fpow(K.charge)); }
+  const keyShot = K.shot, keyAim = K.aimStep, charging = K.charge >= 0, keyPow = charging ? fpow(K.charge) : null;
+  K.shot = null; K.aimStep = 0;
+  if (!camMode()) return { present: true, noAssist: true, shot: keyShot, aimStep: keyAim, busy: charging, live: false, hands: null, side: 0, pow: keyPow, phase: charging ? 'back' : 'ready' };
+  // chơi bằng camera: bé đưa tay lên cao rồi vung xuống nhanh là đánh; người lớn bấm OK đánh giúp cũng được
   const ctl = app.ctls[i], s = ctl.swing || blankSwing(), q = app.gseq[i];
-  let shot = null;
+  app.gpres[i] = ctl.present ? app.gpres[i] + dt : 0;
+  let shot = keyShot;
   if (q.sync) { q.n = s.seq; q.sync = false; }
   if (s.seq !== q.n) {
-    if (s.seq > q.n && i === G.turn && G.phase === 'aim') {
+    // chỉ nhận khi bé đã đứng trong khung hình ít nhất 1 giây và tới lượt được một chút (tránh cú vô tình)
+    if (!shot && s.seq > q.n && i === G.turn && G.phase === 'aim' && app.gpres[i] >= 1 && G.t >= 0.7) {
       const putt = G.clubFor(G.players[i]) === 'putter';
-      if (!putt && s.lift < 0.3 && s.amp < 0.35 && s.v < 2.5) { app.gsmall = 2.2; sound.play('nope'); } // cú vung nhỏ quá với gậy dài: chưa tính
-      else shot = { q: golfPow(s.v, putt), v: s.v };
+      if (putt) shot = { q: golfPow(s.kind === 'big' ? s.v * 0.5 : s.v, true), v: s.v, cam: true }; // trên green: cú nào cũng gạt (vung lớn thì nén lực lại một nửa)
+      else if (s.kind === 'big') shot = { q: golfPow(s.v, false), v: s.v, cam: true };
+      else if (s.v >= 1.5) app.ghint = 0.5; // vung nhanh mà tay chưa lên cao: nửa giây sau bé vẫn không giơ tay lên thì nhắc
     }
     q.n = s.seq;
   }
-  const busy = s.phase === 'back' || s.phase === 'follow';
+  if (app.ghint > 0 && i === G.turn) {
+    if (shot || s.phase === 'up' || G.phase !== 'aim') app.ghint = 0; // bé đang lấy đà / đã đánh: thôi không nhắc
+    else if ((app.ghint -= dt) <= 0) { app.ghint = 0; app.gsmall = 2.2; sound.play('nope'); }
+  }
+  if (keyAim) app.gaimK[i] = clamp(app.gaimK[i] + keyAim, -0.45, 0.45); // người lớn bấm ◀ ▶ chỉnh hướng giúp
   const lx = ctl.laneX || 0, lean = Math.abs(lx) < 0.25 ? 0 : (lx - Math.sign(lx) * 0.25) / 0.75;
-  return { present: ctl.present, shot, aimAbs: lean * 0.38, busy, live: true, hands: s.seen ? { x: s.x, y: s.y } : null, side: s.side, phase: s.phase, pow: null };
+  const busy = charging || s.phase === 'up' || s.phase === 'follow';
+  return { present: ctl.present, shot, aimAbs: lean * 0.38 + app.gaimK[i], busy, live: true, hands: s.seen ? { x: s.x, y: s.y } : null, side: s.side, phase: charging ? 'back' : s.phase, pow: keyPow };
 }
 
 function gbanner(icon, text, ms = 2400) {
@@ -2889,16 +2932,16 @@ function setupGolfHUD() {
   }
   Object.assign(ghud, { hole: null, dist: null, club: null, key: null, demoT: 0, pow: -2, powT: 0, shotQ: null, ideal: null, mini: null });
   for (const id of ['gbanner', 'gshout', 'gres']) $(id).classList.remove('on');
-  app.gsmall = 0; app.gassist = false;
+  app.gsmall = 0; app.ghint = 0; app.gassist = false; app.gpres = [0, 0]; app.gaimK = [0, 0];
   updateGolfHUD([], 0);
 }
 
-// hình que làm mẫu cú vung golf (lấy đà sang bên phải màn hình, như bé soi gương)
+// hình que làm mẫu cú vung golf (đưa tay lên cao bên phải màn hình rồi vung xuống, như bé soi gương)
 function golfDemoQ(key, t) {
   const sm = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   let phi = 0;
-  if (key === 'swing' || key === 'bigger') { const u = t % 2.6; phi = u < 0.8 ? 2.1 * sm(u / 0.8) : u < 1.0 ? 2.1 : u < 1.3 ? 2.1 - 4.1 * sm((u - 1.0) / 0.3) : u < 1.9 ? -2.0 : -2.0 + 2.0 * sm((u - 1.9) / 0.6); }
-  else if (key === 'back') { const u = t % 1.6; phi = u < 0.5 ? 2.1 : u < 0.8 ? 2.1 - 4.1 * sm((u - 0.5) / 0.3) : -2.0 + 2.0 * sm((u - 0.8) / 0.8); }
+  if (key === 'ready' || key === 'bigger') { const u = t % 2.6; phi = u < 0.8 ? 2.1 * sm(u / 0.8) : u < 1.0 ? 2.1 : u < 1.3 ? 2.1 - 4.1 * sm((u - 1.0) / 0.3) : u < 1.9 ? -2.0 : -2.0 + 2.0 * sm((u - 1.9) / 0.6); }
+  else if (key === 'down' || key === 'back') { const u = t % 1.6; phi = u < 0.5 ? 2.1 : u < 0.8 ? 2.1 - 4.1 * sm((u - 0.5) / 0.3) : -2.0 + 2.0 * sm((u - 0.8) / 0.8); }
   else if (key === 'putt' || key === 'puttBack') phi = Math.sin(t * 3.2) * 0.42;
   else phi = Math.sin(t * 1.5) * 0.06;
   return { phi, q: { armL: -phi - 0.32, armR: phi - 0.32, elL: 0, elR: 0, bow: 0.25 } };
@@ -2908,7 +2951,7 @@ function drawGolfDemo(cv, key, t) {
   ctx.clearRect(0, 0, w, h);
   const { phi, q } = golfDemoQ(key, t);
   const pts = stickPoints(q, w / h);
-  drawSkeleton(ctx, pts, BONES, IDX, w, h, { lw: Math.max(4, w / 26), color: '#3a2350', glow: key === 'back' || key === 'puttBack' ? '#ff5c8a' : '#8fdc7c' });
+  drawSkeleton(ctx, pts, BONES, IDX, w, h, { lw: Math.max(4, w / 26), color: '#3a2350', glow: key === 'down' || key === 'back' || key === 'puttBack' ? '#ff5c8a' : '#8fdc7c' });
   // gậy golf nối dài từ hai bàn tay
   const hx = ((pts[5][0] + pts[6][0]) / 2) * w, hy = ((pts[5][1] + pts[6][1]) / 2) * h;
   const L = h * (key === 'putt' || key === 'puttBack' ? 0.24 : 0.3), a = phi + Math.min(0.9, Math.max(-0.9, phi * 0.35));
@@ -2923,9 +2966,8 @@ function golfPromptKey(G, c) {
   if (app.gassist) return 'assist';
   if (app.gsmall > 0) return 'bigger';
   const putt = G.clubFor(G.active) === 'putter';
-  if (c.phase === 'back') return putt ? 'puttBack' : 'back';
-  if (!camMode()) return putt ? 'putt' : 'ready';
-  if (c.phase === 'addr') return putt ? 'putt' : 'swing';
+  if (c.phase === 'back') return putt ? 'puttBack' : 'back'; // đang giữ phím OK
+  if (camMode() && c.phase === 'up' && !putt) return 'down'; // tay đã lên cao: giờ vung xuống!
   return putt ? 'putt' : 'ready';
 }
 
@@ -2969,7 +3011,7 @@ function updateGolfHUD(inputs, dt) {
     if (key) {
       const M = GPROMPT[key];
       const sub = M.s[keysMode ? 1 : 0] || M.s[0];
-      el.children[1].children[0].textContent = M.t;
+      el.children[1].children[0].textContent = (keysMode && M.t2) || M.t;
       el.children[1].children[1].textContent = sub;
       el.classList.toggle('alert', !!M.alert);
       el.classList.toggle('mini', mini);
@@ -3003,16 +3045,18 @@ function handleGolfEvent(e) {
       sound.play('go');
       break;
     case 'turn':
-      app.gassist = false; app.gsmall = 0;
+      app.gassist = false; app.gsmall = 0; app.ghint = 0; app.gaimK = [0, 0];
       if (duo) gbanner('golf', `Tới lượt ${who(e.p).toLowerCase()}!`, 1700);
-      if (e.club === 'putter' && e.first === false && G.players[e.p].strokes > 0 && e.lie === 'green') gshout('Lên green rồi! Gạt nhẹ thôi', 1500);
+      if (e.club === 'putter' && e.first === false && G.players[e.p].strokes > 0 && e.lie === 'green') gshout(camMode() ? 'Lên green rồi! Vung nhẹ thôi' : 'Lên green rồi! Gạt nhẹ thôi', 1500);
       break;
     case 'shot':
       app.gassist = false;
       ghud.shotQ = e.q; ghud.ideal = e.ideal; ghud.powT = 2.4;
       sound.play(e.club === 'putter' ? 'tap' : 'whack');
-      if (!camMode() || e.assist) { if (gkeys[e.p] && gkeys[e.p].charge >= 0) gkeys[e.p].charge = -1; if (e.assist) gview.release(e.p); }
+      if (gkeys[e.p] && gkeys[e.p].charge >= 0) gkeys[e.p].charge = -1;
+      if (e.assist || e.cam) gview.release(e.p); // nhận cú vung của bé: nhân vật vung trọn cú ngay
       if (e.assist) gshout('Tớ đánh giúp nè!', 1200);
+      else if (e.cam) gshout('Đã nhận cú vung!', 1000);
       else if (e.club !== 'putter' && e.q >= 0.97) gshout('Vung mạnh quá!', 900);
       if (camMode() && G.guide === false && e.stroke === 1 && G.hi === 0 && !app.golfSeen[app.mode]) app.golfSeen[app.mode] = true;
       break;
