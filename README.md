@@ -2,7 +2,7 @@
 
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **7 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) và **Đồi Golf** (chụm tay như cầm gậy, vung thật để đánh bóng; lên green thì gạt nhẹ — sân 6 hố).
+- **7 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) và **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố).
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
@@ -152,11 +152,11 @@ Bé đứng trên cầu gỗ bên hồ, cầm cần câu và câu cá bằng **�
 
 Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bãi cát, suối có cầu gỗ, hồ nước, cối xay gió, cổng cầu vồng. Bé đánh như golf thật: **phát bóng xa bằng cú vung mạnh, lên green thì gạt nhẹ** cho bóng lăn vào lỗ. Game **tự chọn gậy** theo khoảng cách như người chơi thật: gậy gỗ (xa), gậy sắt, gậy ngắn, gậy cát (khi bóng ở bãi cát) và gậy gạt (trên green).
 
-1. Bé **đứng quay mặt vào màn hình** (camera cách 2,5–3 m, thấy từ đầu tới đầu gối), **chụm hai tay trước bụng như cầm gậy**. Nhân vật của bé cầm gậy và đứng soi gương theo bé.
-2. **Lấy đà:** đưa hai tay lên qua một bên vai (bên nào cũng được — game tự nhận bé thuận tay nào).
-3. **Vung xuống thật nhanh** qua trước bụng sang bên kia. **Vung càng nhanh, bóng bay càng xa.** Thanh “Lực” hiện ngay sau cú đánh, **vạch vàng** là lực vừa đẹp để bóng tới lỗ — lần sau bé vung mạnh hơn hay nhẹ hơn cho đúng.
+1. Bé đứng trước camera (cách 2,5–3 m, thấy từ đầu tới đầu gối). **Đứng quay mặt hay đứng nghiêng đều được.** Nhân vật của bé cầm gậy, gậy đi theo tay bé như soi gương.
+2. **Đưa tay lên cao** (ngang ngực trở lên, lên quá đầu càng tốt) — **một tay hay hai tay đều được**, không cần chụm tay, không cần đứng yên trước.
+3. **Vung xuống thật nhanh.** Tay vung xuống tới ngang bụng là game nhận cú đánh: màn hình hiện chữ **“Đã nhận cú vung!”** và nhân vật vung trọn cú. **Vung càng nhanh, bóng bay càng xa.** Thanh “Lực” hiện ngay sau cú đánh, **vạch vàng** là lực vừa đẹp để bóng tới lỗ — lần sau bé vung mạnh hơn hay nhẹ hơn cho đúng. Vung ngang thật nhanh qua trước người (kiểu vung gậy bóng chày) cũng được tính.
 4. Bóng bay, nảy rồi lăn: lăn trên **green** thì xa, vào **cỏ dài** thì chậm lại, vào **bãi cát** thì dừng ngay. Rơi xuống **suối, hồ** hoặc bay **ra ngoài sân** thì game đặt lại bóng trên bờ / trong sân, **không phạt thêm gậy**.
-5. **Lên green:** gạt nhẹ — tay buông thẳng, lắc nhẹ như con lắc, bóng lăn theo hàng chấm về phía lỗ.
+5. **Lên green:** vung nhẹ thôi — tay để thấp, **lắc nhẹ một cái** là bóng lăn theo hàng chấm về phía lỗ (vung mạnh lên cao trên green thì bóng lăn mạnh).
 6. Bóng vào lỗ: game hiện số gậy và **sao**: 1 gậy vào lỗ 5 sao; ít hơn par 4 sao; đúng par 3 sao; nhiều hơn vẫn được 1–2 sao.
 
 - **Hướng bắn:** hàng chấm trên cỏ tự chỉ về lá cờ. Muốn chỉnh thì **nghiêng người sang trái / phải** (đứng thẳng lại là về giữa); bàn phím dùng ◀ ▶.
@@ -164,7 +164,8 @@ Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bã
 - **Số hố mỗi lượt** theo mục “Độ dài mỗi lượt”: Ngắn **2 hố**, Vừa **3 hố**, Dài **cả 6 hố**. Lượt sau chơi tiếp các hố kế tiếp, hết sân thì quay lại hố 1.
 - **Độ khó:** **Dễ** — lỗ to, hồ và bãi cát nhỏ hơn, bóng ít lệch hướng, gần lỗ thì tự lăn vào. **Vừa / Khó** — lỗ nhỏ dần, bóng lệch hướng nhiều hơn (nhất là khi vung quá mạnh), gạt mạnh quá thì bóng nảy qua miệng lỗ, đánh từ cát / cỏ dài thì bóng đi ngắn hơn.
 - **2 bé:** thay phiên như golf thật — mỗi bé một quả bóng (hồng / xanh), **bé nào ở xa lỗ hơn thì đánh trước**. Tới lượt bé nào thì bé đó vung, bé kia đứng yên (đứng xa ra một chút cho an toàn).
-- **Bàn phím / remote:** ◀ ▶ để ngắm, **giữ OK** để lấy đà (thanh lực chạy lên xuống) rồi **thả ra** để đánh — hoặc bấm OK một lần để lấy đà, bấm lần nữa để đánh. Hai bé dùng chung phím vì đánh lần lượt.
+- **Bàn phím / remote:** ◀ ▶ để ngắm, **giữ OK** để lấy đà (thanh lực chạy lên xuống) rồi **thả ra** để đánh — hoặc bấm OK một lần để lấy đà, bấm lần nữa để đánh. Hai bé dùng chung phím vì đánh lần lượt. **Đang chơi bằng camera, người lớn vẫn bấm OK / phím cách (giữ rồi thả) và ◀ ▶ được** để đánh giúp, chỉnh hướng giúp khi bé chưa quen.
+- **Tránh cú vô tình:** game chỉ nhận cú vung khi bé đã đứng trong khung hình ít nhất 1 giây và tới lượt được một chút; vung xong, hạ tay xuống thì không bị tính thêm cú nữa.
 - **An toàn:** **vung tay không, không cầm gậy thật hay đồ vật gì**, để xa TV và đồ dễ vỡ; xung quanh bé cần trống khoảng một sải tay rưỡi.
 
 ### Hai bé cùng chơi
@@ -174,6 +175,7 @@ Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bã
 - Hai bé đứng cạnh nhau, **cách nhau một sải tay**; camera cách 3–3,5 m để thấy cả hai từ đầu đến chân.
 - Bé đứng **bên trái** điều khiển nhân vật bên trái (màu hồng), bé **bên phải** điều khiển nhân vật bên phải (màu xanh). Hai bé đừng đổi chỗ khi đang đua.
 - Mỗi bé có một đường riêng với vật cản giống hệt nhau. Bé chạy sau được trợ lực, bé dẫn đầu chậm lại một chút, nên hai bé luôn chạy gần nhau.
+- **Một bé dừng chạy giữa chừng** (đứng yên khoảng 3 giây, hoặc đi ra khỏi khung hình) trong lúc bạn còn chạy: nhân vật của bé đó được **một đám mây chở theo ngay sau lưng bạn**, trên đầu có chữ “Đang nghỉ”. Bé đang chạy **không phải chờ**, chạy hết sức và vẫn thấy rõ đường. Mây bay vọt qua hộp quà, cổng chắn; không nhặt sao; ở màn Trốn Zombie thì zombie không bắt bé đang ngồi mây. Bé nghỉ muốn chơi tiếp thì **chạy tại chỗ** (hoặc bật nhảy): mây hạ xuống, bé chạy tiếp ngay sau bạn. Ngồi mây tới đích thì về sau bạn; bảng kết quả ghi bé đã nghỉ bao nhiêu giây. Cả hai cùng dừng thì game chờ như cũ.
 - Dùng điện thoại làm camera: **xoay ngang điện thoại**.
 - Chơi 2 bé bằng bàn phím: bé trái dùng **A D W S** (E để tăng tốc), bé phải dùng **phím mũi tên** (Enter để tăng tốc).
 
@@ -306,7 +308,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Hồ Câu Cá: vung tay mà mồi không bay | Giơ tay **cao hơn vai** trước (thấy hàng chấm ngắm hiện ra) rồi mới vung mạnh xuống. Camera phải thấy cả cánh tay; đứng lùi ra nếu tay giơ lên bị ra ngoài khung hình. Chỉnh “Độ nhạy chuyển động” sang **Nhạy** nếu bé vung nhẹ. |
 | Hồ Câu Cá: quay tay mà cá không về | Quay thành **vòng tròn to** trước bụng, đều tay. Đang lúc “CÁ VÙNG” thì quay không có tác dụng — dừng tay chờ cá hết vùng. |
 | Hồ Câu Cá: mồi toàn rơi gần | Vung nhanh và dứt khoát hơn (lực tính theo tốc độ tay lúc vung). Cá to chỉ có ở ngoài xa. |
-| Đồi Golf: vung mà bóng không đi | Phải **chụm hai tay** trước bụng (đứng yên một chút) rồi mới lấy đà; vung **qua hẳn trước bụng sang bên kia**. Đứng **quay mặt vào màn hình** (đứng nghiêng thì camera không thấy rõ hai tay). Với gậy dài, cú vung nhỏ quá thì game nhắc “Đưa tay lên cao hơn nữa!”. |
+| Đồi Golf: vung mà bóng không đi | Bé **đưa tay lên cao hơn** (ít nhất ngang ngực, lên quá đầu càng tốt) rồi **vung xuống nhanh hơn**; một tay hay hai tay, quay mặt hay đứng nghiêng đều được. Vung nhanh mà tay chưa đủ cao thì game nhắc “Đưa tay lên cao hơn rồi vung nhé!”. Đứng cho camera thấy từ đầu tới đầu gối. Vẫn không được thì chỉnh Cài đặt → “Độ nhạy chuyển động” → **Nhạy**, hoặc người lớn **bấm OK** đánh giúp. |
 | Đồi Golf: bóng lúc nào cũng bay quá xa / quá gần | Nhìn vạch vàng trên thanh “Lực” sau mỗi cú: vượt vạch thì lần sau vung nhẹ hơn, chưa tới thì vung nhanh hơn. Bé vung nhẹ quá mà bóng toàn ngắn thì chỉnh Cài đặt → “Độ nhạy chuyển động” → **Nhạy**. |
 | Sân Khấu Nhảy mức Vừa / Khó: làm đúng mà không được tính | Giữ tư thế một nhịp ngắn (đừng lướt qua); động tác chân cần camera thấy tới cổ chân — lùi ra xa hơn; giơ **một** tay thì tay kia buông hẳn xuống; dang tay thì duỗi thẳng ngang vai. |
 | “Không tải được mô hình nhận diện” | Kiểm tra Internet (lần đầu cần tải khoảng 20 MB bộ nhận diện: mô hình từ Google và bộ xử lý từ jsDelivr), rồi bấm **Thử lại**. |
@@ -354,9 +356,9 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
 - `src/motion/arms.js` — **động tác tay cho màn Hồ Câu Cá** (giơ cần + ngắm, quăng theo tốc độ vung, giật, quay máy câu); chạy riêng, không đụng tới `tracker.js`; ngưỡng nằm trong `TH`, độ nhạy trong `ARM_SENS`. Thử bằng `tools/test-arms.mjs`.
 - `src/game/fishing.js` — **luật màn Hồ Câu Cá** (các loài trong `SPECIES`, độ khó trong `DIFF`, các bước quăng → chờ → cắn → kéo); `src/game/fishview.js` — cần câu, dây, phao, bóng cá, hình các loài cá; `src/game/pond.js` — cảnh hồ; phần nối vào game nằm trong `src/main.js` (`setupFish`, `fishInput`, `updateFishScene`). Thử luật bằng `tools/test-fishing.mjs`.
-- `src/motion/swing.js` — **cú vung golf** (chụm tay chuẩn bị → lấy đà sang một bên → vung qua điểm chuẩn bị; đo tốc độ, độ xa lấy đà, độ cao tay); chạy riêng, không đụng tới `tracker.js`, `arms.js`; ngưỡng nằm trong `TH`. Thử bằng `tools/test-swing.mjs`.
+- `src/motion/swing.js` — **cú vung golf, cách nhận đơn giản (bản 2.1)**: cú lớn = cổ tay vừa ở trên cao rồi xuống ngang bụng thật nhanh (hoặc vung ngang nhanh qua trước người, hoặc mất dấu tay ở trên cao rồi thấy lại ở xa); cú nhỏ (gạt) = tay đang yên ở thấp lắc nhẹ một cái; mỗi tay theo dõi riêng nên một tay hay hai tay, quay mặt hay đứng nghiêng đều được; đo tốc độ tay nhanh nhất. Chạy riêng, không đụng tới `tracker.js`, `arms.js`; ngưỡng nằm trong `TH`. Thử bằng `tools/test-swing.mjs` (quay mặt, đứng nghiêng, một tay, thuận tay trái, vung ngang, mất dấu tay, tay ra khỏi khung hình, cú gạt và các động tác không được tính, ở 30/15/10 khung hình mỗi giây).
 - `src/game/golf.js` — **luật màn Đồi Golf**: 6 hố (`HOLE_DEFS`), mặt sân (`surfaceAt`, độ hãm trong `SURF`), gậy (`CLUBS`), độ khó (`DIFF`), bóng bay / nảy / lăn, nước, ra ngoài sân, lượt 2 bé, đánh giúp, sao. `src/game/golfview.js` — dựng sân từng hố, bóng, gậy trong tay nhân vật, camera. Phần nối vào game nằm trong `src/main.js` (`setupGolf`, `golfInput`, `golfPow`, `updateGolfScene`). Thử luật bằng `tools/test-golf.mjs` (có “bé ảo” chơi 30 lượt cả sân ở mỗi mức).
-- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua / đồi dốc (`_terrain`, `terrainAt`); luật đuổi của màn Trốn Zombie (`CHASE`).
+- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua / đồi dốc (`_terrain`, `terrainAt`); luật đuổi của màn Trốn Zombie (`CHASE`); 2 bé: bé dừng chạy thì nghỉ trên mây (`REST`, `_rest`), đám mây vẽ trong `src/game/restcloud.js`. Thử bằng `tools/test-race.mjs`.
 - `src/game/zombies.js` — mô hình zombie hoạt hình (tự thiết kế) và các kiểu cử động: đuổi, vồ, vấp ngã, nhảy múa; phần nối vào game nằm trong `src/main.js` (`setupZombies`, `updateZombies`, `chaseCam`, `showChaseResults`).
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
 - `src/game/tutorial.js` — màn Tập động tác: danh sách động tác, cách chấm, mẹo, tư thế làm mẫu của hình que và bạn thú (`TUT_STEPS`, `demoFrame`, `stickPoints`); phần nối vào game nằm trong `src/main.js` (`startTut`, `updateTut`, `updateTutScene`).
