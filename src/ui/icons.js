@@ -38,6 +38,13 @@ export const ICONS = {
   snow: S('<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.4 4.4L12 6.6l2.6-2.2M9.4 19.6l2.6-2.2 2.6 2.2"/>'),
   sun: S('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
   shield: S('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+  lock: S('<rect x="5" y="10.5" width="14" height="10" rx="2.4" fill="currentColor" stroke="none"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
+  crown: S('<path d="M3.6 18.2l-1.1-10 5.3 4.2L12 5.2l4.2 7.2 5.3-4.2-1.1 10z" fill="currentColor" stroke="none"/><path d="M4.6 21.2h14.8"/>'),
+  // ---- vật phẩm trên đường đua (2.3) ----
+  it_shoe: S('<path d="M2.5 16.4c0-2.3 1.2-3.8 3-3.8 1.5 0 2.2 1 3.4 1 1.7 0 2.5-3.2 3.9-3.2.9 0 1.4.8 1.7 1.7l.8 2.2c3.1.4 6.2 1.3 6.2 3.1v1.2H2.5z" fill="currentColor" stroke="none"/><path d="M2.5 19.6h19"/><path d="M8 8.6C6.4 7.5 4.3 7.5 2.8 8.4M9.6 5.8C7.8 4.2 5.2 3.9 3.2 4.9"/>'),
+  it_shield: S('<circle cx="12" cy="12" r="9.2"/><path d="M7.4 8.6a5.4 5.4 0 0 1 3.2-2.5"/><path d="M12 8l1.25 2.6 2.85.4-2.05 2 .5 2.8L12 14.45 9.45 15.8l.5-2.8-2.05-2 2.85-.4z" fill="currentColor" stroke="none"/>'),
+  it_magnet: S('<path d="M4.6 3.2h4.6v8.4a2.8 2.8 0 0 0 5.6 0V3.2h4.6v8.4a7.4 7.4 0 0 1-14.8 0z" fill="currentColor" stroke="none"/><path d="M4.6 7.1h4.6M14.8 7.1h4.6" stroke="#fff" stroke-width="2.4"/>'),
+  it_dino: S('<path d="M3.2 20c0-7 3.9-11.8 9.8-11.8 4.7 0 7.6 2.7 7.6 6.2 0 2.9-2.3 4.7-5.5 4.7h-3.7v.9z" fill="currentColor" stroke="none"/><circle cx="14.8" cy="12.3" r="1.5" fill="#fff" stroke="none"/><path d="M5.6 9.6L4.3 6.8M8.4 7.4L8 4.4M11.4 6.5l.6-2.8"/>'),
   // ---- hình que minh hoạ động tác ----
   stand: F(head(50, 16) + '<path d="M50 26v30M50 33L35 50M50 33l15 17M50 56L40 88M50 56l10 32"/>'),
   run: F(head(54, 14) + '<path d="M51 24l-4 30M50 31l13 11 7-11M50 31L38 42l-5 12M47 54l15 9-6 16M47 54l-3 18-3 18"/>'),
