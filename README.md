@@ -29,7 +29,6 @@ Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người,
 | Bật nhảy | Nhảy qua vật cản thấp: khúc gỗ / dải san hô / dải đá (mũi tên xanh lá ↑) |
 | Ngồi xổm / cúi người | Chui qua cổng: cổng kẹo / cổng rong biển / cổng ánh sáng (mũi tên xanh dương ↓) |
 | Giơ 2 tay lên cao | Tăng tốc khi đã gom đủ 8 ngôi sao |
-| Giơ 1 tay trỏ vào nút, giữ yên ~1 giây | Bấm nút trên màn hình (không cần chuột/remote) |
 
 Vật cản to (hộp quà / rương kho báu / thiên thạch, mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi lượt chơi bé chỉ cần **đứng thẳng** một chút để máy hiệu chỉnh.
 
@@ -49,7 +48,7 @@ Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xon
 
 ### Chọn màn chơi
 
-Bấm **Chơi ngay** là tới màn hình có **8 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1 – 8**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+Bấm **Chơi ngay** là tới màn hình có **8 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1 – 8**, hoặc dùng ◀ ▶ + OK trên remote. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
 
 | Màn chơi | Điểm riêng |
 |---|---|
@@ -194,7 +193,7 @@ Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bã
 - **Mỗi chặng 3 sao:** **về đích** được 1 sao, mỗi **nhiệm vụ** làm được thêm 1 sao. Nhiệm vụ là một câu ngắn (ví dụ “Nhặt 10 ngôi sao”, “Va vật cản không quá 2 lần”, “Về nhất”, “Nhặt 2 vật phẩm”), hiện ở đầu chặng và trên bản đồ. **Về đích là mở chặng sau** — bé không bao giờ bị kẹt; muốn lấy đủ sao thì chơi lại. Hai bé chơi: bé nào làm được nhiệm vụ cũng tính.
 - **Chặng 9 — Khủng Long Vua:** bạn khủng long vàng to, đội vương miện, khoác áo choàng đỏ, **chạy cạnh đường** (không vào làn của bé, không đuổi bắt ai), phần lớn đường thì chạy ngay trước bé; **đoạn cuối** Vua chạy đều — bé chạy đều tay, ít va vật cản là vượt được. Về trước Vua là **chinh phục Thung Lũng Khủng Long** (màn mừng có vương miện).
 - **Tiến độ** (số sao từng chặng) lưu trong trình duyệt / ứng dụng trên chính máy đó.
-- **Điều khiển trên bản đồ:** ◀ ▶ đi lần lượt qua các chặng, **OK** trên chặng đang chọn là chơi, ▼ tới nút **Chơi chặng này**, ▲ về chặng; trỏ tay giữ yên trên chặng để chọn, giữ thêm lần nữa để chơi. Nút **Chạy tự do** đua bình thường (độ dài, độ khó theo Cài đặt) như các màn khác.
+- **Điều khiển trên bản đồ:** ◀ ▶ đi lần lượt qua các chặng, **OK** trên chặng đang chọn là chơi, ▼ tới nút **Chơi chặng này**, ▲ về chặng; bấm chuột / chạm vào chặng để chọn, bấm lần nữa để chơi. Nút **Chạy tự do** đua bình thường (độ dài, độ khó theo Cài đặt) như các màn khác.
 - Kết quả mỗi chặng: sao vừa được, nhiệm vụ nào đạt, nút **Chặng tiếp theo** (chọn sẵn), **Chơi lại**, **Bản đồ**.
 
 ### Hai bé cùng chơi
@@ -204,7 +203,7 @@ Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bã
 - Hai bé đứng cạnh nhau, **cách nhau một sải tay**; camera cách 3–3,5 m để thấy cả hai từ đầu đến chân.
 - Bé đứng **bên trái** điều khiển nhân vật bên trái (màu hồng), bé **bên phải** điều khiển nhân vật bên phải (màu xanh). Hai bé đừng đổi chỗ khi đang đua.
 - Mỗi bé có một đường riêng với vật cản giống hệt nhau. Bé chạy sau được trợ lực, bé dẫn đầu chậm lại một chút, nên hai bé luôn chạy gần nhau.
-- **Một bé dừng chạy giữa chừng** (đứng yên khoảng 3 giây, hoặc đi ra khỏi khung hình) trong lúc bạn còn chạy: nhân vật của bé đó được **một đám mây chở theo ngay sau lưng bạn**, trên đầu có chữ “Đang nghỉ”. Bé đang chạy **không phải chờ**, chạy hết sức và vẫn thấy rõ đường. Mây bay vọt qua hộp quà, cổng chắn; không nhặt sao; ở màn Trốn Zombie thì zombie không bắt bé đang ngồi mây. Bé nghỉ muốn chơi tiếp thì **chạy tại chỗ** (hoặc bật nhảy): mây hạ xuống, bé chạy tiếp ngay sau bạn. Ngồi mây tới đích thì về sau bạn; bảng kết quả ghi bé đã nghỉ bao nhiêu giây. Cả hai cùng dừng thì game chờ như cũ.
+- **Một bé dừng chạy giữa chừng** (đứng yên khoảng 3 giây, hoặc đi ra khỏi khung hình) trong lúc bạn còn chạy: nhân vật của bé đó được **một đám mây chở theo sau bạn**, trên đầu có chữ “Đang nghỉ”. Bé đang chạy **không phải chờ**, chạy hết sức và vẫn thấy rõ đường. Mây **không bao giờ lao lên đuổi bạn** (bản 2.4): ở gần thì bay chậm hơn bạn một chút, tụt tới chừng 10 m sau lưng bạn thì bay bằng bạn, để camera vẫn thấy cả hai bé — nghỉ thì luôn thua bạn một chút. Mây bay vọt qua hộp quà, cổng chắn; không nhặt sao; ở màn Trốn Zombie thì zombie không bắt bé đang ngồi mây. Bé nghỉ muốn chơi tiếp thì **chạy tại chỗ** (hoặc bật nhảy): mây hạ xuống, bé chạy tiếp (được trợ lực đuổi theo bạn như thường). Ngồi mây tới đích thì về sau bạn; bảng kết quả ghi bé đã nghỉ bao nhiêu giây. Cả hai cùng dừng thì game chờ như cũ.
 - Dùng điện thoại làm camera: **xoay ngang điện thoại**.
 - Chơi 2 bé bằng bàn phím: bé trái dùng **A D W S** (E để tăng tốc), bé phải dùng **phím mũi tên** (Enter để tăng tốc).
 
@@ -312,7 +311,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 
 ## 8. Thêm nhân vật từ ảnh
 
-- **Trên Mac:** màn hình Nhân vật → bấm **Thêm từ ảnh** bằng **chuột hoặc phím Enter** → chọn ảnh → đặt tên → **Thêm vào game**. Cũng có thể **kéo thả file ảnh** vào cửa sổ game. Trỏ tay giữ yên không mở được hộp chọn ảnh (trình duyệt chỉ cho mở khi bấm thật); khi đó game sẽ hiện lời nhắc.
+- **Trên Mac:** màn hình Nhân vật → bấm **Thêm từ ảnh** bằng **chuột hoặc phím Enter** → chọn ảnh → đặt tên → **Thêm vào game**. Cũng có thể **kéo thả file ảnh** vào cửa sổ game. Bấm từ điện thoại không mở được hộp chọn ảnh trên Mac (trình duyệt chỉ cho mở khi bấm thật trên máy đó); khi đó game sẽ hiện lời nhắc.
 - **Trên TV:** TV không chọn được ảnh. Chọn **Điện thoại làm camera**, rồi trên điện thoại bấm **Gửi ảnh nhân vật** → chọn ảnh → **Gửi sang TV**.
 - **Định dạng:** dùng ảnh **JPG hoặc PNG**. Ảnh **HEIC** (ảnh gốc của iPhone) thì Chrome chưa mở được: đổi sang JPG bằng Preview (File → Export → JPEG) hoặc chụp màn hình ảnh đó.
 - Ảnh đẹp nhất: nhân vật toàn thân, **nền trơn một màu** hoặc **PNG nền trong suốt**. Ảnh chụp có nền phức tạp (ví dụ bé đứng trong phòng) vẫn thêm được nhưng không tách được nền. Có nút **Giữ nền / Xoá nền** nếu tách nền chưa đẹp.
@@ -356,7 +355,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Thêm bài nhạc báo “không mở được” | Dùng file MP3 hoặc M4A (một số máy không mở được OGG, FLAC); bài phải dài hơn 8 giây, nhỏ hơn 30 MB. |
 | Tiếng “tích” không khớp bài nhạc | Thử **Nhanh gấp đôi / Chậm một nửa / Lệch nửa phách**, hoặc **Gõ theo nhịp**. Bài thu sống (nhịp không đều) có thể lệch dần về cuối bài. |
 | Điện thoại báo “TV đang bận chơi” khi gửi bài | Cho TV về menu (màn hình chính, chọn màn, chọn nhạc…) rồi gửi lại. |
-| Bấm “Thêm từ ảnh” không thấy gì | Bấm bằng chuột hoặc phím Enter (không dùng trỏ tay), hoặc kéo thả ảnh vào cửa sổ game. Trên TV phải gửi ảnh từ điện thoại. Xem mục 8. |
+| Bấm “Thêm từ ảnh” không thấy gì | Bấm bằng chuột hoặc phím Enter trên máy chạy game (không bấm từ điện thoại), hoặc kéo thả ảnh vào cửa sổ game. Trên TV phải gửi ảnh từ điện thoại. Xem mục 8. |
 | Báo “Ảnh HEIC… chưa mở được” | Đổi ảnh sang JPG/PNG rồi chọn lại. Xem mục 8. |
 | TV mở ứng dụng báo “Chưa mở được game” | Kiểm tra Wi-Fi của TV; kiểm tra link GitHub Pages đã chạy (mở thử trên Mac). |
 | Đổi tên kho GitHub khác `duong-dua-cau-vong` | Không sao: APK tự lấy đúng link theo tên kho. Nếu dùng tên miền riêng, vào Settings → Secrets and variables → Actions → Variables, tạo biến `GAME_URL` = link game của bạn, rồi chạy lại Actions. |
