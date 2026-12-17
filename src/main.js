@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
 import { World, LANES, TRACK_W, THEMES, THEME_IDS } from './game/world.js';
 import { Character, CHARACTERS, avatarSVG } from './game/characters.js';
-import { Race, CHASE } from './game/race.js';
+import { Race, CHASE, ITEMS, ITEM_KINDS, KING } from './game/race.js';
 import { Zombie, ZOMBIE_LOOKS, zombieSVG } from './game/zombies.js';
 import { Dance, MOVES, LEVELS } from './game/dance.js';
 import { poseFlags, keyFlags, keyHint, moveIcon } from './game/dancemoves.js';
@@ -18,6 +18,9 @@ import { tapGrid } from './game/beat.js';
 import { TUT_STEPS, demoFrame, stickPoints, GROUND_Y, KEY_DEMO, KEY_SLOT } from './game/tutorial.js';
 import { RaceView } from './game/raceview.js';
 import { updateRestCloud, hideRestCloud } from './game/restcloud.js';
+import { updateItemFx, hideItemFx, ridePose, ITEM_INFO } from './game/itemfx.js';
+import { STAGES, ZONES, STAGE_ITEMS, goalText, scoreStage, cleanProgress, unlocked, nextStage, record, totalStars, conquered } from './game/journey.js';
+import { KingDino, KING_DEF } from './game/dinos.js';
 import { Particles } from './game/fx.js';
 import { setTier, soft, gloss, bend } from './game/materials.js';
 import { Sound } from './game/audio.js';
@@ -45,7 +48,9 @@ const settings = Object.assign({}, DEFAULTS, storage.get('ddcv.settings', {}));
 if (!THEMES[settings.world]) settings.world = 'rainbow';
 const saveSettings = () => storage.set('ddcv.settings', settings);
 const nPlayers = () => (settings.players === '2' ? 2 : 1);
-const theme = () => THEMES[settings.world] || THEMES.rainbow;
+// màn đang dựng: chặng hành trình khủng long thì dùng vùng của chặng (Rừng Dương Xỉ / Hồ Cổ Dài / Núi Lửa)
+const worldId = () => (app.stageTheme && THEMES[app.stageTheme] ? app.stageTheme : settings.world);
+const theme = () => THEMES[worldId()] || THEMES.rainbow;
 const isTV = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
 // Bản xem trước (trang không có quyền camera): chỉ chơi bằng bàn phím
 const PREVIEW = !!self.DDCV_PREVIEW;
@@ -118,11 +123,14 @@ const app = {
   absentT: 0, backT: 0, stepsAtStart: [0, 0], time: 0, shake: 0, upload: null, cheerT: 0,
   dance: null, kidChars: [], backChars: [], kidFx: [], danceT: 0, danceRun: false, danceEndT: 0,
   tut: null, tutSeen: {}, tutReq: false, // màn Tập động tác: đã tập ở chế độ điều khiển nào trong lần mở game này
+  itemSeen: {}, mudSeen: false, // vật phẩm đã gặp (lần đầu thì giải thích rõ hơn), đã gặp vũng bùn chưa
+  stage: null, stageTheme: null, jsel: 0, jprog: null, jresOn: false, kingSide: 0, kingT: 0, jmOn: false, // hành trình khủng long: chặng đang chơi, vùng, chặng đang chọn trên bản đồ, tiến độ
   zombies: null, zcam: null, yard: false, // màn Trốn Zombie: đàn zombie, camera mở màn / cuối màn
   fish: null, fishRun: false, fishEndT: 0, fishSeen: {}, fseq: [{ cast: 0, hook: 0, sync: true }, { cast: 0, hook: 0, sync: true }], reelTick: [0, 0], // màn Hồ Câu Cá
   golf: null, golfRun: false, golfEndT: 0, golfSeen: {}, gseq: [{ n: 0, sync: true }, { n: 0, sync: true }], gsmall: 0, ghint: 0, gassist: false, gpres: [0, 0], gaimK: [0, 0], // màn Đồi Golf
   songs: [], songBuf: null, beatChk: null, songBusy: false, rx: null, delArm: null, delT: 0, // nhạc của bé (Sân Khấu Nhảy)
 };
+app.jprog = cleanProgress(storage.get('ddcv.journey', null)); // tiến độ hành trình khủng long (lưu trên máy)
 // phím của từng bé; act/leanT/squatT/upT/jumpQ dùng cho màn nhảy (mỗi lần bấm là một động tác ngắn)
 const newKeys = () => ({ lane: 0, crouch: false, jump: false, boost: false, act: 0, leanT: 0, leanDir: 0, squatT: 0, upT: 0, jumpQ: false, recent: {} });
 const keys = [newKeys(), newKeys()];
@@ -148,7 +156,7 @@ function syncSeq(i) {
 // ---------------- Thế giới (màn chơi) ----------------
 // Dựng lại thế giới nếu màn chơi hoặc số bé thay đổi
 function syncWorld() {
-  const changed = world.configure(settings.world, nPlayers());
+  const changed = world.configure(worldId(), nPlayers());
   if (view.theme !== world.theme) view.setTheme(world.theme);
   document.body.dataset.world = settings.world;
   document.body.dataset.players = String(nPlayers());
@@ -175,7 +183,7 @@ function rebuildGraphics() {
 // Gọi ở các màn hình menu khi đổi màn chơi / số bé
 function applyWorld() {
   if (syncWorld() || !view.start) buildIdleRace();
-  for (const ch of app.charCache.values()) ch.setGear(settings.world);
+  for (const ch of app.charCache.values()) ch.setGear(worldId());
 }
 
 // ---------------- Nhân vật ----------------
@@ -204,8 +212,8 @@ function saveCharSel() {
 function charObj(def, slot = '') {
   const key = def.id + slot;
   let ch = app.charCache.get(key);
-  if (!ch) { ch = new Character(def); app.charCache.set(key, ch); }
-  ch.setGear(settings.world);
+  if (!ch) { ch = def.king ? new KingDino() : new Character(def); app.charCache.set(key, ch); }
+  ch.setGear(worldId());
   return ch;
 }
 function removeCharAt(k) {
@@ -225,14 +233,16 @@ function go(name, opts) {
     document.body.classList.remove('freeze');
   }
   app.screen = name;
+  if (name === 'results') { jresUI(app.jresOn); app.jresOn = false; }
   ui.show(name, opts);
   document.body.classList.toggle('posebox', camMode());
   host.send({ t: 'screen', s: name });
-  if (['title', 'control', 'settings', 'help', 'chars', 'worlds', 'results', 'tut'].includes(name)) sound.startMusic('menu');
+  if (['title', 'control', 'settings', 'help', 'chars', 'worlds', 'results', 'tut', 'journey'].includes(name)) sound.startMusic('menu');
 }
 
 function goHome() {
   app.pauseReason = null;
+  app.stage = null; app.stageTheme = null;
   app.dance = null;
   app.danceRun = false;
   app.fish = null;
@@ -264,6 +274,7 @@ function showLineup() {
 // ---------------- Chọn màn chơi ----------------
 function gotoWorlds() {
   app.pickSlot = 0;
+  app.stage = null; app.stageTheme = null;
   syncSettingsUI();
   showLineup();
   go('worlds', { focus: `.world[data-w="${settings.world}"]` });
@@ -301,6 +312,109 @@ ui.onFocus = (el) => {
   if (THEMES[w]) $('world-twist').textContent = THEMES[w].twist; // thẻ đang chọn: hiện cách chơi ở dòng dưới
   if (el.classList.contains('world')) chooseWorld(w, false);
 };
+
+// ---------------- Hành trình Thung Lũng Khủng Long: bản đồ 9 chặng ----------------
+const JPOS = [[7, 72], [18, 42], [29, 70], [40, 40], [51, 68], [62, 38], [72.5, 66], [82, 36], [93, 66]]; // vị trí chặng trên bản đồ (%)
+// đường mòn uốn lượn qua các chặng (đường cong Catmull-Rom đổi sang Bézier, khung 1200 × 520)
+function jRoad() {
+  const p = JPOS.map(([x, y]) => [x * 12, y * 5.2]);
+  const pts = [[p[0][0] - 80, p[0][1] + 30], ...p, [p[p.length - 1][0] + 60, p[p.length - 1][1] - 20]];
+  let d = `M${pts[1][0]} ${pts[1][1]}`;
+  for (let i = 1; i < pts.length - 2; i++) {
+    const [a, b, c, e] = [pts[i - 1], pts[i], pts[i + 1], pts[i + 2]];
+    d += ` C${(b[0] + (c[0] - a[0]) / 6).toFixed(1)} ${(b[1] + (c[1] - a[1]) / 6).toFixed(1)} ${(c[0] - (e[0] - b[0]) / 6).toFixed(1)} ${(c[1] - (e[1] - b[1]) / 6).toFixed(1)} ${c[0]} ${c[1]}`;
+  }
+  return d;
+}
+function renderJourney() {
+  const P = app.jprog, nx = nextStage(P);
+  if (!$('j-road').getAttribute('d')) { const d = jRoad(); $('j-road').setAttribute('d', d); $('j-road2').setAttribute('d', d); }
+  const kid = avatarSVG(app.chars[app.charSel[0]] || CHARACTERS[0]);
+  $('j-nodes').innerHTML = STAGES.map((st, i) => {
+    const lock = !unlocked(P, i), done = P.stars[i] > 0;
+    const cls = ['jnode', lock ? 'lock' : done ? 'done' : 'open', st.king ? 'king' : '', i === app.jsel ? 'sel' : '', i === nx && !lock ? 'next' : ''].join(' ');
+    const stars = [0, 1, 2].map((k) => `<i class="${k < P.stars[i] ? 'on' : ''}">${ICONS.star}</i>`).join('');
+    const face = lock ? `<span class="jface">${ICONS.lock}</span>` : st.king ? `<span class="jface">${ICONS.crown}</span>` : `<span class="jnum">${i + 1}</span>`;
+    return `<button class="${cls}" data-act="jstage" data-i="${i}" style="left:${JPOS[i][0]}%;top:${JPOS[i][1]}%" aria-label="Chặng ${i + 1}: ${esc(st.name)}">${face}${i === nx ? `<span class="jkid">${kid}</span>` : ''}<span class="jst">${stars}</span></button>`;
+  }).join('');
+  $('j-total').textContent = totalStars(P);
+  $('jmap').classList.toggle('won', conquered(P));
+  const i = app.jsel, st = STAGES[i], g = P.goals[i];
+  $('j-name').innerHTML = `<em>${esc(ZONES[st.zone].name)}</em>Chặng ${i + 1} · ${esc(st.name)}`;
+  $('j-goals').innerHTML = [['Về đích', P.stars[i] > 0], [goalText(st.goal), g[0]], [goalText(st.bonus), g[1]]]
+    .map(([t, ok]) => `<li class="${ok ? 'ok' : ''}"><span class="ic">${ICONS.star}</span>${esc(t)}</li>`).join('');
+  $('j-play').disabled = !unlocked(P, i);
+}
+let zoneTimer = null;
+// nền 3D phía sau bản đồ đổi theo vùng của chặng đang chọn
+function previewZone(i, now) {
+  clearTimeout(zoneTimer);
+  const run = () => {
+    const z = ZONES[STAGES[i].zone].theme;
+    if (app.screen !== 'journey' || app.stageTheme === z) return;
+    app.stageTheme = z;
+    showLineup();
+  };
+  if (now) run(); else zoneTimer = setTimeout(run, 360);
+}
+function gotoJourney(focusI) {
+  app.flow = 'play';
+  app.stage = null;
+  app.pickSlot = 0;
+  app.jsel = focusI != null ? focusI : nextStage(app.jprog);
+  app.stageTheme = ZONES[STAGES[app.jsel].zone].theme;
+  syncSettingsUI();
+  showLineup();
+  renderJourney();
+  go('journey', { focus: `.jnode[data-i="${app.jsel}"]` });
+}
+function selectStage(i) {
+  app.jsel = i;
+  renderJourney();
+  ui.setFocus(document.querySelector(`.jnode[data-i="${i}"]`), false);
+  previewZone(i, false);
+}
+function startStage(i) {
+  if (!unlocked(app.jprog, i)) return;
+  app.stage = i; app.jsel = i;
+  app.stageTheme = ZONES[STAGES[i].zone].theme;
+  app.flow = 'play';
+  gotoChars(0);
+}
+// bảng kết quả: phần hành trình (sao, nhiệm vụ, nút Chặng tiếp theo / Bản đồ) chỉ hiện khi vừa chơi một chặng
+function jresUI(on) {
+  $('jres').hidden = !on;
+  $('res-jnext').hidden = !on || app.stage == null || app.stage >= STAGES.length - 1;
+  $('res-jmap').hidden = !on;
+  for (const a of ['worlds', 'chars']) document.querySelector(`#s-results [data-act=${a}]`).hidden = on;
+}
+// chấm chặng vừa chơi, lưu sao, viết lời khen; trả về nút nên chọn sẵn
+function stageResults(res, mine) {
+  const i = app.stage, st = STAGES[i], race = app.race;
+  const K = race.kingR, kt = K ? res.find((x) => x.R === K).t : Infinity;
+  const kids = race.players.map((P, k) => ({ place: mine[k].place, stars: P.starCount, bumps: P.bumps, items: P.itemCount, beatKing: mine[k].t < kt }));
+  const sc = scoreStage(st, kids);
+  const before = conquered(app.jprog);
+  app.jprog = record(app.jprog, i, sc);
+  storage.set('ddcv.journey', app.jprog);
+  const won = !!st.king && sc.goal;
+  $('res-title').textContent = won ? 'Bé thắng Khủng Long Vua!' : `Xong chặng ${i + 1}!`;
+  $('res-sub').textContent = won ? 'Bé đã chinh phục cả Thung Lũng Khủng Long!'
+    : st.king ? 'Khủng Long Vua về trước rồi. Lần sau chạy thật đều, ít va vật cản nhé!'
+      : sc.stars === 3 ? 'Ba sao! Bé giỏi quá! Chặng tiếp theo đã mở.' : 'Chặng tiếp theo đã mở! Chơi lại để lấy đủ 3 sao nhé.';
+  if (won) { $('res-medal').innerHTML = ICONS.crown; $('res-medal').style.background = '#ffc93d'; }
+  $('jres-stars').innerHTML = [0, 1, 2].map((k) => `<i class="${k < sc.stars ? 'on' : ''}" style="animation-delay:${(0.3 + k * 0.35).toFixed(2)}s">${ICONS.star}</i>`).join('');
+  $('jres-goals').innerHTML = [['Về đích', true], [goalText(st.goal), sc.goal], [goalText(st.bonus), sc.bonus]]
+    .map(([t, ok]) => `<li class="${ok ? 'ok' : ''}"><span class="ic">${ICONS[ok ? 'check' : 'star']}</span>${esc(t)}</li>`).join('');
+  $('res-list').hidden = true;
+  for (let k = 0; k < sc.stars; k++) setTimeout(() => sound.play('star'), 350 + k * 350);
+  if (won && !before) { // lần đầu chinh phục: pháo giấy, nhạc mừng
+    setTimeout(() => sound.play('finish'), 1400);
+    for (let k = 0; k < 6; k++) confetti.emit(40, { x: (Math.random() - 0.5) * 8, y: 6, z: view.podium.position.z + 2, spread: 5, speed: 5, up: 3, life: 3, size: 0.32, gravity: 4, drag: 1.2, colors: CONFETTI });
+  }
+  app.jresOn = true;
+  return i < STAGES.length - 1 ? '#res-jnext' : '#res-jmap';
+}
 
 // ---------------- Chọn nhân vật ----------------
 const duoPicking = () => app.flow === 'play' && nPlayers() === 2;
@@ -597,7 +711,7 @@ function normKey(e) {
     case 'w': case 'W': return 'p1up';
     case 's': case 'S': return 'p1down';
     case 'e': case 'E': return 'p1boost';
-    case '1': case '2': case '3': case '4': case '5': case '6': case '7': return 'n' + e.key;
+    case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': return 'n' + e.key;
     default: break;
   }
   if (e.keyCode === 23 || e.keyCode === 66) return 'ok';
@@ -681,6 +795,17 @@ function handleKey(k, repeat) {
   if (k === 'pause') return;
   if (k === 'ok' || k === 'boost') { ui.activate(); return; }
   if (app.screen === 'chars' && !modalOpen() && (k === 'left' || k === 'right')) { cycleChar(k === 'left' ? -1 : 1); return; }
+  // bản đồ hành trình: trái / phải đi theo thứ tự chặng trên đường mòn; xuống là tới nút Chơi, lên là về chặng đang chọn
+  if (app.screen === 'journey' && ui.focusEl) {
+    const onNode = ui.focusEl.classList.contains('jnode');
+    if (onNode && (k === 'left' || k === 'right')) {
+      const el = document.querySelector(`.jnode[data-i="${+ui.focusEl.dataset.i + (k === 'left' ? -1 : 1)}"]`);
+      if (el) ui.setFocus(el);
+      return;
+    }
+    if (onNode && k === 'down') { ui.setFocus($('j-play').disabled ? document.querySelector('[data-act=jfree]') : $('j-play')); return; }
+    if (!onNode && k === 'up') { ui.setFocus(document.querySelector(`.jnode[data-i="${app.jsel}"]`)); return; }
+  }
   ui.move(k);
 }
 
@@ -693,7 +818,8 @@ function back() {
   if (s === 'race' || s === 'dance' || s === 'fish' || s === 'golf') { pauseRace('manual'); return true; }
   if (s === 'pause') { resumeRace(); return true; }
   if (s === 'phone' || s === 'camera' || s === 'keys') { go('control'); return true; }
-  if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else if (theme().stage) gotoMusic(); else gotoWorlds(); return true; }
+  if (s === 'journey') { gotoWorlds(); return true; }
+  if (s === 'chars' && app.flow === 'play') { if (app.pickSlot === 1) gotoChars(0); else if (theme().stage) gotoMusic(); else if (THEMES[settings.world] && THEMES[settings.world].journey) gotoJourney(app.stage != null ? app.stage : undefined); else gotoWorlds(); return true; }
   goHome();
   return true;
 }
@@ -767,7 +893,9 @@ function act(a, el) {
     case 'world':
       chooseWorld(el.dataset.w, true);
       app.flow = 'play';
-      if (THEMES[el.dataset.w] && THEMES[el.dataset.w].stage) gotoMusic(); else gotoChars(0);
+      if (THEMES[el.dataset.w] && THEMES[el.dataset.w].stage) gotoMusic();
+      else if (THEMES[el.dataset.w] && THEMES[el.dataset.w].journey) gotoJourney();
+      else gotoChars(0);
       break;
     case 'song-pick': pickSong(el.dataset.id); break;
     case 'music-go': musicGo(); break;
@@ -853,6 +981,23 @@ function act(a, el) {
     case 'pause': pauseRace('manual'); break;
     case 'resume': resumeRace(); break;
     case 'restart': case 'again': app.flow = 'play'; startPrep(true); break;
+    // --- hành trình khủng long ---
+    case 'jstage': {
+      const i = +el.dataset.i;
+      if (!unlocked(app.jprog, i)) { ui.toast(`Qua chặng ${i} để mở chặng này nhé!`); break; }
+      if (app.jsel === i) { startStage(i); break; } // bấm lần nữa vào chặng đang chọn: chơi luôn
+      selectStage(i);
+      break;
+    }
+    case 'jplay': startStage(app.jsel); break;
+    case 'jfree': app.flow = 'play'; app.stage = null; app.stageTheme = null; gotoChars(0); break;
+    case 'journey': gotoJourney(app.stage != null ? app.stage : undefined); break;
+    case 'jnext':
+      if (app.stage != null && app.stage < STAGES.length - 1) {
+        app.stage++; app.jsel = app.stage; app.stageTheme = ZONES[STAGES[app.stage].zone].theme; app.flow = 'play';
+        startPrep(true);
+      }
+      break;
     case 'home': goHome(); break;
     case 'seg': setSetting(el.parentElement.dataset.key, el.dataset.v); break;
     default: break;
@@ -915,8 +1060,15 @@ function setupRace() {
   const pdefs = [app.chars[app.charSel[0]]];
   if (n === 2) pdefs.push(app.chars[app.charSel[1]]);
   const chase = !!th.chase; // Trốn Zombie: không có đối thủ, chỉ có đàn zombie đuổi phía sau
-  const rivals = chase ? [] : CHARACTERS.filter((c) => !pdefs.includes(c)).sort(() => Math.random() - 0.5).slice(0, n === 2 ? 2 : 3);
-  app.race = new Race({ length: settings.length, difficulty: settings.diff, seed: (Math.random() * 1e9) | 0, playerDefs: pdefs, rivalDefs: rivals, physics: th.physics, bounces: th.bounces, chase });
+  const st = app.stage != null ? STAGES[app.stage] : null; // chặng hành trình khủng long (độ dài, vật cản, nhiệm vụ riêng)
+  const rivals = chase || (st && st.king) ? [] : CHARACTERS.filter((c) => !pdefs.includes(c)).sort(() => Math.random() - 0.5).slice(0, n === 2 ? 2 : 3);
+  app.race = new Race({
+    length: st ? st.len : settings.length, difficulty: st ? st.diff : settings.diff, seed: st ? 4100 + app.stage * 97 : (Math.random() * 1e9) | 0,
+    playerDefs: pdefs, rivalDefs: rivals, physics: th.physics, bounces: th.bounces, chase, mud: !!th.mud, mudRate: st ? st.mud : 2,
+    items: true, itemKinds: th.mud ? STAGE_ITEMS : null, king: st && st.king ? KING_DEF : null,
+  });
+  app.kingSide = 0; app.kingT = 0;
+  app.mudSeen = false;
   view.setRace(app.race);
   view.start.visible = true;
   clearStage();
@@ -926,6 +1078,7 @@ function setupRace() {
     ch.setTag(R.isPlayer ? null : R.def.name, R.isPlayer ? null : R.def.css);
     ch.setMarker(R.isPlayer, n === 2 ? PCOLOR[R.track] : 0xffd23f);
     hideRestCloud(ch);
+    hideItemFx(ch);
     ch.root.position.set(world.trackX[R.track] + R.x, 0, -R.d);
     stage.add(ch.root);
     return ch;
@@ -942,7 +1095,7 @@ function setupRace() {
   keys[0] = newKeys(); keys[1] = newKeys();
   sparkle.clear(); puffs.clear(); confetti.clear();
   if (n === 2) cam.position.set(0, 3.9, 8.0); else cam.position.set(0, 3.1, 6.6);
-  world.hideArchesBefore = -app.race.length + 8;
+  world.hideArchesBefore = app.race.kingR ? 1e9 : -app.race.length + 8; // chặng Khủng Long Vua: bỏ cổng vòm để Vua chạy cạnh đường
   app.terra = { bx: 0, by: BEND_Y, roll: 0, pitch: 0, curves: 0 };
   world.heading = 0;
 }
@@ -1159,6 +1312,50 @@ function handleEvent(e) {
       puffs.emit(14, { x: wx, y: 0.6, z: -P.d, spread: 1.2, speed: 2.2, up: 2.5, life: 1.0, size: 0.5, gravity: -3, drag: 1, colors: [0xffffff, 0xd9f7ff] });
       break;
     case 'meterfull': sound.play('good'); break;
+    case 'item': { // nhặt vật phẩm: dùng ngay; lần đầu gặp mỗi loại thì nói rõ hơn
+      const I = ITEM_INFO[e.kind];
+      const first = !app.itemSeen[e.kind];
+      app.itemSeen[e.kind] = true;
+      sound.play('item');
+      shout(e.p, first ? I.first : I.say, first ? 2600 : 1400);
+      const ix = world.trackX[P.track] + LANES[e.it.lane + 1];
+      sparkle.emit(18, { x: ix, y: e.it.h, z: -e.it.d, spread: 0.4, speed: 3.6, up: 1.6, life: 0.75, size: 0.6, gravity: 2, colors: [I.glow, 0xffffff, 0xffe066] });
+      if (e.kind === 'dino') puffs.emit(14, { x: wx, y: 0.4, z: -P.d, spread: 0.9, speed: 2, up: 1, life: 0.6, size: 0.55, gravity: -0.5, drag: 2, colors: th.puff.colors, grow: 1 });
+      break;
+    }
+    case 'itemend': {
+      sound.play('itemend');
+      if (e.kind === 'dino') { shout(e.p, 'Tạm biệt Khủng Long Con!', 1300); puffs.emit(14, { x: wx, y: 0.5, z: -P.d, spread: 0.9, speed: 2, up: 1, life: 0.6, size: 0.55, gravity: -0.5, drag: 2, colors: th.puff.colors, grow: 1 }); }
+      else if (e.kind === 'shield') puffs.emit(12, { x: wx, y: 1.0, z: -P.d, spread: 1.1, speed: 2.4, up: 0.6, life: 0.45, size: 0.4, gravity: 0, drag: 2, colors: [0xffffff, 0xc8f6ff], grow: 1 });
+      break;
+    }
+    case 'smash': { // cưỡi khủng long con húc bay vật cản
+      sound.play('smash');
+      app.shake = duo ? 0.12 : 0.24;
+      if (Math.random() < 0.55) shout(e.p, pick(['Húc bay!', 'Bụp! Bay luôn!', 'Khủng long mạnh quá!']), 900);
+      puffs.emit(12, { x: wx, y: 0.8, z: -e.o.d, spread: 1, speed: 3, up: 1.5, life: 0.6, size: 0.6, gravity: 1, drag: 2, colors: th.puff.colors, grow: 1 });
+      sparkle.emit(10, { x: wx, y: 1.2, z: -e.o.d, spread: 0.6, speed: 4, up: 2, life: 0.6, size: 0.6, gravity: 4, colors: CONFETTI });
+      break;
+    }
+    case 'shieldhit': // khiên bong bóng nảy qua vật cản
+      sound.play('boing');
+      shout(e.p, pick(['Bóing! Không sao!', 'Có khiên rồi, không sao!']), 1000);
+      puffs.emit(10, { x: wx, y: 1.0, z: -P.d - 0.6, spread: 0.8, speed: 2.4, up: 0.8, life: 0.45, size: 0.4, gravity: 0, drag: 2, colors: [0xffffff, 0xc8f6ff], grow: 1 });
+      break;
+    case 'zbounce': { // khiên bong bóng đẩy zombie ra
+      sound.play('boing');
+      shout(e.p, 'Bóing! Zombie bị bong bóng đẩy ra!', 1600);
+      const T = app.zombies && app.zombies.tracks[e.p];
+      if (T) zombieCatch(T);
+      break;
+    }
+    case 'mud': { // Thung Lũng Khủng Long: lội vũng bùn
+      sound.play('splat');
+      puffs.emit(10, { x: wx, y: 0.15, z: -P.d, spread: 0.5, speed: 2.2, up: 1.6, life: 0.55, size: 0.32, gravity: 7, drag: 1.5, colors: MUDC });
+      if (!app.mudSeen) { app.mudSeen = true; shout(e.p, e.full ? 'Bùn! Nhảy qua vũng bùn nhé!' : 'Bùn! Chạy sang làn khác để tránh nhé!', 2200); }
+      else if (Math.random() < 0.4) shout(e.p, pick(['Bùn trơn quá!', 'Bõm! Chậm mất rồi!', 'Lội bùn chậm ghê!']), 1000);
+      break;
+    }
     case 'rest': { // 2 bé: bé đứng yên (hoặc ra khỏi khung hình) trong lúc bạn còn chạy → mây chở theo sau bạn
       sound.play('pad');
       puffs.emit(16, { x: wx, y: P.y + 0.2, z: -P.d, spread: 0.9, speed: 1.6, up: 0.8, life: 0.8, size: 0.55, gravity: -0.6, drag: 2, colors: [0xffffff, 0xffeef6], grow: 1 });
@@ -1249,6 +1446,7 @@ function updateRaceScene(dt, now) {
           bigText('CHẠY!');
           sound.play('go');
           race.start();
+          if (race.kingR) { setTimeout(() => { sound.play('roar'); shout(0, 'Đua cùng Khủng Long Vua nào!', 1800); }, 600); }
           for (let i = 0; i < n; i++) { app.stepsAtStart[i] = app.ctls[i].steps; app.lastJump[i] = app.ctls[i].jumpSeq; app.lastBoost[i] = app.ctls[i].boostSeq; app.sync[i] = false; }
           setTimeout(() => bigText(''), 700);
         }
@@ -1269,19 +1467,36 @@ function updateRaceScene(dt, now) {
   race.racers.forEach((R, i) => {
     const ch = app.racers[i];
     const wx = world.trackX[R.track] + R.x;
-    ch.root.position.set(wx, R.y, -R.d);
+    const lift = R.isPlayer ? updateItemFx(ch, R, dt, app.time) : 0; // cưỡi khủng long con: bé ngồi trên lưng
+    ch.root.position.set(wx, R.y + lift, -R.d);
     const running = (race.started || (R.isPlayer && R.speed > 3.4)) && !R.resting;
     const safe = race.chase && R.finished && R.speed < 1.6;
-    ch.animate(dt, { mode: safe ? 'cheer' : running ? 'run' : 'idle', speed: R.speed, air: R.y > 0.05 && !R.resting, slide: R.slideT > 0, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y, slope: race.terrainAt(R.d).slope });
+    const riding = lift > 0.3;
+    ch.animate(dt, { mode: safe ? 'cheer' : riding ? 'pose' : running ? 'run' : 'idle', pose: riding ? ridePose(app.time) : null, speed: R.speed, air: R.y > 0.05 && !R.resting && !riding, slide: R.slideT > 0 && !riding, stumble: R.stumbleT > 0 ? 1 : 0, laneV: R.laneV, y: R.y + lift, slope: race.terrainAt(R.d).slope });
+    if (R.isPlayer && R.fx.shoe > 0 && R.d > backD - 1 && Math.random() < dt * 26) { // Giày Gió: vệt gió sau chân
+      sparkle.emit(1, { x: wx + (Math.random() - 0.5) * 0.6, y: 0.2 + Math.random() * 0.5, z: -R.d + 0.5, spread: 0.1, speed: 0.5, up: 0.1, life: 0.35, size: 0.38, gravity: 0, drag: 1, colors: [0x9fe8ff, 0xffffff, 0x7fd8ff] });
+    }
     if (R.isPlayer) updateRestCloud(ch, !!R.resting, dt, app.time, R.track * 2.1); // 2 bé: mây chở bé đang nghỉ
     if (ch.tag) ch.tag.visible = R.d > backD - 1.5;
     if (running && R.y < 0.02 && R.speed > 6 && R.d > backD - 1 && Math.random() < dt * 4) {
       puffs.emit(1, { x: wx, y: 0.12, z: -R.d + 0.3, speed: 0.5, up: 0.3, life: 0.4, size: 0.26, gravity: th.puff.gravity, drag: 2, colors: th.puff.colors, grow: 0.8 });
     }
     if (R.boostT > 0) sparkle.emit(2, { x: wx, y: 0.8, z: -R.d + 0.5, spread: 0.6, speed: 1, up: 0.5, life: 0.5, size: 0.5, gravity: 0, colors: CONFETTI });
+    if (R.mudT > 0 && R.d > backD - 1 && Math.random() < dt * 14) puffs.emit(1, { x: wx, y: 0.1, z: -R.d + 0.2, spread: 0.3, speed: 1.4, up: 1.2, life: 0.4, size: 0.22, gravity: 7, drag: 1, colors: MUDC });
   });
   view.update(dt, race, app.time);
   updateZombies(dt);
+  if (app.jmOn && race.time > 6) { app.jmOn = false; $('jmission').classList.remove('on'); }
+  const K = race.kingR;
+  if (K && race.started && !race.allPlayersFinished) {
+    const L = players.reduce((a, P) => (P.d > a.d ? P : a), players[0]);
+    const side = L.d > K.d + 1.5 ? 1 : L.d < K.d - 1.5 ? -1 : 0;
+    app.kingT -= dt;
+    if (side && side !== app.kingSide) { // chỉ nhắc ở đoạn cuối (trước đó Vua chạy kèm ngay trước bé)
+      if (app.kingSide && app.kingT <= 0 && !L.finished && L.d >= race.length * KING.final - 10) { shout(L.track, side > 0 ? 'Vượt Khủng Long Vua rồi!' : 'Khủng Long Vua vượt lên! Chạy nhanh nào!', 1500); if (side < 0) sound.play('roar'); app.kingT = 4; }
+      app.kingSide = side;
+    }
+  }
 
   // về đích: chờ cả hai bé (tối đa 15 giây) rồi sang bảng kết quả
   if (app.finishT > 0) {
@@ -1311,12 +1526,12 @@ function updateRaceScene(dt, now) {
     const P = race.player;
     const pull = app.zcam ? app.zcam.pull : 0;
     cam.position.x = damp(cam.position.x, P.x * 0.55, 5, dt);
-    cam.position.y = damp(cam.position.y, Math.min(3.1 + P.y * 0.35 + pull * 1.0, pull > 0.05 ? 4.15 : 99), 4, dt); // không chạm cổng vòm
+    cam.position.y = damp(cam.position.y, Math.min(3.1 + P.y * 0.35 + pull * 1.0 + (P.fx.dino > 0 ? 0.45 : 0), pull > 0.05 ? 4.15 : 99), 4, dt); // không chạm cổng vòm
     cam.position.z = -P.d + 6.6 + pull * 4.4;
     if (app.shake > 0.01) { cam.position.x += (Math.random() - 0.5) * app.shake; cam.position.y += (Math.random() - 0.5) * app.shake; app.shake = damp(app.shake, 0, 6, dt); }
     CL.set(P.x * 0.75, 1.25 + P.y * 0.45 - pull * 0.3, -P.d - 7 + pull * 5);
     cam.lookAt(CL);
-    const fast = P.boostT > 0 || (P.slideT > 0 && race.terrainAt(P.d).slope < -0.4);
+    const fast = P.boostT > 0 || (P.slideT > 0 && race.terrainAt(P.d).slope < -0.4) || P.fx.shoe > 0 || P.fx.dino > 0;
     setFov(damp(cam.fov, P.boostT > 0 ? 72 : fast ? 68 : 60, 4, dt));
     $('speed').classList.toggle('on', fast && app.screen === 'race');
   }
@@ -1325,6 +1540,7 @@ function updateRaceScene(dt, now) {
   if (app.screen === 'race') updateHUD();
 }
 const CL = new THREE.Vector3(); // điểm camera nhìn vào trong cuộc đua
+const MUDC = [0x8a5a35, 0xa8744a, 0x6f4a2c]; // bọt bùn
 
 // ---------------- Trốn Zombie: đàn zombie kẹo dẻo đuổi phía sau ----------------
 const ZSLOT = [[-0.75, 0], [0.95, 0.9], [-1.75, 2.0], [1.7, 2.9]]; // đội hình chữ V: lệch ngang, lùi sau (chừa khe giữa để vẫn thấy bé)
@@ -1494,7 +1710,8 @@ function setupHUD() {
   race.players.forEach((P, i) => {
     $('pc' + i + '-av').innerHTML = avatarSVG(P.def);
     $('pc' + i + '-of').textContent = '/' + race.racers.length;
-    hud[i] = { rank: 0, stars: -1, meter: -1, full: null, prompt: null, gap: -2 };
+    hud[i] = { rank: 0, stars: -1, meter: -1, full: null, prompt: null, gap: -2, items: '', rings: [] };
+    $('pc' + i + '-items').innerHTML = '';
   });
   $('prog-who').innerHTML = race.racers.map((R) => `<div class="who${R.isPlayer ? ' me p' + R.track : ''}">${avatarSVG(R.def)}</div>`).join('')
     + (race.chase ? race.players.map((P, i) => `<div class="who zom" id="zwho${i}">${zombieSVG(ZOMBIE_LOOKS[(i * 2) % ZOMBIE_LOOKS.length])}</div>`).join('') : '');
@@ -1502,6 +1719,12 @@ function setupHUD() {
   setZVig(0);
   for (const i of [0, 1]) { $('prompt' + i).classList.remove('on'); $('shout' + i).classList.remove('on'); }
   notice('');
+  // chặng hành trình: nhắc nhiệm vụ lúc bắt đầu (ẩn sau vài giây chạy)
+  const st = app.stage != null ? STAGES[app.stage] : null;
+  const jm = $('jmission');
+  if (st) jm.innerHTML = `<b>Chặng ${app.stage + 1} · ${esc(st.name)}</b>` + [st.goal, st.bonus].map((g) => `<span><i class="ic">${ICONS.star}</i>${esc(goalText(g))}</span>`).join('');
+  jm.classList.toggle('on', !!st);
+  app.jmOn = !!st;
 }
 function updateHUD() {
   const race = app.race;
@@ -1516,6 +1739,16 @@ function updateHUD() {
     if (m !== h.meter) { h.meter = m; $('pc' + i + '-meter').firstElementChild.style.width = m + '%'; }
     const full = P.meter >= 1;
     if (full !== h.full) { h.full = full; $('pc' + i + '-meter').classList.toggle('full', full); }
+    // vật phẩm đang dùng: biểu tượng có vòng đếm ngược
+    const act = ITEM_KINDS.filter((k) => P.fx[k] > 0);
+    const key = act.join(',');
+    if (key !== h.items) {
+      h.items = key;
+      const box = $('pc' + i + '-items');
+      box.innerHTML = act.map((k) => `<div class="itb" data-k="${k}" style="--c:${ITEM_INFO[k].color}"><svg class="ring" viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="17"/><circle class="fg" cx="20" cy="20" r="17"/></svg><span class="iti">${ICONS['it_' + k]}</span></div>`).join('');
+      h.rings = [...box.querySelectorAll('.fg')];
+    }
+    act.forEach((k, j) => { const el = h.rings[j]; if (el) el.style.strokeDashoffset = (106.8 * (1 - clamp(P.fx[k] / ITEMS[k].t, 0, 1))).toFixed(1); });
     const kind = P.resting && !P.finished ? 'rest' : app.countT <= 0 && full && race.started && !P.finished && P.boostT <= 0 ? 'boost' : null;
     if (kind !== h.prompt) {
       h.prompt = kind;
@@ -1569,6 +1802,7 @@ function showResults() {
   $('res-list').hidden = !!race.chase;
   $('res-music').hidden = true;
   if (race.chase) { showChaseResults(mine); return; }
+  let focusSel = '[data-act=again]';
   if (duo) {
     const w = mine[0].t <= mine[1].t ? 0 : 1;
     const best = mine[w];
@@ -1589,6 +1823,7 @@ function showResults() {
     $('res-sub').textContent = sub;
     $('res-stats').innerHTML = tile('star', race.players[0].starCount, 'ngôi sao') + tile('run', steps(0), 'bước chạy') + tile('clock', fmtTime(me.t), 'thời gian');
   }
+  if (app.stage != null) focusSel = stageResults(res, mine);
   $('res-list').innerHTML = res.map((x) => {
     const who = x.R.isPlayer ? x.R.def.name + (duo ? ' (' + PNAME[x.R.track].toLowerCase() + ')' : ' (bé)') : x.R.def.name;
     const rest = x.R.isPlayer && duo && x.R.restSum >= 3 ? ` · nghỉ ${Math.round(x.R.restSum)} giây` : '';
@@ -1601,6 +1836,7 @@ function showResults() {
     ch.setFacing('camera');
     ch.setTag(null);
     hideRestCloud(ch);
+    hideItemFx(ch);
     ch.root.position.set(view.podiumX[x.place - 1], view.podiumHeights[x.place - 1], z + (x.place === 4 ? 0.6 : 0));
     ch.podiumMode = x.place === 1 ? 'cheer' : 'clap';
   });
@@ -1610,7 +1846,7 @@ function showResults() {
   for (const i of [0, 1]) $('prompt' + i).classList.remove('on');
   notice('');
   setFov(60);
-  go('results', { focus: '[data-act=again]' });
+  go('results', { focus: focusSel });
 }
 
 // Trốn Zombie: không xếp hạng; các bé reo hò trong sân, zombie nhảy múa ngoài cổng
@@ -1634,6 +1870,7 @@ function showChaseResults(mine) {
     ch.setFacing('away'); // quay mặt về phía camera đặt trong sân
     ch.setTag(null);
     hideRestCloud(ch);
+    hideItemFx(ch);
     ch.root.position.set(duo ? (i ? 1.5 : -1.5) : 0, 0, -L - 4.4);
     ch.podiumMode = 'cheer';
   });
