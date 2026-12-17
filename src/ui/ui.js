@@ -1,7 +1,6 @@
-// Quản lý màn hình, di chuyển tiêu điểm bằng remote/phím mũi tên, con trỏ bàn tay (trỏ & giữ để chọn)
+// Quản lý màn hình, di chuyển tiêu điểm bằng remote/phím mũi tên, bấm bằng chuột / chạm màn hình
+// (bản 2.4: bỏ con trỏ bàn tay chọn nút bằng camera — dễ bấm nhầm, rối mắt)
 import { mountIcons } from './icons.js';
-
-const DWELL = 1.25; // giây giữ tay để chọn
 
 export class UI {
   constructor({ onAct, sound }) {
@@ -11,11 +10,6 @@ export class UI {
     for (const s of document.querySelectorAll('.screen')) this.screens[s.id.replace('s-', '')] = s;
     this.cur = 'loading';
     this.focusEl = null;
-    this.hand = document.getElementById('hand');
-    this.ring = this.hand.querySelector('.ring');
-    this.dwellEl = null;
-    this.dwellT = 0;
-    this.cool = 0;
     this.toastEl = document.getElementById('toast');
     mountIcons();
     document.addEventListener('click', (e) => {
@@ -38,9 +32,6 @@ export class UI {
     for (const k in this.screens) this.screens[k].classList.toggle('show', k === name);
     this.cur = name;
     document.body.dataset.screen = name;
-    this.dwellEl = null;
-    this.dwellT = 0;
-    this.cool = 0.6;
     const first = (focus && this.screens[name].querySelector(focus)) || this.focusables()[0];
     this.setFocus(first || null, false);
   }
@@ -90,43 +81,6 @@ export class UI {
 
   activate() {
     if (this.focusEl && this.focusables().includes(this.focusEl)) this._fire(this.focusEl);
-  }
-
-  // Con trỏ bàn tay từ camera: giữ yên trên nút ~1,2 giây để bấm
-  updateHand(cursor, dt) {
-    this.cool -= dt;
-    if (!cursor) { this.hideHand(); return; }
-    const x = cursor.x * innerWidth, y = cursor.y * innerHeight;
-    this.hand.hidden = false;
-    this.hand.style.transform = `translate(${x}px, ${y}px)`;
-    let el = document.elementFromPoint(x, y);
-    el = el && el.closest('[data-act], .seg button');
-    if (el && (el.disabled || !this.focusables().includes(el))) el = null;
-    if (el !== this.dwellEl) {
-      if (this.dwellEl) this.dwellEl.classList.remove('dwell');
-      this.dwellEl = el;
-      this.dwellT = 0;
-      if (el) { el.classList.add('dwell'); this.setFocus(el, true); }
-    }
-    if (el && this.cool <= 0) {
-      this.dwellT += dt;
-      if (this.dwellT >= DWELL) {
-        this.dwellT = 0;
-        this.cool = 1.0;
-        el.classList.remove('dwell');
-        this.dwellEl = null;
-        this._fire(el);
-      }
-    }
-    const f = el ? Math.min(1, this.dwellT / DWELL) : 0;
-    this.ring.style.strokeDashoffset = String(100 - f * 100);
-    this.hand.classList.toggle('on', !!el);
-  }
-
-  hideHand() {
-    if (!this.hand.hidden) this.hand.hidden = true;
-    if (this.dwellEl) { this.dwellEl.classList.remove('dwell'); this.dwellEl = null; }
-    this.dwellT = 0;
   }
 
   toast(text, ms = 2600) {
