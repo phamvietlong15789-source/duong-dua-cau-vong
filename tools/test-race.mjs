@@ -1,5 +1,6 @@
-// Kiểm tra luật đua 2 bé khi một bé dừng chạy (bản 2.2): bé đứng yên lâu (hoặc ra khỏi khung hình) trong lúc bạn còn chạy
-// thì được mây chở theo ngay sau lưng bạn; bạn chạy hết sức, không bị giữ lại; chạy tại chỗ lại là vào lại cuộc đua.
+// Kiểm tra luật đua 2 bé khi một bé dừng chạy (bản 2.2, tốc độ mây sửa ở bản 2.4): bé đứng yên lâu (hoặc ra khỏi khung hình)
+// trong lúc bạn còn chạy thì được mây chở theo sau bạn; mây không lao lên đuổi bạn (ở gần thì chậm hơn bạn một chút, giữ cách
+// bạn chừng 10 m); bạn chạy hết sức, không bị giữ lại; chạy tại chỗ lại là vào lại cuộc đua.
 import { Race, REST, MIN_SPEED, FULL } from '../src/game/race.js';
 
 const DT = 1 / 30;
@@ -26,12 +27,13 @@ function pilot(race, P, run = 1) {
 }
 
 // chạy một cuộc đua; plan(t, i) → 'run' | 'stop' | 'away' | số (sức chạy 0..1) cho bé i ở giây thứ t
-function simulate({ n = 2, plan, secs = 120, length = 'medium', chase = false, seed = 11 }) {
+function simulate({ n = 2, plan, secs = 120, length = 'medium', chase = false, seed = 11, hook = null }) {
   const race = new Race({ length, difficulty: 'easy', seed, playerDefs: defs(n), rivalDefs: rivals, chase });
   race.start();
   const log = { ev: [], samples: [], race };
   for (let f = 0; f <= secs / DT; f++) {
     const t = f * DT;
+    if (hook) hook(t, race);
     const inputs = race.players.map((P, i) => {
       const what = plan(t, i);
       if (what === 'stop') return { lane: P.lane, run: 0, jump: false, crouch: false, boost: false };
@@ -48,6 +50,27 @@ function simulate({ n = 2, plan, secs = 120, length = 'medium', chase = false, s
 }
 const between = (L, a, b) => L.samples.filter((s) => s.t >= a && s.t < b);
 const avg = (arr) => arr.reduce((x, y) => x + y, 0) / Math.max(1, arr.length);
+// mây nhanh nhất bằng bao nhiêu lần tốc độ của bé đang chạy (so với lúc bé đó chạy nhanh nhất trong 1 giây vừa qua)
+function cloudRatio(L, a, b) {
+  let worst = 0;
+  L.samples.forEach((s, k) => {
+    if (s.t < a || s.t >= b || !s.P[1].resting) return;
+    const recent = L.samples.slice(Math.max(0, k - 30), k + 1).map((x) => x.P[0].v);
+    worst = Math.max(worst, s.P[1].v / Math.max(1, ...recent));
+  });
+  return worst;
+}
+// khoảng cách (bạn − bé nghỉ) giảm nhiều nhất bao nhiêu mét trong 2 giây — mây lao lên đuổi thì giảm rất nhanh
+function maxClose(L, a, b) {
+  const S = between(L, a, b).filter((s) => s.P[1].resting);
+  let worst = 0;
+  for (let k = 0; k < S.length; k++) {
+    const j = S.findIndex((x) => x.t >= S[k].t + 2);
+    if (j < 0) break;
+    worst = Math.max(worst, (S[k].P[0].d - S[k].P[1].d) - (S[j].P[0].d - S[j].P[1].d));
+  }
+  return worst;
+}
 
 console.log('\n== Bé phải dừng hẳn ở giây 10, bé trái vẫn chạy ==');
 {
@@ -58,8 +81,14 @@ console.log('\n== Bé phải dừng hẳn ở giây 10, bé trái vẫn chạy =
   const base = avg(between(L, 4, 10).map((s) => s.P[0].v));
   const during = avg(between(L, 16, 40).map((s) => s.P[0].v));
   check('Bé trái chạy hết sức, không bị giữ lại chờ bạn', during > 0.85 * base && during > 10, `trước ${base.toFixed(1)} m/giây · lúc bạn nghỉ ${during.toFixed(1)} m/giây (bản cũ ~3 m/giây)`);
+  const ratio = cloudRatio(L, 0, 40);
+  check('Mây không lao lên đuổi bạn: không lúc nào nhanh hơn bé đang chạy quá 10% (bản 2.3: gần gấp đôi)', ratio <= 1.1, `nhanh nhất ${(ratio * 100).toFixed(0)}% tốc độ bé trái`);
+  const close = maxClose(L, 0, 40);
+  check('Bé nghỉ không được kéo lên gần bạn (khoảng cách giảm dưới 3 m trong 2 giây bất kỳ)', close < 3, `giảm nhiều nhất ${close.toFixed(1)} m / 2 giây`);
   const gaps = between(L, 17, 40).map((s) => s.P[0].d - s.P[1].d);
-  check('Mây luôn bay ngay sau lưng bé trái (cách 1,5–6 m, không bao giờ vượt) nên camera thấy cả hai', Math.min(...gaps) >= 1.45 && Math.max(...gaps) < 6, `${Math.min(...gaps).toFixed(1)}–${Math.max(...gaps).toFixed(1)} m`);
+  const end = gaps[gaps.length - 1];
+  check('Mây ở sau bé trái, không bao giờ vượt; xa nhất dưới 18 m nên camera thấy cả hai', Math.min(...gaps) >= 1.45 && Math.max(...gaps) < 18, `${Math.min(...gaps).toFixed(1)}–${Math.max(...gaps).toFixed(1)} m`);
+  check('Nghỉ lâu thì mây giữ cách bé trái chừng 10 m (8–13 m)', end >= 8 && end <= 13, `cuối lúc nghỉ: ${end.toFixed(1)} m`);
   const ride = between(L, 17, 40).map((s) => s.P[1]);
   check('Bé trên mây không va vật cản, không nhặt sao', !ride.some((p) => p.bump || p.star));
   check('Bé trên mây bay cao khỏi mặt đường', ride.every((p) => p.y > 0.7), `${Math.min(...ride.map((p) => p.y)).toFixed(2)} m`);
@@ -94,6 +123,25 @@ console.log('\n== Bé phải dừng hẳn tới cuối cuộc đua ==');
   const P = L.race.players;
   check('Về đích sau bạn ít nhất 0,2 giây', P[1].finishTime > P[0].finishTime + 0.2, `${P[0].finishTime.toFixed(1)} / ${P[1].finishTime.toFixed(1)} giây`);
   check('Xếp hạng: bé nghỉ đứng sau bé chạy', L.race.rank(P[1]) > L.race.rank(P[0]), `hạng ${L.race.rank(P[0])} và ${L.race.rank(P[1])}`);
+  check('Bạn về đích rồi thì mây đưa bé về đích trong ít giây', P[1].finishTime - P[0].finishTime < 4, `sau bạn ${(P[1].finishTime - P[0].finishTime).toFixed(1)} giây`);
+  const Lz = simulate({ plan: (t, i) => (i === 1 && t >= 8 ? 'stop' : 'run'), length: 'short', chase: true });
+  const fz = Lz.ev.filter((e) => e.t === 'finish');
+  check('Trốn Zombie (bạn dừng hẳn sau vạch đích): mây vẫn đưa bé nghỉ qua vạch đích', fz.length === 2 && fz[1].p === 1, JSON.stringify(fz.map((e) => [e.p, e.at])));
+}
+
+console.log('\n== Bé dừng khi đang ở xa sau bạn (25 m) ==');
+{
+  let moved = false;
+  const L = simulate({
+    plan: (t, i) => (i === 1 && t >= 10 ? 'stop' : 'run'), secs: 40,
+    hook: (t, race) => { const [A, B] = race.players; if (!moved && B.resting) { B.d = A.d - 25; moved = true; } },
+  });
+  const rest = L.ev.find((e) => e.t === 'rest' && e.p === 1);
+  const g0 = between(L, rest.at + 0.1, rest.at + 0.2)[0], g1 = between(L, rest.at + 8, rest.at + 8.1)[0];
+  const d0 = g0.P[0].d - g0.P[1].d, d1 = g1.P[0].d - g1.P[1].d;
+  check('Mây không lao lên kéo bé lại gần bạn, chỉ nhích lại rất chậm (dưới 1 m/giây; bản 2.3: về sát 4 m trong ~2,5 giây)', d0 - d1 < 8 && d1 > 12, `${d0.toFixed(1)} m → sau 8 giây ${d1.toFixed(1)} m`);
+  const ratio = cloudRatio(L, rest.at, 40);
+  check('Không lúc nào nhanh hơn bé đang chạy quá 10%', ratio <= 1.1, `nhanh nhất ${(ratio * 100).toFixed(0)}%`);
 }
 
 console.log('\n== Bé đang dẫn trước thì dừng ==');
