@@ -906,7 +906,7 @@ function act(a, el) {
         break;
       }
       const ua = navigator.userActivation;
-      if (ua && !ua.isActive) { ui.toast('Nút này cần bấm bằng chuột hoặc phím Enter (trình duyệt không cho mở hộp chọn file bằng trỏ tay). Cũng có thể kéo thả file nhạc vào đây.', 7000); break; }
+      if (ua && !ua.isActive) { ui.toast('Nút này cần bấm bằng chuột hoặc phím Enter trên máy chạy game (trình duyệt không cho mở hộp chọn file khi bấm từ xa). Cũng có thể kéo thả file nhạc vào đây.', 7000); break; }
       if (app.mode === 'phone') ui.toast('Cũng có thể bấm “Gửi bài nhạc” trên điện thoại để gửi bài sang đây.', 4000);
       $('song-file').click();
       break;
@@ -951,10 +951,10 @@ function act(a, el) {
         ui.toast(app.mode === 'phone' ? 'Trên điện thoại, bấm nút “Gửi ảnh nhân vật” để gửi ảnh sang TV.' : 'TV không chọn được ảnh. Vào “Cách điều khiển” → “Điện thoại làm camera”, rồi bấm “Gửi ảnh nhân vật” trên điện thoại.', 7000);
         break;
       }
-      // Trình duyệt chỉ cho mở hộp chọn ảnh khi bấm thật (chuột / phím), không cho khi trỏ tay giữ yên
+      // Trình duyệt chỉ cho mở hộp chọn ảnh khi bấm thật (chuột / phím trên máy chạy game), không cho khi bấm từ xa (điện thoại)
       const ua = navigator.userActivation;
       if (ua && !ua.isActive) {
-        ui.toast('Nút này cần bấm bằng chuột hoặc phím Enter (trình duyệt không cho mở hộp chọn ảnh bằng trỏ tay). Cũng có thể kéo thả ảnh vào cửa sổ game.', 7000);
+        ui.toast('Nút này cần bấm bằng chuột hoặc phím Enter trên máy chạy game (trình duyệt không cho mở hộp chọn ảnh khi bấm từ xa). Cũng có thể kéo thả ảnh vào cửa sổ game.', 7000);
         break;
       }
       if (app.mode === 'phone') ui.toast('Cũng có thể bấm “Gửi ảnh nhân vật” trên điện thoại để gửi ảnh sang đây.', 4000);
@@ -3733,9 +3733,7 @@ function frame(now) {
   app.time += dt;
   pollLocal(now);
   updatePoseBox();
-  // con trỏ bàn tay trong menu: bé nào giơ tay thì bé đó chọn
-  const pointer = camMode() && !['race', 'dance', 'fish', 'golf', 'loading', 'prep', 'tut'].includes(app.screen) ? activeCtls().find((c) => c.present && c.cursor) : null;
-  if (pointer) ui.updateHand(pointer.cursor, dt); else ui.hideHand();
+  // (bản 2.4: bỏ con trỏ bàn tay trong menu — chọn bằng remote, bàn phím, chuột, chạm màn hình hoặc điện thoại)
   if (app.scene === 'lineup') updateLineup(dt);
   else if (app.scene === 'chars') updateCharsScene(dt);
   else if (app.scene === 'race') updateRaceScene(dt, now);
