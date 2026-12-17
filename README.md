@@ -2,7 +2,8 @@
 
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **7 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) và **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố).
+- **8 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố) và **Thung Lũng Khủng Long** (rừng dương xỉ, hồ nước, núi lửa hiền lành; bạn khủng long chạy cùng bé; có **bản đồ hành trình 9 chặng** và chặng cuối đua cùng **Khủng Long Vua**).
+- **4 vật phẩm trên đường đua** (mọi màn đua): Giày Gió, Khiên Bong Bóng, Nam Châm, Khủng Long Con — chạy chạm vào là dùng ngay, không cần động tác mới.
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
 - **1 hoặc 2 bé cùng chơi** trước một camera.
@@ -48,7 +49,7 @@ Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xon
 
 ### Chọn màn chơi
 
-Bấm **Chơi ngay** là tới màn hình có **7 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1 – 7**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+Bấm **Chơi ngay** là tới màn hình có **8 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1 – 8**, dùng ◀ ▶ + OK trên remote, hoặc trỏ tay vào thẻ và giữ yên. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
 
 | Màn chơi | Điểm riêng |
 |---|---|
@@ -59,6 +60,7 @@ Bấm **Chơi ngay** là tới màn hình có **7 thẻ hình lớn** (cách ch�
 | Trốn Zombie | Không có đối thủ: **đàn zombie kẹo dẻo đuổi phía sau** (xem phần dưới) |
 | Hồ Câu Cá | Không đua: **câu cá bằng động tác tay** như ngoài đời (xem phần dưới) |
 | Đồi Golf | Không đua: **đánh golf bằng cú vung thật** trên sân 6 hố (xem phần dưới) |
+| Khủng Long | **Thung Lũng Khủng Long**: thân cây đổ, cổng dây leo, tảng đá / ổ trứng, **vũng bùn**; mở **bản đồ hành trình 9 chặng** (xem phần dưới) |
 
 ### Khúc cua, lên dốc, xuống dốc
 
@@ -167,6 +169,33 @@ Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bã
 - **Bàn phím / remote:** ◀ ▶ để ngắm, **giữ OK** để lấy đà (thanh lực chạy lên xuống) rồi **thả ra** để đánh — hoặc bấm OK một lần để lấy đà, bấm lần nữa để đánh. Hai bé dùng chung phím vì đánh lần lượt. **Đang chơi bằng camera, người lớn vẫn bấm OK / phím cách (giữ rồi thả) và ◀ ▶ được** để đánh giúp, chỉnh hướng giúp khi bé chưa quen.
 - **Tránh cú vô tình:** game chỉ nhận cú vung khi bé đã đứng trong khung hình ít nhất 1 giây và tới lượt được một chút; vung xong, hạ tay xuống thì không bị tính thêm cú nữa.
 - **An toàn:** **vung tay không, không cầm gậy thật hay đồ vật gì**, để xa TV và đồ dễ vỡ; xung quanh bé cần trống khoảng một sải tay rưỡi.
+
+### Vật phẩm trên đường đua (bản 2.3)
+
+Ở mọi màn đua (Cầu Vồng, Đại Dương, Vũ Trụ, Trốn Zombie, Khủng Long) cứ khoảng 100–150 m lại có một **vật phẩm trong bong bóng phát sáng** ở một làn trống. Bé chỉ cần **chạy vào làn đó là dùng ngay** — không có động tác mới.
+
+| Vật phẩm | Dùng bao lâu | Tác dụng |
+|---|---|---|
+| **Giày Gió** | 6 giây | Chạy nhanh hơn (có vệt gió sau chân) |
+| **Khiên Bong Bóng** | 8 giây | Bong bóng bọc quanh bé: va vật cản không ngã, lội bùn không chậm; ở màn Trốn Zombie, zombie chạm vào bong bóng thì bị nảy ra |
+| **Nam Châm** | 8 giây | Nam châm đỏ bay trên đầu; ngôi sao ở cả làn khác, trên cao trong khoảng 7 m phía trước tự bay về phía bé |
+| **Khủng Long Con** | 6 giây | Bé ngồi trên lưng bạn khủng long con: chạy nhanh, **húc bay mọi vật cản**, lội bùn không chậm |
+
+- Khi đang dùng, dưới thẻ của bé trên bảng điểm có **biểu tượng vật phẩm với vòng màu đếm ngược**. Lần đầu nhặt mỗi loại, game nói rõ tác dụng.
+- Hai bé: mỗi bé có vật phẩm riêng trên đường của mình. Bạn thú máy không nhặt vật phẩm. Bé đang nghỉ trên mây không nhặt.
+- Màn Khủng Long hay gặp **Khủng Long Con** hơn.
+
+### Thung Lũng Khủng Long và hành trình 9 chặng (bản 2.3)
+
+Đường đua qua rừng dương xỉ, hồ nước, xa xa là núi lửa hiền lành. Đàn khủng long con 5 màu chạy cạnh bé (bé đứng thì chúng nhún nhảy chờ), khủng long cổ dài đứng bên hồ vươn cổ ăn lá, thằn lằn bay lượn trên trời. Các bạn khủng long đều tự thiết kế (tròn trịa, mắt to, má hồng), không lấy từ phim hay game nào.
+
+- **Vật cản:** thân cây đổ → **bật nhảy**; cổng dây leo → **ngồi xuống**; tảng đá rêu / ổ trứng có khủng long con ló đầu → **nghiêng người** sang làn khác; **vũng bùn** → lội vào thì **chạy chậm lại** (không ngã); vũng bùn chắn cả đường thì nhảy qua, bùn một làn thì chạy sang làn khác. Trên vũng bùn sắp tới có biểu tượng mũi tên nhắc.
+- **Bản đồ hành trình:** bấm thẻ **Khủng Long** là mở bản đồ **9 chặng** qua **3 vùng**: Rừng Dương Xỉ (chặng 1–3), Hồ Cổ Dài (4–6, nhiều hồ và khủng long cổ dài, trời trong), Núi Lửa (7–9, hoàng hôn, núi lửa gần, nhiều đá). Chặng sau dài hơn (450 → 950 m), nhiều vật cản hơn.
+- **Mỗi chặng 3 sao:** **về đích** được 1 sao, mỗi **nhiệm vụ** làm được thêm 1 sao. Nhiệm vụ là một câu ngắn (ví dụ “Nhặt 10 ngôi sao”, “Va vật cản không quá 2 lần”, “Về nhất”, “Nhặt 2 vật phẩm”), hiện ở đầu chặng và trên bản đồ. **Về đích là mở chặng sau** — bé không bao giờ bị kẹt; muốn lấy đủ sao thì chơi lại. Hai bé chơi: bé nào làm được nhiệm vụ cũng tính.
+- **Chặng 9 — Khủng Long Vua:** bạn khủng long vàng to, đội vương miện, khoác áo choàng đỏ, **chạy cạnh đường** (không vào làn của bé, không đuổi bắt ai), phần lớn đường thì chạy ngay trước bé; **đoạn cuối** Vua chạy đều — bé chạy đều tay, ít va vật cản là vượt được. Về trước Vua là **chinh phục Thung Lũng Khủng Long** (màn mừng có vương miện).
+- **Tiến độ** (số sao từng chặng) lưu trong trình duyệt / ứng dụng trên chính máy đó.
+- **Điều khiển trên bản đồ:** ◀ ▶ đi lần lượt qua các chặng, **OK** trên chặng đang chọn là chơi, ▼ tới nút **Chơi chặng này**, ▲ về chặng; trỏ tay giữ yên trên chặng để chọn, giữ thêm lần nữa để chơi. Nút **Chạy tự do** đua bình thường (độ dài, độ khó theo Cài đặt) như các màn khác.
+- Kết quả mỗi chặng: sao vừa được, nhiệm vụ nào đạt, nút **Chặng tiếp theo** (chọn sẵn), **Chơi lại**, **Bản đồ**.
 
 ### Hai bé cùng chơi
 
@@ -349,7 +378,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
 npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
-npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf và luật golf bằng dữ liệu mô phỏng
+npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua và cách chấm sao hành trình bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
 
@@ -359,6 +388,7 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/motion/swing.js` — **cú vung golf, cách nhận đơn giản (bản 2.1)**: cú lớn = cổ tay vừa ở trên cao rồi xuống ngang bụng thật nhanh (hoặc vung ngang nhanh qua trước người, hoặc mất dấu tay ở trên cao rồi thấy lại ở xa); cú nhỏ (gạt) = tay đang yên ở thấp lắc nhẹ một cái; mỗi tay theo dõi riêng nên một tay hay hai tay, quay mặt hay đứng nghiêng đều được; đo tốc độ tay nhanh nhất. Chạy riêng, không đụng tới `tracker.js`, `arms.js`; ngưỡng nằm trong `TH`. Thử bằng `tools/test-swing.mjs` (quay mặt, đứng nghiêng, một tay, thuận tay trái, vung ngang, mất dấu tay, tay ra khỏi khung hình, cú gạt và các động tác không được tính, ở 30/15/10 khung hình mỗi giây).
 - `src/game/golf.js` — **luật màn Đồi Golf**: 6 hố (`HOLE_DEFS`), mặt sân (`surfaceAt`, độ hãm trong `SURF`), gậy (`CLUBS`), độ khó (`DIFF`), bóng bay / nảy / lăn, nước, ra ngoài sân, lượt 2 bé, đánh giúp, sao. `src/game/golfview.js` — dựng sân từng hố, bóng, gậy trong tay nhân vật, camera. Phần nối vào game nằm trong `src/main.js` (`setupGolf`, `golfInput`, `golfPow`, `updateGolfScene`). Thử luật bằng `tools/test-golf.mjs` (có “bé ảo” chơi 30 lượt cả sân ở mỗi mức).
 - `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua / đồi dốc (`_terrain`, `terrainAt`); luật đuổi của màn Trốn Zombie (`CHASE`); 2 bé: bé dừng chạy thì nghỉ trên mây (`REST`, `_rest`), đám mây vẽ trong `src/game/restcloud.js`. Thử bằng `tools/test-race.mjs`.
+- **Bản 2.3:** vũng bùn (`MUD`, `_inMud`), vật phẩm (`ITEMS`, `ITEM_KINDS`, `_placeItems`; hiệu lực trong `update`) và Khủng Long Vua (`KING`, `_king`) nằm trong `src/game/race.js`. Hình vật phẩm trong bong bóng và hiệu ứng trên nhân vật (khủng long để cưỡi, bong bóng bảo vệ, nam châm): `src/game/itemfx.js`; vẽ trên đường: `src/game/raceview.js` (`_item`, `_mud`, vật cản bị húc bay). Các bạn khủng long (khủng long con, cổ dài, thằn lằn bay, Khủng Long Vua): `src/game/dinos.js`. Cảnh Thung Lũng Khủng Long và 3 vùng: `src/game/world.js` (`THEMES.dino`, `dinoLake`, `dinoVolcano`, `_scenery_dino`). Dữ liệu 9 chặng, nhiệm vụ, chấm sao, lưu tiến độ: `src/game/journey.js` (`STAGES`); bản đồ và luồng chặng trong `src/main.js` (`gotoJourney`, `renderJourney`, `startStage`, `stageResults`). Thử bằng `tools/test-dino.mjs`.
 - `src/game/zombies.js` — mô hình zombie hoạt hình (tự thiết kế) và các kiểu cử động: đuổi, vồ, vấp ngã, nhảy múa; phần nối vào game nằm trong `src/main.js` (`setupZombies`, `updateZombies`, `chaseCam`, `showChaseResults`).
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
 - `src/game/tutorial.js` — màn Tập động tác: danh sách động tác, cách chấm, mẹo, tư thế làm mẫu của hình que và bạn thú (`TUT_STEPS`, `demoFrame`, `stickPoints`); phần nối vào game nằm trong `src/main.js` (`startTut`, `updateTut`, `updateTutScene`).
