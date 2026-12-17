@@ -43,7 +43,6 @@ small{font-size:1.3rem;line-height:1.3}
 .btn,.seg button{--c:var(--blue);--d:#2563c9;display:inline-flex;align-items:center;justify-content:center;gap:.6rem;font:800 1.9rem/1.1 'Baloo 2',sans-serif;padding:.8rem 1.8rem .7rem;color:#fff;background:var(--c);border:.3rem solid #fff;border-radius:999px;box-shadow:0 .45rem 0 var(--d),0 .8rem 1.4rem rgba(58,35,80,.25);cursor:pointer;transition:transform .15s,box-shadow .15s;outline:none;white-space:nowrap}
 .btn:active{transform:translateY(.3rem);box-shadow:0 .15rem 0 var(--d)}
 .btn.focus,.seg button.focus{outline:.45rem solid #ffd23f;outline-offset:.25rem;transform:scale(1.07)}
-.btn.dwell,.seg button.dwell{box-shadow:0 .45rem 0 var(--d),0 0 0 .9rem rgba(255,210,63,.45)}
 .btn:disabled{opacity:.45;filter:grayscale(.5);cursor:default}
 .pink{--c:var(--pink);--d:#d63a6b}.green{--c:var(--green);--d:#23964d}.yellow{--c:var(--yellow);--d:#d99a00;color:var(--ink)!important}.purple{--c:var(--purple);--d:#7339c0}
 .ghost{--c:#fff;--d:#e3d6f0;color:var(--ink)!important}
@@ -65,9 +64,6 @@ small{font-size:1.3rem;line-height:1.3}
 #s-title{justify-content:space-between;padding:4vh 2rem 5vh}
 .tag{margin:.6rem 0 0;color:#fff;font-weight:800;font-size:2.2rem;text-shadow:0 .2rem 0 rgba(58,35,80,.4),0 0 1rem rgba(58,35,80,.3);text-align:center}
 .menu{display:flex;flex-direction:column;align-items:center;gap:1.4rem}
-.hint-hand{display:none;align-items:center;gap:.6rem;margin:0;background:rgba(255,255,255,.88);padding:.4rem 1.2rem;border-radius:999px;font-size:1.5rem}
-body[data-mode=local] .hint-hand,body[data-mode=phone] .hint-hand{display:flex}
-.hint-hand .ic svg{width:2.4rem;height:2.4rem;color:var(--pink)}
 
 /* chọn cách điều khiển */
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6rem;margin:1.4rem 0 1.8rem}
@@ -77,7 +73,6 @@ body[data-mode=local] .hint-hand,body[data-mode=phone] .hint-hand{display:flex}
 .card .ic{width:7rem;height:7rem;border-radius:50%;align-items:center;justify-content:center;color:#fff;background:var(--c,var(--blue));box-shadow:0 .4rem 0 rgba(58,35,80,.18)}
 .card .ic svg{width:3.8rem;height:3.8rem}
 .card.focus{outline:.45rem solid #ffd23f;outline-offset:.2rem;transform:scale(1.04)}
-.card.dwell{box-shadow:0 .5rem 0 #e7dcf4,0 0 0 .9rem rgba(255,210,63,.45)}
 .card .badge{font-size:1.2rem;background:#ffefb3;color:#7a5600;padding:.1rem .8rem;border-radius:999px}
 #s-control .panel,#s-settings .panel,#s-help .panel{text-align:center}
 .two{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:2.6rem;align-items:center;text-align:left}
@@ -128,7 +123,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:4.2r
 .seg button.on{--c:var(--pink);--d:#d63a6b;color:#fff}
 
 /* hướng dẫn */
-.moves{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1rem;margin:.4rem 0 1.2rem}
+.moves{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem;margin:.4rem 0 1.2rem}
 .move{background:#fff;border-radius:1.4rem;padding:.8rem .6rem;border:.25rem solid #f3ecfa;display:flex;flex-direction:column;align-items:center;gap:.2rem;text-align:center}
 .move .ic svg{width:6rem;height:6rem;color:var(--purple)}
 .move b{font-size:1.5rem;line-height:1.15}.move small{font-size:1.25rem;color:#6f5a86}
@@ -261,7 +256,6 @@ body[data-players="2"] .plist li.me.p1{border-color:#3d8bfd;background:#eef5ff}
 .world small{font-size:1.5rem;color:#6f5a86;padding:0 1rem}
 .world kbd{position:absolute;left:1rem;top:1rem;min-width:3.4rem;height:3.4rem;font-size:1.6rem;opacity:.92}
 .world.focus{outline:.6rem solid #ffd23f;outline-offset:.3rem;transform:scale(1.05)}
-.world.dwell{box-shadow:0 .7rem 0 rgba(58,35,80,.16),0 0 0 1.1rem rgba(255,210,63,.5)}
 .world-bottom{display:flex;flex-direction:column;align-items:center;gap:.8rem}
 .world-note{margin:0;background:rgba(255,255,255,.92);padding:.3rem 1.4rem;border-radius:999px;font-size:1.5rem;text-align:center;max-width:92vw}
 .world-note:empty{display:none}
@@ -269,9 +263,6 @@ body[data-players="2"] .plist li.me.p1{border-color:#3d8bfd;background:#eef5ff}
 .seg-lg button{font-size:1.9rem;padding:.7rem 1.6rem .6rem}
 #chars-title[data-slot="0"]{color:#ffd9e5}
 #chars-title[data-slot="1"]{color:#d6e8ff}
-#hand{position:fixed;left:-4rem;top:-4rem;width:8rem;height:8rem;z-index:20;pointer-events:none;transition:transform .06s linear}
-#hand svg{width:100%;height:100%;overflow:visible}
-#hand .ring{stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .08s linear}
 .pv-note{display:none;margin:0 0 1.4rem;font-size:1.6rem;background:#fff7d6;border-radius:1.2rem;padding:.6rem 1.2rem}
 body.preview .pv-note{display:block}
 body.preview [data-act=mode-phone],body.preview [data-act=mode-local]{display:none}
@@ -397,7 +388,6 @@ body[data-players="2"] #pc1 .pc-zom em{background:#3d8bfd}
 .jnode.next:not(.sel){animation:jpulse 1.2s infinite}
 .jnode.focus{transform:translate(-50%,-50%) scale(1.12);outline:.5rem solid #ffd23f;outline-offset:.3rem}
 .jnode:focus{outline-style:none}.jnode.focus:focus{outline-style:solid}
-.jnode.dwell{box-shadow:0 0 0 1.1rem rgba(255,210,63,.55),0 .5rem 0 rgba(58,35,80,.22)}
 @keyframes jpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,.8),0 .5rem 0 rgba(58,35,80,.22)}50%{box-shadow:0 0 0 1.2rem rgba(255,210,63,0),0 .5rem 0 rgba(58,35,80,.22)}}
 .jmap.won::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 93% 60%,rgba(255,220,120,.55),rgba(255,220,120,0) 22%)}
 .jbar{display:flex;align-items:center;gap:1.6rem;width:min(96vw,150rem);background:#fff;border-radius:2.6rem;padding:.9rem 1.4rem .9rem 2.2rem;box-shadow:0 .5rem 0 rgba(58,35,80,.14),0 1rem 2rem rgba(58,35,80,.18)}
@@ -782,7 +772,6 @@ body.posebox[data-screen=golf][data-gside=r] #pose-box{left:auto;right:2vw}
       <button class="btn green" data-act="settings"><span data-icon="gear"></span>Cài đặt</button>
       <button class="btn yellow" data-act="help"><span data-icon="help"></span>Hướng dẫn</button>
     </div>
-    <p class="hint-hand"><span data-icon="point"></span>Giơ tay trỏ vào nút và giữ yên một chút để chọn</p>
   </div>
   <button class="fs-btn" id="fs-btn" data-act="fullscreen" hidden><span data-icon="expand"></span><b>Toàn màn hình</b></button>
   <div class="a2hs" id="a2hs" hidden><span data-icon="share"></span><span>Toàn màn hình trên iPhone: bấm <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>, rồi mở game từ biểu tượng mới.</span><button data-act="a2hs-x" aria-label="Đóng">×</button></div>
@@ -1026,7 +1015,6 @@ body.posebox[data-screen=golf][data-gside=r] #pose-box{left:auto;right:2vw}
       <div class="move"><span data-icon="jump"></span><b>Bật nhảy</b><small>Nhảy qua vật cản thấp</small></div>
       <div class="move"><span data-icon="crouch"></span><b>Ngồi xổm</b><small>Chui qua cổng</small></div>
       <div class="move"><span data-icon="hands"></span><b>Giơ 2 tay</b><small>Tăng tốc khi đủ 8 ngôi sao</small></div>
-      <div class="move"><span data-icon="point"></span><b>Trỏ tay, giữ yên</b><small>Chọn nút trên màn hình</small></div>
     </div>
     <div class="cols">
       <div><h3><span data-icon="camera"></span>Đặt camera</h3><ul><li>Camera cao ngang bụng, cách bé 2–3 m.</li><li>Thấy cả người, phòng đủ sáng.</li><li>Chơi 1 bé: chỉ một bạn đứng trong khung hình.</li></ul></div>
@@ -1197,12 +1185,11 @@ body.posebox[data-screen=golf][data-gside=r] #pose-box{left:auto;right:2vw}
 
 <div id="pose-box"><canvas id="pose-cv" width="320" height="240"></canvas><span class="pose-l" id="pose-l">Bé</span><div class="lanes" id="lanes0"><i></i><i></i><i></i></div><div class="lanes" id="lanes1"><i></i><i></i><i></i></div></div>
 <video id="cam" playsinline muted></video>
-<div id="hand" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="rgba(255,255,255,.92)" stroke="#3a2350" stroke-width="4"/><circle class="ring" cx="50" cy="50" r="46" fill="none" stroke="#ff5c8a" stroke-width="8" pathLength="100" transform="rotate(-90 50 50)"/><path d="M40 70V44a5 5 0 0 1 10 0v-14a5 5 0 0 1 10 0v26-8a5 5 0 0 1 10 0v12c0 10-6 18-16 18h-4c-8 0-12-4-16-10l-6-10a5 5 0 0 1 8-6z" fill="#ffd23f" stroke="#3a2350" stroke-width="4" stroke-linejoin="round"/></svg></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="song-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
 <div id="rotate" aria-live="polite"><div class="rot-phone"></div><b>Xoay ngang điện thoại nhé!</b><small>Màn hình không xoay? Vuốt mở Trung tâm điều khiển và tắt nút <b>khoá xoay</b> (hình ổ khoá có mũi tên vòng).</small></div>
 <noscript><p style="position:fixed;inset:auto 0 2rem;text-align:center;color:#fff">Cần bật JavaScript để chơi.</p></noscript>
-<script type="module" src="js/game.js?v=2bad70e216"></script>
+<script type="module" src="js/game.js?v=75207b3b44"></script>
 </body>
 </html>
