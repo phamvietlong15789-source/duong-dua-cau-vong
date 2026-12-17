@@ -639,6 +639,13 @@ export class Character {
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 export function avatarSVG(def) {
   if (def.img) return `<img alt="" src="${def.image}">`;
+  if (def.king) { // Khủng Long Vua: mặt vàng tròn, vương miện, má hồng
+    const ink = '#3a2350';
+    return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M17 17l4-13 7 8 4-10 4 10 7-8 4 13z" fill="#ffd23f" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/><circle cx="32" cy="38" r="23" fill="#ffc23d" stroke="${ink}" stroke-width="3"/>`
+      + `<ellipse cx="32" cy="48" rx="13" ry="8" fill="#fff3cf"/><ellipse cx="23" cy="34" rx="5.6" ry="6.6" fill="#fff" stroke="${ink}" stroke-width="1.5"/><ellipse cx="41" cy="34" rx="5.6" ry="6.6" fill="#fff" stroke="${ink}" stroke-width="1.5"/>`
+      + `<ellipse cx="23.6" cy="35" rx="3.2" ry="3.9" fill="#1d1030"/><ellipse cx="41.6" cy="35" rx="3.2" ry="3.9" fill="#1d1030"/><circle cx="22.2" cy="33" r="1.4" fill="#fff"/><circle cx="40.2" cy="33" r="1.4" fill="#fff"/>`
+      + `<ellipse cx="15.5" cy="43" rx="4" ry="2.6" fill="#ff9db8"/><ellipse cx="48.5" cy="43" rx="4" ry="2.6" fill="#ff9db8"/><path d="M26 47q6 5 12 0" fill="none" stroke="#6a2c47" stroke-width="2.6" stroke-linecap="round"/><circle cx="32" cy="12" r="2.4" fill="#ff5c8a"/></svg>`;
+  }
   const c = def.css, ink = '#3a2350', ir = hex(def.iris || 0x3a2350), bel = hex(def.belly || 0xffffff);
   const ears = {
     cat: `<path d="M12 24 L15 3 L30 15Z M52 24 L49 3 L34 15Z" fill="${c}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><path d="M16 18 L17 9 L24 15Z M48 18 L47 9 L40 15Z" fill="#ffb3c7"/>`,

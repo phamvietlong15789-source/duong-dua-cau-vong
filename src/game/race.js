@@ -28,21 +28,35 @@ const UPHILL = 0.24, DOWNHILL = 0.16, DOWNSLIDE = 0.2;
 // back / backT: chạy lại mạnh cỡ nào, bao lâu thì vào lại · behind: mây bay sau bạn bao nhiêu mét · y: mây cao bao nhiêu
 // (hop: gặp hộp quà / cổng chắn ở làn mình thì mây bay vọt lên cao chừng này để vượt qua, không đi xuyên)
 export const REST = { run: 0.12, after: 2.5, away: 1.0, back: 0.3, backT: 0.4, behind: 4, y: 0.9, hop: 2.35 };
+// Thung Lũng Khủng Long: lội vào vũng bùn thì chạy chậm lại (không ngã); nhảy qua hoặc chạy sang làn khác để tránh.
+// slow: tốc độ còn lại bao nhiêu · linger: ra khỏi bùn rồi còn chậm thêm bao lâu · full / lane: dài bao nhiêu mét
+export const MUD = { slow: 0.55, linger: 0.3, full: 3.2, lane: 7 };
+// Vật phẩm trên đường (mọi màn đua): bé chạm vào là dùng ngay, không cần động tác mới. t: dùng được bao nhiêu giây.
+// shoe: Giày Gió — chạy nhanh hơn (ít nhất min m/giây rồi cộng thêm add) · shield: Khiên Bong Bóng — va vật cản / lội bùn
+// không sao, zombie không túm được · magnet: Nam Châm — hút mọi ngôi sao trong reach mét phía trước · dino: cưỡi Khủng Long Con —
+// chạy nhanh, húc bay vật cản, lội bùn không chậm. gap: khoảng cách giữa hai vật phẩm (mét)
+export const ITEMS = { shoe: { t: 6, add: 3.2, min: 12 }, shield: { t: 8 }, magnet: { t: 8, reach: 7 }, dino: { t: 6, add: 4.2, min: 12.5 }, gap: [105, 150], h: 1.05 };
+export const ITEM_KINDS = ['shoe', 'shield', 'magnet', 'dino'];
+// Khủng Long Vua (chặng cuối hành trình): chạy cạnh đường, cách mép làn phải x mét, không vào làn của bé, không va vật cản.
+// Phần lớn đường đua thì chạy ngay trước bé dẫn đầu chừng lead mét (để bé luôn thấy bạn ấy bên cạnh; tốc độ trong khoảng min–max);
+// đoạn cuối (từ final của đường) chạy đều tốc độ last — bé chạy đều, ít va vật cản là vượt được và về trước.
+export const KING = { x: 2.9, lead: 3, min: 6, max: 17, final: 0.82, last: 10.4 };
 // Màn Chạy Trốn Zombie: đàn zombie đuổi phía sau mỗi bé (khoảng cách tính bằng mét)
 export const CHASE = { start: 12, catch: 1.3, reset: 10, grace: 2.5, trip: 1.4, close: 6, max: 30, steal: 3, base: { easy: 7.6, normal: 8.8, hard: 10.2 } };
 const slopeFactor = (slope, sliding) => (slope >= 0 ? 1 - UPHILL * slope : 1 + (DOWNHILL + (sliding ? DOWNSLIDE : 0)) * -slope);
 
 function makeRacer(def, isPlayer, lane, d, track) {
   return {
-    def, isPlayer, lane, d, track, idx: 0, x: LANES[lane + 1], laneV: 0, y: 0, vy: 0, speed: 0, slideT: 0, stumbleT: 0, invulnT: 0, boostT: 0,
+    def, isPlayer, lane, d, track, idx: 0, x: LANES[lane + 1], laneV: 0, y: 0, vy: 0, speed: 0, slideT: 0, stumbleT: 0, invulnT: 0, boostT: 0, mudT: 0,
     jumpBuf: 0, finished: false, finishTime: 0, ai: null, meter: 0, starCount: 0, bumps: 0, seg: -1,
     resting: false, stillT: 0, awayT: 0, restIn: 0, restSum: 0, // đua 2 bé: đang nghỉ trên mây, đứng yên bao lâu, nghỉ tổng cộng bao lâu
+    fx: { shoe: 0, shield: 0, magnet: 0, dino: 0 }, itemCount: 0, // vật phẩm đang dùng (còn bao nhiêu giây), đã nhặt bao nhiêu
   };
 }
 
 export class Race {
-  constructor({ length = 'short', difficulty = 'easy', seed = Date.now() & 0xffff, playerDefs, rivalDefs, physics, bounces = false, chase = false }) {
-    this.length = LENGTHS[length] || LENGTHS.short;
+  constructor({ length = 'short', difficulty = 'easy', seed = Date.now() & 0xffff, playerDefs, rivalDefs, physics, bounces = false, chase = false, mud = false, items = false, itemKinds = null, mudRate = 2, king = null }) {
+    this.length = typeof length === 'number' ? length : LENGTHS[length] || LENGTHS.short;
     this.diff = GAPS[difficulty] ? difficulty : 'easy';
     this.rand = rng(seed);
     this.grav = (physics && physics.grav) || 24;
@@ -51,6 +65,12 @@ export class Race {
     this.apex = (this.jumpV * this.jumpV) / (2 * this.grav); // độ cao cú nhảy
     this.bounceV = Math.sqrt(2 * this.grav * 3.3); // bong bóng nâng lên cao ~3,3 m
     this.hasBounces = !!bounces;
+    this.hasMud = !!mud;
+    this.mudRate = mudRate;
+    this.muds = [];
+    this.hasItems = !!items;
+    this.itemKinds = itemKinds && itemKinds.length ? itemKinds : ITEM_KINDS;
+    this.items = [];
     this.time = 0;
     this.started = false;
     this.practice = true;
@@ -75,6 +95,14 @@ export class Race {
     } else {
       // 2 bé: mỗi đường có thêm một bạn thú chạy ở làn ngoài
       rivalDefs.slice(0, 2).forEach((def, i) => addRival(def, i === 0 ? -1 : 1, 1, i));
+    }
+    this.kingR = null;
+    if (king) { // Khủng Long Vua chạy cạnh đường bên phải (đua 2 bé: bên phải đường của bé phải)
+      const K = makeRacer(king, false, 1, 0, this.tracks - 1);
+      K.ai = { king: true, base: KING.last };
+      K.x = LANES[2] + KING.x;
+      this.racers.push(K);
+      this.kingR = K;
     }
     this.racers.forEach((r, i) => { r.idx = i; });
     this.chase = chase ? this.players.map(() => ({ gap: CHASE.start, speed: 0, close: false, graceT: 0, tripT: 0, caught: 0, stolen: 0 })) : null;
@@ -129,7 +157,7 @@ export class Race {
   _generate() {
     const R = this.rand, L = this.length;
     const [g0, g1] = GAPS[this.diff];
-    const Wt = { ...WEIGHTS[this.diff], bubble: this.hasBounces ? 2 : 0 };
+    const Wt = { ...WEIGHTS[this.diff], bubble: this.hasBounces ? 2 : 0, mud: this.hasMud ? this.mudRate : 0 };
     const names = Object.keys(Wt);
     const total = names.reduce((a, k) => a + Wt[k], 0);
     const pick = () => { let r = R() * total; for (const k of names) { r -= Wt[k]; if (r < 0) return k; } return 'stars'; };
@@ -143,6 +171,7 @@ export class Race {
     const arc = (d, l) => { [[-2.6, 1.3], [-1.2, 2.0], [0, 2.3], [1.2, 2.0], [2.6, 1.3]].forEach(([dd, h]) => star(d + dd * ts, l, 0.9 + (h - 0.9) * hs)); };
     const intro = ['fullLog', 'fullBar', 'box'];
     if (this.hasBounces) intro.push('bubble');
+    if (this.hasMud) intro.push('mud');
     let d = 48, k = 0;
     while (d < L - 30) {
       let pat = k < intro.length ? intro[k] : pick();
@@ -157,6 +186,12 @@ export class Race {
         case 'boxes2': { const free = k < intro.length ? 1 : lane(); for (const l of [-1, 0, 1]) if (l !== free) ob(d, l, 'box'); line(d - 6, free, 5); break; }
         case 'box': { const a = k < intro.length ? 0 : lane(); ob(d, a, 'box'); line(d - 6, other(a), 5); break; }
         case 'mixed': { const ls = [-1, 0, 1].sort(() => R() - 0.5); ob(d, ls[0], 'log'); ob(d, ls[1], 'bar'); ob(d, ls[2], 'box'); arc(d, ls[0]); break; }
+        case 'mud': {
+          // vũng bùn: chắn cả đường (nhảy qua, có vòng sao phía trên) hoặc một làn (chạy sang làn khác có hàng sao)
+          if (k >= intro.length && R() < 0.4) { this.muds.push({ d, lane: FULL, len: MUD.full, hit: 0 }); arc(d, lane()); }
+          else { const a = k < intro.length ? 0 : lane(); this.muds.push({ d, lane: a, len: MUD.lane, hit: 0 }); line(d - 4, other(a), 5); }
+          break;
+        }
         case 'bubble': {
           // bong bóng nâng: giẫm lên là bay cao, sao xếp theo đường bay
           const a = k < intro.length ? 0 : lane();
@@ -184,7 +219,40 @@ export class Race {
       }
     }
     this.obstacles.sort((a, b) => a.d - b.d);
+    this.muds.sort((a, b) => a.d - b.d);
+    if (this.hasItems) this._placeItems();
     this.stars.sort((a, b) => a.d - b.d);
+  }
+
+  // Vật phẩm: cách nhau 105–150 m, đặt ở làn trống (không có vật cản / vũng bùn gần đó), các loại xoay vòng
+  _placeItems() {
+    const R = this.rand, L = this.length;
+    const order = [...this.itemKinds].sort(() => R() - 0.5);
+    const [g0, g1] = ITEMS.gap;
+    let k = 0;
+    for (let d = 88 + R() * 22; d < L - 60; d += g0 + R() * (g1 - g0)) {
+      for (let tryN = 0; tryN < 5; tryN++, d += 6) {
+        const free = [-1, 0, 1].filter((l) => !this.obstacles.some((o) => Math.abs(o.d - d) < 7 && (o.lane === l || o.lane === FULL))
+          && !this.muds.some((m) => Math.abs(m.d - d) < m.len / 2 + 4 && (m.lane === l || m.lane === FULL))
+          && !this.bounces.some((b) => Math.abs(b.d - d) < 6 && b.lane === l));
+        if (!free.length) continue;
+        const lane = free[Math.floor(R() * free.length)];
+        this.items.push({ d, lane, kind: order[k++ % order.length], h: ITEMS.h, taken: 0, takenT: [-9, -9] });
+        this.stars = this.stars.filter((st) => !(st.lane === lane && Math.abs(st.d - d) < 2.6));
+        break;
+      }
+    }
+  }
+
+  // Đang lội trong vũng bùn? (đang nhảy trên không thì không)
+  _inMud(R) {
+    if (R.y > 0.25) return null;
+    for (const m of this.muds) {
+      if (m.d - m.len / 2 > R.d) break;
+      if (m.d + m.len / 2 < R.d) continue;
+      if (m.lane === FULL || Math.abs(R.x - LANES[m.lane + 1]) < 1.1) return m;
+    }
+    return null;
   }
 
   start() { this.started = true; this.practice = false; this.time = 0; }
@@ -214,8 +282,13 @@ export class Race {
         else ev.push({ t: 'needstars', p: i });
       }
       const tr = this.terrainAt(P.d);
+      if (P.mudT > 0) want *= MUD.slow;
       if (P.slideT > 0 && tr.slope > -0.3) want *= 0.92;
       want *= slopeFactor(tr.slope, P.slideT > 0);
+      // vật phẩm: Giày Gió / cưỡi Khủng Long Con chạy nhanh hơn; hết giờ thì báo
+      const fast = P.fx.dino > 0 ? ITEMS.dino : P.fx.shoe > 0 ? ITEMS.shoe : null;
+      if (fast && this.started && !P.finished) want = Math.max(want, fast.min) + fast.add;
+      for (const k of ITEM_KINDS) if (P.fx[k] > 0) { P.fx[k] -= dt; if (P.fx[k] <= 0) { P.fx[k] = 0; ev.push({ t: 'itemend', p: i, kind: k }); } }
       if (this.started && !P.finished) { // vào đoạn địa hình mới: báo để bảng điểm nhắc bé
         const si = this.segAt(P.d);
         if (si !== P.seg) { P.seg = si; if (si >= 0) ev.push({ t: 'terrain', p: i, kind: this.terrain[si].kind }); }
@@ -251,7 +324,10 @@ export class Race {
         C.graceT -= dt;
         if (C.gap < CHASE.close && !C.close) { C.close = true; ev.push({ t: 'zclose', p: i }); }
         else if (C.gap > CHASE.close + 3) C.close = false;
-        if (C.gap <= CHASE.catch) {
+        if (C.gap <= CHASE.catch && P.fx.shield > 0) { // Khiên Bong Bóng: zombie chạm vào bong bóng thì bị nảy ra, ngã lăn
+          C.gap = CHASE.catch + 3.5; C.tripT = 0.9; C.graceT = Math.max(C.graceT, 1);
+          ev.push({ t: 'zbounce', p: i });
+        } else if (C.gap <= CHASE.catch) {
           if (C.graceT <= 0) {
             // bị đuổi kịp: zombie giật vài ngôi sao rồi vấp ngã, cả đàn tụt lại phía sau
             const lost = Math.min(P.starCount, CHASE.steal);
@@ -264,9 +340,9 @@ export class Race {
       });
     }
 
-    // --- va chạm, đệm tăng tốc, bong bóng nâng (bé đang ngồi mây bay qua hết) ---
+    // --- va chạm, đệm tăng tốc, bong bóng nâng (bé đang ngồi mây bay qua hết; Khủng Long Vua chạy ngoài đường) ---
     for (const R of this.racers) {
-      if (R.resting) continue;
+      if (R.resting || R === this.kingR) continue;
       const bit = 1 << R.idx;
       for (const o of this.obstacles) {
         if (o.d < R.d - 1) continue;
@@ -279,9 +355,25 @@ export class Race {
           continue;
         }
         if (R.invulnT > 0) continue;
+        if (R.fx.dino > 0) { // cưỡi Khủng Long Con: húc bay vật cản, không chậm lại
+          o.hit |= bit; o.hitT[R.track] = this.time;
+          (o.smashT || (o.smashT = [-9, -9]))[R.track] = this.time;
+          if (R.isPlayer) ev.push({ t: 'smash', p: R.track, o });
+          continue;
+        }
+        if (R.fx.shield > 0) { // Khiên Bong Bóng: nảy qua vật cản, không ngã
+          o.hit |= bit; o.hitT[R.track] = this.time;
+          if (R.isPlayer) ev.push({ t: 'shieldhit', p: R.track, o });
+          continue;
+        }
         o.hit |= bit; o.hitT[R.track] = this.time;
         R.stumbleT = 1.0; R.invulnT = 1.6; R.boostT = 0; R.slideT = 0;
         if (R.isPlayer) { R.bumps++; ev.push({ t: 'bump', p: R.track }); }
+      }
+      const md = this.hasMud && !(R.fx.shield > 0 || R.fx.dino > 0) ? this._inMud(R) : null; // khiên / khủng long con lội bùn không chậm
+      if (md) {
+        R.mudT = MUD.linger;
+        if (!(md.hit & bit)) { md.hit |= bit; if (R.isPlayer) ev.push({ t: 'mud', p: R.track, full: md.lane === FULL }); }
       }
       for (const p of this.pads) {
         if (Math.abs(p.d - R.d) < 1.2 && Math.abs(R.x - LANES[p.lane + 1]) < 1.1 && !(p.used & bit)) {
@@ -302,17 +394,32 @@ export class Race {
     for (const P of this.players) {
       if (P.resting) continue;
       const bit = 1 << P.track;
+      const reach = P.fx.magnet > 0 && !P.finished ? ITEMS.magnet.reach : 0; // Nam Châm: hút cả sao ở làn khác, trên cao
+      const cy = P.slideT > 0 ? 0.45 : P.y + 0.8;
       for (const s of this.stars) {
         if (s.d < P.d - 1.2) continue;
-        if (s.d > P.d + 1.2) break;
+        if (s.d > P.d + Math.max(1.2, reach)) break;
         if (s.taken & bit) continue;
-        const cy = P.slideT > 0 ? 0.45 : P.y + 0.8;
-        if (Math.abs(P.x - LANES[s.lane + 1]) < 1.05 && Math.abs(cy - s.h) < 1.0) {
+        const near = Math.abs(s.d - P.d) < 1.2 && Math.abs(P.x - LANES[s.lane + 1]) < 1.05 && Math.abs(cy - s.h) < 1.0;
+        if (near || reach) {
           s.taken |= bit; P.starCount++;
+          if (!near) (s.magT || (s.magT = [-9, -9]))[P.track] = this.time; // sao bay về phía bé
           const before = P.meter;
           P.meter = Math.min(1, P.meter + 1 / STARS_FOR_BOOST);
-          ev.push({ t: 'star', p: P.track, s });
+          ev.push({ t: 'star', p: P.track, s, mag: !near });
           if (before < 1 && P.meter >= 1) ev.push({ t: 'meterfull', p: P.track });
+        }
+      }
+      // vật phẩm: chạm vào là dùng ngay
+      for (const it of this.items) {
+        if (it.d < P.d - 1.3) continue;
+        if (it.d > P.d + 1.3) break;
+        if (it.taken & bit || P.finished) continue;
+        if (Math.abs(P.x - LANES[it.lane + 1]) < 1.15 && Math.abs(cy - it.h) < 1.3) {
+          it.taken |= bit; it.takenT[P.track] = this.time;
+          P.fx[it.kind] = ITEMS[it.kind].t; P.itemCount++;
+          if (it.kind === 'dino') { P.slideT = 0; P.stumbleT = 0; }
+          ev.push({ t: 'item', p: P.track, kind: it.kind, it });
         }
       }
     }
@@ -321,6 +428,7 @@ export class Race {
       if (!R.finished && R.d >= this.length) {
         R.finished = true;
         R.finishTime = this.time - (R.d - this.length) / Math.max(1, R.speed);
+        for (const k of ITEM_KINDS) R.fx[k] = 0;
         if (R.isPlayer) ev.push({ t: 'finish', p: R.track });
       }
     }
@@ -337,6 +445,7 @@ export class Race {
         const otherRuns = !O.finished && !O.resting && O.stillT < 1 && O.awayT <= 0; // chỉ nghỉ khi bạn còn đang chạy
         if (otherRuns && (P.stillT >= REST.after || P.awayT >= REST.away)) {
           P.resting = true; P.restIn = 0; P.slideT = 0; P.stumbleT = 0; P.boostT = 0; P.jumpBuf = 0;
+          for (const k of ITEM_KINDS) P.fx[k] = 0;
           ev.push({ t: 'rest', p: i, away: P.awayT >= REST.away });
         }
       } else {
@@ -381,10 +490,22 @@ export class Race {
     R.vy -= this.grav * dt;
     R.y += R.vy * dt;
     if (R.y <= 0) { R.y = 0; R.vy = 0; }
-    R.slideT -= dt; R.stumbleT -= dt; R.invulnT -= dt; R.boostT -= dt;
+    R.slideT -= dt; R.stumbleT -= dt; R.invulnT -= dt; R.boostT -= dt; R.mudT -= dt;
+  }
+
+  _king(R, dt) {
+    if (this.practice || !this.started) { this._physics(R, dt, 0); R.x = LANES[2] + KING.x; return; }
+    const lead = this.players.reduce((a, P) => (P.d > a.d ? P : a), this.players[0]);
+    let want = KING.last;
+    if (!lead.finished && R.d < this.length * KING.final) want = clamp(lead.speed + (lead.d + KING.lead - R.d) * 0.8, KING.min, KING.max);
+    else want *= slopeFactor(this.terrainAt(R.d).slope, false);
+    this._physics(R, dt, want);
+    R.lane = 1;
+    R.x = LANES[2] + KING.x;
   }
 
   _ai(R, dt) {
+    if (R === this.kingR) { this._king(R, dt); return; }
     const ai = R.ai;
     if (this.practice || !this.started) { this._physics(R, dt, 0); return; }
     const P = this.players[R.track] || this.player;
@@ -408,6 +529,23 @@ export class Race {
         ai.dodge = free.length ? free.sort((a, b) => Math.abs(a - R.lane) - Math.abs(b - R.lane))[0] : R.lane;
       }
     }
+    // vũng bùn phía trước: một làn thì tránh sang làn khác, cả đường thì nhảy qua
+    let m = null;
+    for (const x of this.muds) {
+      if (x.d + x.len / 2 < R.d) continue;
+      if (x.d - x.len / 2 > R.d + 14) break;
+      if (x.lane === FULL || x.lane === R.lane) { m = x; break; }
+    }
+    if (m && m !== ai.lastM) { ai.lastM = m; ai.okM = this.rand() < ai.skill; }
+    if (m && ai.okM) {
+      const dist = m.d - m.len / 2 - R.d;
+      if (m.lane === FULL) { if (dist < 1.4 && dist > -0.3 && R.y <= 0.01) { R.vy = this.jumpV; R.slideT = 0; } }
+      else if (!o || o.d > m.d + m.len / 2) {
+        const free = [-1, 0, 1].filter((l) => l !== m.lane && !this.obstacles.some((x) => x.type === 'box' && (x.lane === l || x.lane === FULL) && x.d > R.d && x.d < m.d + 6));
+        if (free.length) R.lane = free.sort((a, b) => Math.abs(a - R.lane) - Math.abs(b - R.lane))[0];
+      }
+    }
+    if (R.mudT > 0) want *= MUD.slow;
     if (o && ai.ok) {
       const dist = o.d - R.d;
       if (o.type === 'log' && dist < 1.2 + R.speed * this.airT * 0.5 && R.y <= 0.01) { R.vy = this.jumpV; R.slideT = 0; }

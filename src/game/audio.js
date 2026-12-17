@@ -50,6 +50,14 @@ const SONGS = {
     bass: [48, 45, 41, 43, 48, 45, 43, 48],
     lead: 'triangle', leadVol: 0.11, drums: false,
   },
+  // Thung Lũng Khủng Long: nhạc phiêu lưu nhún nhảy (Rê trưởng ngũ cung), tiếng trống "bum bum" như bước chân khủng long
+  dino: {
+    bpm: 128,
+    melody: [74, 0, 78, 81, 83, 81, 78, 0, 76, 0, 78, 76, 74, 71, 69, 0, 74, 0, 78, 81, 86, 83, 81, 0, 83, 81, 78, 76, 78, 0, 0, 0,
+      81, 81, 83, 81, 78, 0, 76, 78, 81, 0, 78, 76, 74, 0, 71, 0, 69, 71, 74, 76, 78, 81, 83, 86, 83, 0, 81, 0, 74, 0, 0, 0],
+    bass: [50, 43, 47, 45, 50, 43, 45, 50],
+    lead: 'square', leadVol: 0.065, drums: true,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -212,6 +220,28 @@ export class Sound {
       case 'sandhit': this.noise(0.28, { vol: 0.16, freq: 900, q: 0.5 }); break;
       case 'lip': this.tone(980, 0.05, { type: 'triangle', vol: 0.16 }); this.tone(760, 0.06, { type: 'triangle', vol: 0.14, delay: 0.07 }); break;
       case 'cup': [0, 0.09, 0.16].forEach((d, i) => this.tone(720 - i * 130, 0.07, { type: 'triangle', vol: 0.2, delay: d })); break; // bóng rơi lộc cộc vào lỗ
+      // --- vật phẩm (2.3) ---
+      case 'item': // nhặt vật phẩm: chuỗi nốt lấp lánh đi lên
+        [76, 81, 84, 88].forEach((m, i) => this.tone(mtof(m), 0.14, { type: 'triangle', vol: 0.17, delay: i * 0.05 }));
+        this.noise(0.4, { vol: 0.06, freq: 5200, q: 0.7, delay: 0.05 });
+        break;
+      case 'itemend': this.tone(700, 0.22, { type: 'triangle', vol: 0.1, slide: -380 }); break;
+      case 'boing': this.tone(300, 0.32, { vol: 0.25, slide: 420 }); this.tone(520, 0.2, { type: 'triangle', vol: 0.08, slide: -200, delay: 0.12 }); break;
+      case 'smash': // húc bay vật cản "bụp"
+        this.noise(0.2, { vol: 0.24, freq: 900, q: 0.6 });
+        this.tone(220, 0.25, { type: 'square', vol: 0.08, slide: 300 });
+        [0.08, 0.16].forEach((d) => this.tone(900, 0.06, { type: 'triangle', vol: 0.1, delay: d }));
+        break;
+      case 'roar': // Khủng Long Vua kêu "ồ-ồ" hiền khô
+        this.tone(150, 0.6, { type: 'sawtooth', vol: 0.06, slide: -40, attack: 0.06 });
+        this.tone(225, 0.6, { type: 'triangle', vol: 0.12, slide: -60, attack: 0.06 });
+        this.tone(300, 0.35, { type: 'triangle', vol: 0.06, slide: 80, attack: 0.04, delay: 0.42 });
+        break;
+      case 'splat': // lội vũng bùn "bõm"
+        this.noise(0.24, { vol: 0.2, freq: 620, q: 0.9 });
+        this.tone(190, 0.22, { vol: 0.22, slide: -100 });
+        this.tone(430, 0.12, { type: 'triangle', vol: 0.08, slide: -220, delay: 0.06 });
+        break;
       case 'zgroan': // zombie rên "ư…" khe khẽ, nghe ngộ nghĩnh
         this.tone(170, 0.7, { type: 'sawtooth', vol: 0.045, slide: -55, attack: 0.12 });
         this.tone(255, 0.7, { type: 'triangle', vol: 0.05, slide: -70, attack: 0.12 });

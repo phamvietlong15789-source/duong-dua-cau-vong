@@ -6,6 +6,8 @@ import { FULL } from './race.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { soft, gloss, matte, glow, glass, basic, makeSoft, bendMaterial, shade, lumpy, merged, starGeometry, blobTexture, shadowize, hi } from './materials.js';
 import { Glows } from './fx.js';
+import { P, bake } from './characters.js';
+import { itemModel, itemBubble, ITEM_INFO } from './itemfx.js';
 
 const BOX_COLORS = [0xff8fb8, 0x8fc9ff, 0xffd86b, 0xb8a2ff, 0x8fe3b0];
 const RIBBON = [0xffffff, 0xff5c8a, 0x3d8bfd, 0xffffff, 0x9b5de5];
@@ -34,7 +36,45 @@ const SKINS = {
     bar: { post: ['#ffffff', '#7b4fd8'], rail: ['#ff8c1a', '#4a3a7a'], knob: 0xffb347, flags: [0xff8c1a, 0xb98cff, 0x7ad86a], flag: 'orb' },
     box: 'pumpkin', pad: ['#7b4fd8', '#b98cff', '#ff8c1a', '#ffd23f'],
   },
+  // Thung Lũng Khủng Long: thân cây đổ phủ rêu, cổng dây leo, tảng đá rêu / ổ trứng khổng lồ
+  dino: {
+    log: { body: 0x9a6a44, cap: 0xf0c890, deco: 0x6fcf5a, shape: 'leaf' },
+    bar: { post: ['#b07e50', '#86593a'], rail: ['#86d45e', '#4fa848'], knob: 0xff8ac0, flags: [0x4fae4a, 0x6fcf5a, 0x8bd450], flag: 'vine' },
+    box: 'nest', pad: ['#ff8a3d', '#ffd23f', '#8bd450', '#4fc2a6'],
+  },
 };
+const NEST_OF = [0, 1, 2, 3, 1]; // màu vật cản → kiểu: đá rêu, ổ trứng kem, đá chồng, ổ trứng xanh
+
+// vũng bùn nhìn từ trên xuống: mép bùn khô sáng màu, lòng bùn ướt bóng, vài bọt bùn
+function mudTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 256;
+  const c = cv.getContext('2d');
+  let seed = 7;
+  const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const blob = (inset, color) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i < 14; i++) {
+      const y = 26 + i * 15.5, x = 64 + (R() - 0.5) * 10, rx = 50 - inset + (R() - 0.5) * 8 - (i === 0 || i === 13 ? 14 : 0);
+      c.moveTo(x + rx, y); c.ellipse(x, y, rx, 20 - inset * 0.4, 0, 0, 7);
+    }
+    c.fill();
+  };
+  blob(0, '#b98252');
+  blob(7, '#7a4a28');
+  const g = c.createLinearGradient(0, 0, 128, 0);
+  g.addColorStop(0, 'rgba(60,30,10,.25)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(60,30,10,.25)');
+  c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = g; c.fillRect(0, 0, 128, 256);
+  c.fillStyle = 'rgba(255,240,220,.32)';
+  for (let i = 0; i < 7; i++) { c.beginPath(); c.ellipse(34 + R() * 60, 40 + R() * 180, 9 + R() * 8, 3 + R() * 2, -0.4, 0, 7); c.fill(); }
+  c.strokeStyle = 'rgba(255,236,210,.6)'; c.lineWidth = 2.5;
+  for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(30 + R() * 68, 34 + R() * 190, 3 + R() * 4, 0, 7); c.stroke(); }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 function stripeTexture(a, b, n = 6) {
   const cv = document.createElement('canvas');
@@ -109,6 +149,8 @@ export class RaceView {
     this.padGeo = new THREE.PlaneGeometry(1.9, 3.6);
     this.padPool = [];
     this.bubblePool = [];
+    this.mudPool = [];
+    this.itemPools = { shoe: [], shield: [], magnet: [], dino: [] };
     this.pools = { log: [], logF: [], bar: [], barF: [], box: [] };
     this.used = {};
     this.owned = []; // tài nguyên riêng của chủ đề
@@ -119,6 +161,7 @@ export class RaceView {
     this.starMesh.castShadow = true;
     this.group.add(this.starMesh);
     this.starGlow = new Glows(this.group, MAX_STARS); // quầng sáng quanh mỗi ngôi sao
+    this.itemGlow = new Glows(this.group, 24); // quầng sáng quanh vật phẩm
     this.setTheme(world.theme);
   }
 
@@ -128,11 +171,13 @@ export class RaceView {
   // Đổi chủ đề: bỏ hết vật cản cũ, tạo vật liệu mới
   setTheme(theme) {
     this.theme = theme;
-    this.skin = SKINS[theme.id] || SKINS.rainbow;
+    this.skin = SKINS[theme.id] || SKINS[theme.base] || SKINS.rainbow;
     for (const k in this.pools) { for (const g of this.pools[k]) this.group.remove(g); this.pools[k] = []; }
     for (const m of this.padPool) this.group.remove(m);
     for (const g of this.bubblePool) this.group.remove(g);
-    this.padPool = []; this.bubblePool = [];
+    for (const m of this.mudPool) this.group.remove(m);
+    for (const k in this.itemPools) { for (const g of this.itemPools[k]) this.group.remove(g); this.itemPools[k] = []; } // dựng lại theo mức đồ hoạ
+    this.padPool = []; this.bubblePool = []; this.mudPool = []; this.mudMat = null;
     for (const o of this.owned) if (o && o.dispose) o.dispose();
     this.owned = []; this.G = {};
     const s = this.skin;
@@ -273,6 +318,22 @@ export class RaceView {
         f.rotation.x = Math.PI;
         f.position.set(-w / 2 + (i + 0.5) * (w / n), 0.98 - (i % 2) * 0.06, 0);
         f.scale.y = 1 + (i % 3) * 0.25;
+      } else if (sk.flag === 'vine') { // dây leo rủ xuống, cuối dây có lá; xen kẽ hoa hồng nhỏ
+        const len = 0.36 + ((i * 7) % 5) * 0.09, x = -w / 2 + (i + 0.5) * (w / n);
+        f = new THREE.Mesh(this.geo('vine', () => { const c = new THREE.CylinderGeometry(0.032, 0.024, 1, 5); c.translate(0, -0.5, 0); return c; }), soft(col, { rough: 0.6 }));
+        f.scale.y = len;
+        f.position.set(x, 1.2, (i % 2) * 0.06 - 0.03);
+        const lf = new THREE.Mesh(this.geo('vleaf', () => shade(lumpy(64, 1, 0.12), 0.72)), soft(col, { vc: true, rough: 0.7 }));
+        lf.scale.set(0.12, 0.06, 0.15);
+        lf.position.set(x, 1.2 - len, f.position.z + 0.03);
+        lf.rotation.z = (i % 2 ? 1 : -1) * 0.5;
+        body.add(lf);
+        if (i % 3 === 1) {
+          const fl = new THREE.Mesh(this.geo('vflower', () => new THREE.SphereGeometry(0.09, 10, 8)), gloss(sk.knob, { rough: 0.3 }));
+          fl.scale.set(1, 0.7, 1);
+          fl.position.set(x + 0.08, 1.2 - len * 0.45, 0.1);
+          body.add(fl);
+        }
       } else if (sk.flag === 'orb') {
         f = new THREE.Mesh(this.geo('orb', () => new THREE.SphereGeometry(0.09, 12, 8)), glow(col, 0.9));
         f.position.set(-w / 2 + (i + 0.5) * (w / n), 1.06, 0);
@@ -335,6 +396,63 @@ export class RaceView {
       add(this.geo('pkT', () => new THREE.BoxGeometry(0.14, 0.12, 0.06)), soft(0xff8c1a, { rough: 0.42 }), -0.1, 0.78, 0.97);
       return g;
     }
+    if (kind === 'nest') { // Thung Lũng Khủng Long: tảng đá rêu, đá chồng, ổ trứng khổng lồ có bạn khủng long con ló đầu
+      const ball = this.geo('nBall', () => new THREE.SphereGeometry(1, hi() ? 24 : 14, hi() ? 16 : 10));
+      const rock = this.geo('nRock', () => lumpy(66, hi() ? 3 : 2, 0.15)), moss = this.geo('nMoss', () => lumpy(67, 2, 0.16));
+      const cone = this.geo('nCone', () => new THREE.ConeGeometry(1, 1, 8));
+      const fur = soft(0xffffff, { vc: true, rough: 0.82, rimK: 1.2 }), shiny = gloss(0xffffff, { vc: true, rough: 0.2 });
+      const rocks = [
+        () => bake([
+          P(rock, 0xb9ae98, [0, 0.95, 0], [1.0, 0.95, 0.86], null, 0.62, 1.05),
+          P(rock, 0xa89e8a, [0.84, 0.4, 0.32], [0.46, 0.4, 0.42], [0.4, 1, 0], 0.62, 1.05),
+          P(moss, 0x86c25a, [-0.05, 1.66, 0.04], [0.74, 0.24, 0.64], null, 0.75, 1.02),
+          P(ball, 0xff8ac0, [0.3, 1.86, 0.24], [0.13, 0.08, 0.13], null, 1, 1),
+          P(ball, 0xffd23f, [0.3, 1.93, 0.24], [0.05, 0.04, 0.05], null, 1, 1),
+        ]),
+        () => bake([
+          P(rock, 0xcab58e, [0, 0.62, 0], [1.05, 0.66, 0.9], null, 0.62, 1.05),
+          P(rock, 0xbaa782, [0.08, 1.5, 0.02], [0.72, 0.54, 0.64], [0, 2, 0], 0.62, 1.05),
+          P(moss, 0x8cc65e, [0.1, 1.99, 0.02], [0.46, 0.15, 0.4], null, 0.75, 1.02),
+        ]),
+      ];
+      const nest = (egg, dot, baby) => {
+        const eggs = [[-0.42, 0.95, 0.2, 0.44], [0.43, 0.93, 0.16, 0.42], [0, 1.02, -0.34, 0.45]];
+        const soft1 = [
+          P(this.geo('nTwig', () => new THREE.TorusGeometry(0.98, 0.3, 8, 22)), 0xa8794a, [0, 0.3, 0], 1, [Math.PI / 2, 0, 0], 0.68, 1.05),
+          P(ball, 0x8a6038, [0, 0.36, 0], [0.92, 0.16, 0.92], null, 0.9, 1),
+          ...Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * Math.PI * 2; return P(cone, 0xfffaf0, [Math.cos(a) * 0.36, 1.56, -0.34 + Math.sin(a) * 0.36], [0.09, 0.2, 0.09], [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3], 1, 1); }),
+          ...[-1, 1].map((s) => P(ball, 0xff9db8, [s * 0.19, 1.66, -0.1], [0.06, 0.04, 0.02], [0, s * 0.6, 0], 1, 1)),
+          P(this.geo('nSmile', () => new THREE.TorusGeometry(1, 0.2, 6, 14, Math.PI)), 0x6a2c47, [0, 1.62, 0.055], 0.06, [0, 0, Math.PI], 1, 1),
+        ];
+        const shiny1 = [
+          ...eggs.map(([x, y, z, r]) => P(ball, egg, [x, y, z], [r, r * 1.42, r], null, 0.86, 1.03)),
+          ...eggs.flatMap(([x, y, z, r]) => [[0.6, 0.6], [1.1, 1.9], [0.95, 3.3], [1.35, 4.8], [0.4, 5.6]].map(([ph, th]) => P(ball, dot, [x + r * Math.sin(ph) * Math.cos(th), y + r * 1.42 * Math.cos(ph), z + r * Math.sin(ph) * Math.sin(th)], 0.07, null, 1, 1))),
+          P(ball, baby, [0, 1.72, -0.34], [0.32, 0.3, 0.32], null, 0.85, 1.03),
+          P(ball, baby, [0, 1.66, -0.12], [0.2, 0.15, 0.18], null, 0.9, 1),
+          ...[-1, 1].flatMap((s) => [
+            P(ball, 0xffffff, [s * 0.13, 1.82, -0.1], [0.085, 0.095, 0.05], null, 1, 1),
+            P(ball, 0x2b1d3a, [s * 0.14, 1.81, -0.06], [0.05, 0.06, 0.025], null, 1, 1),
+            P(ball, 0xffffff, [s * 0.125, 1.84, -0.035], [0.018, 0.018, 0.01], null, 1, 1),
+          ]),
+        ];
+        return [bake(soft1), bake(shiny1)];
+      };
+      const nests = [() => nest(0xfff1d6, 0xff9f6e, 0xffd35c), () => nest(0xdff2ff, 0x6fb8e8, 0x95e0a2)];
+      const V = [];
+      for (let k = 0; k < 4; k++) {
+        const v = new THREE.Group();
+        if (k % 2 === 0) v.add(new THREE.Mesh(this.geo('nV' + k, rocks[k / 2]), matte(0xffffff, { vc: true, rimK: 1.2 })));
+        else {
+          const [a, b] = this.geo('nV' + k, () => { const pair = nests[(k - 1) / 2](); pair.dispose = () => { pair[0].dispose(); pair[1].dispose(); }; return pair; });
+          v.add(new THREE.Mesh(a, fur), new THREE.Mesh(b, shiny));
+        }
+        v.visible = k === 0;
+        body.add(v);
+        V.push(v);
+      }
+      g.userData.variants = V;
+      return g;
+    }
     if (kind === 'rock') {
       const r = add(this.geo('rk', () => shade(lumpy(62, hi() ? 3 : 2, 0.16), 0.58, 1.05)), matte(0xa797e2, { vc: true, rimK: 1.3 }), 0, 0.86, 0);
       r.scale.set(0.98, 0.88, 0.84);
@@ -359,6 +477,12 @@ export class RaceView {
   }
 
   _paintBox(g, color) {
+    const V = g.userData.variants;
+    if (V) { // Thung Lũng Khủng Long: đổi kiểu tảng đá / ổ trứng theo màu vật cản
+      const k = NEST_OF[color] || 0;
+      if (g.userData.paint !== k) { g.userData.paint = k; V.forEach((x, i) => { x.visible = i === k; }); }
+      return;
+    }
     const gift = g.userData.gift;
     if (!gift || g.userData.paint === color) return;
     g.userData.paint = color;
@@ -437,9 +561,10 @@ export class RaceView {
     const strip = flat(this.geo('fStrip' + full, () => new THREE.PlaneGeometry(full, 1.8)), checkerMat, 0.03, 0);
     strip.userData.noCast = true;
     fin.add(strip);
-    fin.add(w.makeArch(half + 3.0));
+    const archR = half + (race.kingR ? 4.9 : 3.0); // chặng Khủng Long Vua: cổng rộng hơn để Vua chạy qua bên phải
+    fin.add(w.makeArch(archR));
     const fb = w.makeBanner(th.chase ? 'NHÀ AN TOÀN' : 'VỀ ĐÍCH', 6.4 + (race.tracks - 1) * 2, th.banner[1]);
-    fb.position.set(0, half + 2.5, 0.2);
+    fb.position.set(0, archR - 0.5, 0.2);
     fin.add(fb);
     this.banners.push(fb);
     // chùm bóng bay / bong bóng / đèn sao hai bên
@@ -521,9 +646,22 @@ export class RaceView {
         const g = this._get(kind);
         g.position.set(tx[t] + (full ? 0 : LANES[o.lane + 1]), 0, -o.d);
         if (o.type === 'box') this._paintBox(g, o.color % BOX_COLORS.length);
-        // phản ứng khi bị va: rung lắc vui nhộn
+        // phản ứng khi bị va: rung lắc vui nhộn; bị khủng long con húc thì văng bay lên trời rồi biến mất
         const since = race.time - o.hitT[t];
         const body = g.userData.body;
+        body.rotation.x = 0;
+        const sm = o.smashT ? race.time - o.smashT[t] : 9;
+        if (sm >= 0 && sm < 1.3) {
+          const side = o.lane === FULL ? (t === 1 ? 1 : -1) : o.lane || (t === 1 ? 1 : -1);
+          g.position.x += side * sm * 7;
+          g.position.y = sm * 8 - sm * sm * 7;
+          g.position.z -= sm * 9;
+          body.rotation.z = side * sm * 8;
+          body.rotation.x = -sm * 5;
+          body.scale.y = Math.max(0.001, 1 - sm / 1.3);
+          continue;
+        }
+        if (sm >= 1.3 && sm < 9) { g.visible = false; continue; }
         if (since >= 0 && since < 1.2) {
           const k = Math.exp(-since * 4);
           body.rotation.z = Math.sin(since * 26) * 0.18 * k;
@@ -541,10 +679,31 @@ export class RaceView {
         }
       }
     }
+    // vũng bùn (Thung Lũng Khủng Long): cả đường thì nhảy qua, một làn thì chạy sang làn khác
+    let mu = 0;
+    for (const md of race.muds) {
+      if (md.d < dMin - 12) continue;
+      if (md.d > dMax + VIEW_AHEAD) break;
+      const full = md.lane === FULL;
+      for (let t = 0; t < race.tracks; t++) {
+        const m = this._mud(mu++);
+        m.position.set(tx[t] + (full ? 0 : LANES[md.lane + 1]), 0.03, -md.d);
+        m.scale.set(full ? TRACK_W + 0.3 : LANE_W + 0.2, md.len + 1.0, 1);
+        const P = race.players[t];
+        const ahead = md.d - P.d;
+        if (ahead > 6 && ahead < 46 && iconN < 8 && (full || md.lane === P.lane)) {
+          const ic = this._icon(iconN++, full ? 'log' : 'box');
+          ic.position.set(tx[t] + (full ? P.x : LANES[md.lane + 1]), 1.6 + Math.sin(time * 5 + md.d) * 0.12, -md.d);
+          const sc = 1.45 + Math.min(1, (46 - ahead) / 30) * 0.45;
+          ic.scale.set(sc, sc, 1);
+        }
+      }
+    }
+    for (let i = mu; i < this.mudPool.length; i++) this.mudPool[i].visible = false;
     for (let i = iconN; i < this.icons.length; i++) this.icons[i].visible = false;
     for (const k in this.pools) for (let i = this.used[k]; i < this.pools[k].length; i++) this.pools[k][i].visible = false;
     // sao (mỗi đường một bộ; bé nào nhặt thì chỉ mất sao trên đường của bé đó)
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), sc2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     q.setFromAxisAngle(up, time * 3);
     const G = this.starGlow, starCol = this.theme.star[0];
     G.begin();
@@ -553,7 +712,15 @@ export class RaceView {
       if (s.d < dMin - 6) continue;
       if (s.d > dMax + VIEW_AHEAD - 20 || n >= MAX_STARS - 1) break;
       for (let t = 0; t < race.tracks; t++) {
-        if (s.taken & (1 << t)) continue;
+        if (s.taken & (1 << t)) {
+          const mt = s.magT ? race.time - s.magT[t] : 9; // Nam Châm: sao bay vèo về phía bé rồi mới biến mất
+          if (mt < 0 || mt > 0.32 || n >= MAX_STARS - 1) continue;
+          const Pl = race.players[t], e = (mt / 0.32) * (mt / 0.32), sx = LANES[s.lane + 1];
+          p.set(tx[t] + sx + (Pl.x - sx) * e, s.h + (Pl.y + 1.1 - s.h) * e, -(s.d + (Pl.d - s.d) * e));
+          sc2.setScalar(1 - 0.55 * e);
+          this.starMesh.setMatrixAt(n++, m.compose(p, q, sc2));
+          continue;
+        }
         p.set(tx[t] + LANES[s.lane + 1], s.h + Math.sin(time * 4 + s.d) * 0.08, -s.d);
         this.starMesh.setMatrixAt(n++, m.compose(p, q, sc));
         if (s.d < dMax + 70) G.add(p.x, p.y, p.z, starCol, 1.5, 0.17);
@@ -596,6 +763,63 @@ export class RaceView {
       }
     }
     for (let i = b; i < this.bubblePool.length; i++) this.bubblePool[i].visible = false;
+    // vật phẩm: món đồ xoay tròn trong bong bóng; bé chạm vào thì bong bóng phồng to rồi vỡ
+    const used = { shoe: 0, shield: 0, magnet: 0, dino: 0 };
+    const IG = this.itemGlow;
+    IG.begin();
+    for (const it of race.items) {
+      if (it.d < dMin - 6) continue;
+      if (it.d > dMax + VIEW_AHEAD - 10) break;
+      for (let t = 0; t < race.tracks; t++) {
+        const taken = it.taken & (1 << t), since = race.time - it.takenT[t];
+        if (taken && (since > 0.3 || since < 0)) continue;
+        const g = this._item(it.kind, used[it.kind]++);
+        const x = tx[t] + LANES[it.lane + 1], y = it.h + Math.sin(time * 3 + it.d) * 0.12;
+        g.position.set(x, y, -it.d);
+        g.userData.inner.rotation.y = time * 2.2 + it.d;
+        g.userData.inner.scale.setScalar(taken ? Math.max(0.001, 1 - since * 3.4) : 1);
+        g.userData.shell.scale.setScalar(taken ? 1 + since * 2.2 : 1);
+        g.userData.shell.visible = !taken || since < 0.18;
+        if (!taken && it.d < dMax + 80) IG.add(x, y, -it.d, ITEM_INFO[it.kind].glow, 2.4, 0.55);
+      }
+    }
+    IG.commit();
+    for (const k in this.itemPools) for (let i = used[k]; i < this.itemPools[k].length; i++) this.itemPools[k][i].visible = false;
+  }
+
+  _item(kind, i) {
+    const pool = this.itemPools[kind];
+    let g = pool[i];
+    if (!g) {
+      g = new THREE.Group();
+      const inner = itemModel(kind), shell = itemBubble();
+      const wrap = new THREE.Group(); // to hơn một chút để nhìn rõ từ xa
+      wrap.scale.setScalar(1.35);
+      wrap.add(inner, shell);
+      g.add(wrap);
+      g.userData = { inner, shell };
+      this.group.add(g);
+      pool.push(g);
+    }
+    g.visible = true;
+    return g;
+  }
+
+  _mud(i) {
+    let m = this.mudPool[i];
+    if (!m) {
+      if (!this.mudMat) {
+        this.mudMat = this.own(makeSoft(0xffffff, { map: this.own(mudTexture()), transparent: true, depthWrite: false, rough: 0.28, rimK: 0 }));
+        this.mudGeo = this.own(new THREE.PlaneGeometry(1, 1));
+      }
+      m = new THREE.Mesh(this.mudGeo, this.mudMat);
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 1;
+      this.group.add(m);
+      this.mudPool.push(m);
+    }
+    m.visible = true;
+    return m;
   }
 
   _icon(i, type) {
@@ -616,6 +840,9 @@ export class RaceView {
     for (const s of this.icons) s.visible = false;
     for (const s of this.padPool) s.visible = false;
     for (const s of this.bubblePool) s.visible = false;
+    for (const s of this.mudPool) s.visible = false;
+    for (const k in this.itemPools) for (const g of this.itemPools[k]) g.visible = false;
+    this.itemGlow.begin(); this.itemGlow.commit();
     this.starMesh.count = 0;
     this.starGlow.begin(); this.starGlow.commit();
   }

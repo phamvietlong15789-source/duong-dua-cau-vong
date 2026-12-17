@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { soft, gloss, matte, glow, glass, basic, makeSoft, shade, ball, lumpy, merged, starGeometry, textTexture, blobTexture, shadowize, rim, clock, bend, hi } from './materials.js';
 import { Glows } from './fx.js';
-import { rng } from '../shared/util.js';
+import { rng, clamp, damp } from '../shared/util.js';
 import { buildPond } from './pond.js';
+import { makeBabyDino, animateBaby, BABY_LOOKS, makeLongNeck, animateLongNeck, LONGNECK_LOOKS, makePterosaur, animatePterosaur, PTERO_LOOKS } from './dinos.js';
 
 export const LANE_W = 2.4;
 export const LANES = [-LANE_W, 0, LANE_W];
@@ -94,8 +95,37 @@ export const THEMES = {
     puff: { colors: [0xffffff, 0xeaffea], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0xa8f0a0],
     physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'golf', ambient: null,
   },
+  // Thung Lũng Khủng Long: rừng dương xỉ, hồ nước, núi lửa hiền lành phía xa; bạn khủng long chạy cùng bé.
+  // Vật cản riêng: thân cây đổ (nhảy), dây leo (ngồi xuống), tảng đá / ổ trứng (né), vũng bùn (lội vào thì chậm lại)
+  dino: {
+    id: 'dino', name: 'Thung Lũng Khủng Long', twist: 'Nhảy qua thân cây, ngồi xuống chui dây leo, tránh vũng bùn!', mud: true,
+    sky: [0x3c9ff0, 0xa4dcf8, 0xfff0c6], fog: [0xe6f2d4, 70, 250],
+    light: { hemi: [0xfffbe6, 0x82c46a, 0.55, 2.1], sun: [0xfff0cc, 2.2, 1.9], kick: [0xffd9a0, 0.65], rim: [0xfff4dc, 0.5], env: [0x6fbff0, 0xfff1d8, 0x86c870, 0.42] },
+    skyFx: { mode: 0, sun: [0.36, 0.27, -0.89], sunCol: 0xfff0b0, glow: 1.0 },
+    lanes: ['#f6c48a', '#ffe2a2', '#c6e89c'], curb: [0x5fb54a, 0xfff1cf], arch: [0x5fbf4a, 0xffb347, 0xffd23f, 0x4fc2a6, 0x8bd450, 0xff8a5c], foot: 0xa9b07c,
+    archFoot: [0xb7ad97, 0x8fbf6a],
+    star: [0xffd23f, 0xd98a00], banner: ['#2f9e57', '#ff8a3d'], balloons: [0x8bd450, 0xffb347, 0xff8a5c, 0x5ec8e8, 0xffd23f],
+    puff: { colors: [0xfff3dc, 0xf0e2c0], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0xb8f07a],
+    physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'dino', ambient: null, journey: true,
+  },
 };
-export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf'];
+// Hành trình khủng long: vùng Hồ Cổ Dài (nhiều hồ, nhiều khủng long cổ dài, trời trong) và vùng Núi Lửa (hoàng hôn, núi lửa gần,
+// nhiều tảng đá). Dùng chung cảnh vật / vật cản với màn khủng long (base), chỉ đổi trời, ánh sáng, nền và độ dày cảnh vật (zone).
+THEMES.dinoLake = {
+  ...THEMES.dino, id: 'dinoLake', base: 'dino', zone: 1, name: 'Hồ Cổ Dài', journey: false,
+  sky: [0x3f9cf5, 0x9fe0ff, 0xe6fbff], fog: [0xdff3fb, 75, 255],
+  light: { hemi: [0xf6fbff, 0x7cc4a0, 0.55, 2.1], sun: [0xfff6e0, 2.2, 1.9], kick: [0xbfe9ff, 0.65], rim: [0xf0fbff, 0.5], env: [0x6fc4f4, 0xeaf8ff, 0x86c8a0, 0.44] },
+  skyFx: { mode: 0, sun: [-0.3, 0.3, -0.9], sunCol: 0xfff4c0, glow: 1.0 },
+  lanes: ['#f6c48a', '#ffe8b0', '#b8e6c8'],
+};
+THEMES.dinoVolcano = {
+  ...THEMES.dino, id: 'dinoVolcano', base: 'dino', zone: 2, name: 'Núi Lửa', journey: false,
+  sky: [0x4c5fd0, 0xf0a3b6, 0xffcf92], fog: [0xf2d4c4, 60, 235],
+  light: { hemi: [0xffe8d6, 0x8a7d6a, 0.62, 2.0], sun: [0xffcb94, 2.1, 1.8], kick: [0xff9a6a, 0.8], rim: [0xffc08a, 0.65], env: [0x6a6ac0, 0xffc4a4, 0x9a8a70, 0.45] },
+  skyFx: { mode: 2, sun: [0.42, 0.13, -0.9], sunCol: 0xffb27a, glow: 1.1 },
+  lanes: ['#f6b98a', '#ffd9a0', '#e3c48e'], curb: [0xff8a3d, 0xfff1cf], banner: ['#c0503a', '#ff8a3d'],
+};
+export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf', 'dino'];
 const DANCE_BPM = 112;
 
 export function canvasTex(w, h, draw, repeat = true) {
@@ -186,7 +216,46 @@ export const GROUND = {
       blotch(c, w, h, x, y, r, '120,108,176', 0.75);
     }
   },
+  // Thung Lũng Khủng Long: cỏ rừng, đốm đất nâu, hoa nhỏ và hàng dấu chân khủng long ba ngón
+  dino(c, w, h) {
+    c.fillStyle = '#7cc062'; c.fillRect(0, 0, w, h);
+    const R = rng(29);
+    for (let i = 0; i < 70; i++) blotch(c, w, h, R() * w, R() * h, 30 + R() * 70, R() < 0.5 ? '100,174,82' : '150,208,106', 0.5);
+    for (let i = 0; i < 22; i++) blotch(c, w, h, R() * w, R() * h, 16 + R() * 28, '190,156,104', 0.4);
+    for (let i = 0; i < 240; i++) blotch(c, w, h, R() * w, R() * h, 3 + R() * 6, R() < 0.5 ? '86,158,72' : '170,226,122', 0.55);
+    const fl = ['255,255,255', '255,214,120', '255,182,204'];
+    for (let i = 0; i < 24; i++) blotch(c, w, h, R() * w, R() * h, 4, fl[i % fl.length], 0.85);
+    c.fillStyle = 'rgba(80,118,58,0.42)';
+    for (let t = 0; t < 2; t++) {
+      let x = 170 + R() * (w - 340), y = 50 + R() * 40;
+      const a = (R() - 0.5) * 0.7;
+      for (let k = 0; k < 5; k++) { dinoPrint(c, x + (k % 2 ? 11 : -11) * Math.cos(a), y, -a); x += Math.sin(a) * 74; y += Math.cos(a) * 74; }
+    }
+  },
 };
+GROUND.dinoLake = GROUND.dino;
+// vùng Núi Lửa: cỏ úa vàng, đá sẫm, sỏi cam ấm, dấu chân khủng long
+GROUND.dinoVolcano = (c, w, h) => {
+  c.fillStyle = '#a3b664'; c.fillRect(0, 0, w, h);
+  const R = rng(37);
+  for (let i = 0; i < 70; i++) blotch(c, w, h, R() * w, R() * h, 30 + R() * 70, R() < 0.5 ? '140,160,88' : '186,190,110', 0.5);
+  for (let i = 0; i < 26; i++) blotch(c, w, h, R() * w, R() * h, 16 + R() * 30, R() < 0.6 ? '150,128,112' : '196,150,104', 0.45);
+  for (let i = 0; i < 220; i++) blotch(c, w, h, R() * w, R() * h, 3 + R() * 6, R() < 0.5 ? '128,150,80' : '206,206,132', 0.5);
+  for (let i = 0; i < 30; i++) blotch(c, w, h, R() * w, R() * h, 4, i % 2 ? '255,170,90' : '255,214,140', 0.8);
+  c.fillStyle = 'rgba(100,92,60,0.4)';
+  for (let t = 0; t < 2; t++) {
+    let x = 170 + R() * (w - 340), y = 50 + R() * 40;
+    const a = (R() - 0.5) * 0.7;
+    for (let k = 0; k < 5; k++) { dinoPrint(c, x + (k % 2 ? 11 : -11) * Math.cos(a), y, -a); x += Math.sin(a) * 74; y += Math.cos(a) * 74; }
+  }
+};
+// dấu chân khủng long ba ngón (vẽ trên nền)
+function dinoPrint(c, x, y, a) {
+  c.save(); c.translate(x, y); c.rotate(a);
+  c.beginPath(); c.ellipse(0, 6, 6.5, 7.5, 0, 0, 7); c.fill();
+  for (const t of [-0.55, 0, 0.55]) { c.save(); c.rotate(t); c.beginPath(); c.ellipse(0, -9, 3, 7.5, 0, 0, 7); c.fill(); c.restore(); }
+  c.restore();
+}
 
 // tô khối cho hình vẽ 2D ở xa: sáng phía trên-trái, tối dần phía dưới-phải
 function shadeDisc(c, x, y, r) {
@@ -274,6 +343,7 @@ const SPRITES = {
     c.beginPath(); c.arc(88, 146, 10, 0, 7); c.arc(168, 146, 10, 0, 7); c.fill();
   },
 };
+SPRITES.dino = SPRITES.dinoLake = SPRITES.dinoVolcano = SPRITES.rainbow; // mặt trời tròn mỉm cười
 // ---------- phông nền nhiều lớp ở xa (vẽ trên canvas, quấn quanh camera) ----------
 // đường viền nhấp nhô lặp liền mép theo chiều ngang (tổng các sóng sin có số chu kỳ nguyên)
 function ridge(seed, waves) {
@@ -297,7 +367,125 @@ function hills(c, w, h, f, base, stops, rim) {
     c.strokeStyle = rim; c.lineWidth = 4; c.stroke();
   }
 }
+// núi lửa hiền lành phía xa: sườn tím nhạt, miệng núi ửng cam, khói trắng bồng bềnh (s: cỡ)
+function volcano(c, x, h, s, hs = s) {
+  const base = h - 40, top = h - 190 * hs, bw = 250 * s, cw = 34 * s, H = base - top;
+  const g = c.createLinearGradient(0, top, 0, base);
+  g.addColorStop(0, '#a3869f'); g.addColorStop(0.45, '#b9a2b8'); g.addColorStop(1, '#d4dceb');
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(x - bw, base);
+  c.quadraticCurveTo(x - bw * 0.3, base - H * 0.3, x - cw, top);
+  c.quadraticCurveTo(x, top + 9 * s, x + cw, top);
+  c.quadraticCurveTo(x + bw * 0.3, base - H * 0.3, x + bw, base);
+  c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.2)'; // sườn sáng phía có nắng
+  c.beginPath(); c.moveTo(x + cw * 0.5, top + 3); c.quadraticCurveTo(x + bw * 0.18, base - H * 0.42, x + bw * 0.55, base);
+  c.lineTo(x + bw * 0.3, base); c.quadraticCurveTo(x + bw * 0.06, base - H * 0.45, x + cw * 0.1, top + 6); c.closePath(); c.fill();
+  const gl = c.createRadialGradient(x, top + 3, 2, x, top + 3, cw * 1.7);
+  gl.addColorStop(0, 'rgba(255,196,112,.95)'); gl.addColorStop(1, 'rgba(255,170,96,0)');
+  c.fillStyle = gl; c.fillRect(x - cw * 2, top - cw * 1.2, cw * 4, cw * 2.6);
+  c.fillStyle = 'rgba(255,255,255,.88)';
+  const k = Math.min(s, hs) * 0.9;
+  for (const [dx, dy, r] of [[0, -10, 11], [8, -24, 13], [-3, -39, 15], [10, -52, 16]]) { c.beginPath(); c.arc(x + dx * k, top + dy * k, r * k, 0, 7); c.fill(); }
+}
+// tàu lá dương xỉ / cọ: thuôn dài, mép có khía (lobes), cong rủ xuống; gốc ở gốc toạ độ, mọc theo +z
+function frondGeo(len, wid, droop, lobes, seg) {
+  const g = new THREE.SphereGeometry(1, 6, seg);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, 1);
+  g.scale(wid, wid * 0.18, len / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(0, p.getZ(i) / len);
+    const lobe = lobes ? 0.5 + 0.5 * Math.pow(Math.abs(Math.sin(t * Math.PI * lobes)), 0.6) : 1;
+    p.setX(i, p.getX(i) * lobe);
+    p.setY(i, p.getY(i) - droop * len * t * t);
+  }
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  return g;
+}
+// bó lá xoè tròn: n tàu lá, mỗi tàu nghiêng lên một góc rồi xoay đều quanh gốc
+function frondBunch(f, n, rise, y = 0) {
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const g = f.clone();
+    g.rotateX(-(rise + (i % 3) * 0.14));
+    g.rotateY((i / n) * Math.PI * 2 + (i % 2) * 0.22);
+    g.translate(0, y, 0);
+    parts.push([g, [0, 0, 0], 1]);
+  }
+  const out = merged(parts);
+  for (const [g] of parts) g.dispose();
+  return out;
+}
+// khủng long cổ dài tí hon đứng xa trên đồi (hình bóng)
+function tinyLongNeck(c, x, b, s, dir, col) {
+  c.save(); c.translate(x, b); c.scale(dir * s, s);
+  c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round';
+  c.beginPath(); c.ellipse(0, -7, 11, 6.5, 0, 0, 7); c.fill();
+  c.lineWidth = 4.2; c.beginPath(); c.moveTo(7, -9); c.quadraticCurveTo(13, -20, 12, -28); c.stroke();
+  c.beginPath(); c.ellipse(14, -29, 3.8, 2.7, 0.2, 0, 7); c.fill();
+  c.lineWidth = 3; c.beginPath(); c.moveTo(-9, -7); c.quadraticCurveTo(-18, -6, -23, -1); c.stroke();
+  c.lineWidth = 3.4; for (const lx of [-6, -2, 3, 7]) { c.beginPath(); c.moveTo(lx, -3); c.lineTo(lx, 1); c.stroke(); }
+  c.restore();
+}
 const BACKDROPS = {
+  dinoVolcano: [
+    { r: 380, y: 10, h: 120, draw(c, w, h) { // ngọn núi lửa to ngay phía trước, một ngọn nhỏ phía xa, đồi ấm màu hoàng hôn
+      volcano(c, 0.71 * w, h, 0.85, 0.8);
+      volcano(c, 0.2 * w, h, 1.7, 1.0);
+      const f = ridge(84, [[3, 16], [7, 9], [14, 4]]);
+      hills(c, w, h, f, 96, [[0, '#d9b8d0'], [0.3, '#c8a6c4'], [0.65, '#e6c0b4'], [1, '#f2d4c4']], 'rgba(255,230,210,.5)');
+    } },
+    { r: 330, y: 5, h: 100, draw(c, w, h) { // đồi đá: vài cây cọ thưa
+      const f = ridge(85, [[4, 12], [9, 6], [19, 3]]);
+      const top = (u) => h - (92 + f(u));
+      const R = rng(86);
+      c.lineCap = 'round';
+      for (let i = 0; i < 20; i++) {
+        const u = R(), x = u * w, b = top(u) + 6, th = 20 + R() * 18, lean = (R() - 0.5) * 10;
+        c.strokeStyle = '#7a6a52'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(x, b); c.quadraticCurveTo(x + lean * 0.3, b - th * 0.6, x + lean, b - th); c.stroke();
+        c.strokeStyle = ['#6f9a4a', '#7fa852'][i % 2]; c.lineWidth = 3.2;
+        for (let k = 0; k < 6; k++) {
+          const a = -Math.PI / 2 + (k - 2.5) * 0.55, tx = x + lean, ty = b - th;
+          c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(tx + Math.cos(a) * 12, ty + Math.sin(a) * 8 - 2, tx + Math.cos(a) * 18, ty + 6 + Math.abs(Math.cos(a)) * 4); c.stroke();
+        }
+      }
+      hills(c, w, h, f, 92, [[0, '#b7b07a'], [0.35, '#a39c6c'], [0.75, '#e2ccb0'], [1, '#f2d4c4']], 'rgba(255,225,200,.45)');
+      for (let i = 0; i < 50; i++) { const u = R(), x = u * w, y = top(u) + 12 + R() * 30, r = 3 + R() * 6; c.fillStyle = 'rgba(120,100,96,.55)'; c.beginPath(); c.ellipse(x, y, r * 1.5, r, 0, 0, 7); c.fill(); }
+    } },
+  ],
+  dino: [
+    { r: 380, y: 10, h: 120, draw(c, w, h) { // hai ngọn núi lửa hiền lành sau dãy núi xa
+      volcano(c, 0.2 * w, h, 1);
+      volcano(c, 0.69 * w, h, 0.78);
+      const f = ridge(81, [[3, 18], [7, 10], [14, 5], [26, 2]]);
+      hills(c, w, h, f, 104, [[0, '#dbe6ff'], [0.25, '#b6c8ee'], [0.6, '#b9d8e2'], [1, '#e6f2d4']], 'rgba(255,255,255,.45)');
+    } },
+    { r: 330, y: 5, h: 100, draw(c, w, h) { // đồi rừng: hàng cọ, đàn khủng long cổ dài tí hon
+      const f = ridge(82, [[4, 13], [9, 7], [17, 3]]);
+      const top = (u) => h - (100 + f(u));
+      const R = rng(83);
+      c.lineCap = 'round';
+      for (let i = 0; i < 46; i++) {
+        const u = R(), x = u * w, b = top(u) + 6, th = 22 + R() * 22, lean = (R() - 0.5) * 10;
+        c.strokeStyle = '#6f8f52'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(x, b); c.quadraticCurveTo(x + lean * 0.3, b - th * 0.6, x + lean, b - th); c.stroke();
+        c.strokeStyle = ['#4f9f4a', '#5fb24f', '#3f8f48'][i % 3]; c.lineWidth = 3.2;
+        for (let k = 0; k < 6; k++) {
+          const a = -Math.PI / 2 + (k - 2.5) * 0.55, tx = x + lean, ty = b - th;
+          c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(tx + Math.cos(a) * 12, ty + Math.sin(a) * 8 - 2, tx + Math.cos(a) * 18, ty + 6 + Math.abs(Math.cos(a)) * 4); c.stroke();
+        }
+      }
+      hills(c, w, h, f, 100, [[0, '#93d27c'], [0.3, '#7dc66e'], [0.75, '#cbe9be'], [1, '#e6f2d4']], 'rgba(255,255,255,.4)');
+      for (const u0 of [0.12, 0.46, 0.83]) for (let k = 0; k < 3; k++) {
+        const u = u0 + k * 0.013;
+        tinyLongNeck(c, u * w, top(u) + 15 + k * 2, k === 1 ? 1 : 0.72, k % 2 ? 1 : -1, '#64a98f');
+      }
+    } },
+  ],
   golf: [
     { r: 380, y: 10, h: 120, draw(c, w, h) { // dãy núi xanh lam phía xa
       const f = ridge(71, [[3, 22], [6, 12], [13, 6], [23, 3]]);
@@ -456,8 +644,9 @@ const BACKDROPS = {
   ],
 };
 
+BACKDROPS.dinoLake = BACKDROPS.dino;
 // [rộng, cao, lệch x, lệch y, lệch z so với camera, biên độ nhấp nhô]
-const SPRITE_POS = { rainbow: [70, 70, -120, 95, -380, 0], ocean: [84, 84, -150, 34, -330, 5], space: [78, 78, 130, 105, -380, 0], zombie: [74, 74, 125, 100, -380, 0] };
+const SPRITE_POS = { rainbow: [70, 70, -120, 95, -380, 0], ocean: [84, 84, -150, 34, -330, 5], space: [78, 78, 130, 105, -380, 0], zombie: [74, 74, 125, 100, -380, 0], dino: [70, 70, 152, 114, -380, 0], dinoLake: [70, 70, -126, 128, -380, 0], dinoVolcano: [86, 86, 176, 56, -380, 0] };
 
 const SKY_VS = 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const SKY_FS = `
@@ -603,7 +792,7 @@ export class World {
     this.trackX = tracks === 2 ? [-(TRACK_W / 2 + 0.3), TRACK_W / 2 + 0.3] : [0];
     this.halfW = tracks === 2 ? TRACK_W + 0.3 : TRACK_W / 2;
     this.sideOff = this.halfW - TRACK_W / 2;
-    this.R = rng(20261214 + THEME_IDS.indexOf(theme.id) * 977);
+    this.R = rng(20261214 + THEME_IDS.indexOf(theme.base || theme.id) * 977 + (theme.zone || 0) * 131);
     this.pools = []; this.arches = []; this.floaters = []; this.anim = []; this.sprites = []; this.archGeos = {}; this.banners = {};
     this.glowItems = [];
     this.backdrops = [];
@@ -643,7 +832,7 @@ export class World {
       this._track();
       this._sprite();
     }
-    this['_scenery_' + theme.id]();
+    this['_scenery_' + (theme.base || theme.id)]();
     if (!theme.stage && !theme.flat) this._arches();
     this._backdrop(BACKDROPS[theme.id] || []);
     // bóng đổ: mọi vật đặc đều đổ và nhận bóng, trừ trời và vật ở rất xa
@@ -1714,6 +1903,188 @@ export class World {
   _scenery_fish() { buildPond(this, { canvasTex, GROUND, causticsTexture }); }
 
   // Đồi Golf: chỉ có mây trên trời; sân của từng hố do golfview.js dựng
+  // ---------------- Thung Lũng Khủng Long: rừng dương xỉ, hồ nước, núi lửa xa; bạn khủng long chạy cùng bé ----------------
+  _scenery_dino() {
+    const high = hi(), D = high ? 3 : 2;
+    const L = (...a) => this._layout(...a);
+    const R = this.R, so = this.sideOff;
+    const leafy = (o) => soft(W, { vc: true, rough: 0.8, ...(o || {}) });
+    // vùng (hành trình): 0 Rừng Dương Xỉ · 1 Hồ Cổ Dài (nhiều hồ, nhiều khủng long cổ dài) · 2 Núi Lửa (ít hồ, nhiều đá, ít cây)
+    const zone = this.theme.zone || 0;
+    const Z = (a, b, c) => (zone === 0 ? a : zone === 1 ? b : c);
+    // hồ nước hai bên xen kẽ (cây cối không mọc trong hồ)
+    const lakes = Z([[-1, -36, 9, 20], [1, -122, 10, 24], [-1, -206, 9, 19]], [[-1, -30, 12, 26], [1, -95, 13, 28], [-1, -165, 11, 24], [1, -228, 12, 22]], [[1, -120, 7, 14]])
+      .map(([sd, z, rx, rz]) => ({ sd, x: sd * (so + 19 + rx), z, rx, rz }));
+    // chỗ đứng của khủng long cổ dài (cạnh hồ) — cũng không cho cây cối mọc đè lên
+    const necks = lakes.slice(0, Z(high ? 3 : 2, high ? 4 : 3, 1)).map((k) => ({ sd: k.sd, x: k.sd * (so + 16), z: k.z + k.rz * 0.35, rx: 4.5, rz: 5.5 }));
+    const zones = [...lakes, ...necks];
+    const wrapDz = (dz) => { dz %= SPAN; if (dz > SPAN / 2) dz -= SPAN; else if (dz < -SPAN / 2) dz += SPAN; return dz; };
+    const inLake = (it, pad) => zones.some((k) => ((it.x - k.x) / (k.rx + pad)) ** 2 + (wrapDz(it.z - k.z) / (k.rz + pad)) ** 2 < 1);
+    const dry = (items, pad = 2) => items.filter((it) => !inLake(it, pad));
+    const lk = lakes.map((k) => ({ x: k.x, z: k.z, s: 1, r: 0, k }));
+    const disc = () => new THREE.CircleGeometry(1, high ? 48 : 28).rotateX(-Math.PI / 2);
+    this._pool(disc(), matte(0xe9d6a2, { rimK: 0 }), lk, (it) => ({ y: -0.025, s: [it.k.rx + 2.4, 1, it.k.rz + 2.8] }), { cast: false });
+    const waterTex = this.own(canvasTex(256, 256, (c, w, h) => {
+      const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
+      g.addColorStop(0, '#3fb0d8'); g.addColorStop(0.72, '#5ccae6'); g.addColorStop(1, '#96e2ee');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const Rw = rng(31);
+      c.strokeStyle = 'rgba(255,255,255,.38)'; c.lineWidth = 3; c.lineCap = 'round';
+      for (let i = 0; i < 26; i++) { const x = 40 + Rw() * 176, y = 40 + Rw() * 176, r = 6 + Rw() * 12; c.beginPath(); c.ellipse(x, y, r * 1.6, r * 0.5, 0, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    }, false));
+    this._pool(disc(), this.own(makeSoft(W, { map: waterTex, rough: 0.1, rimK: 0, emissive: 0x2a8fb0, emissiveIntensity: 0.15 })), lk, (it) => ({ y: 0.012, s: [it.k.rx, 1, it.k.rz] }), { cast: false });
+    // lá súng, hoa sen hồng, cỏ nến ven hồ
+    const pads = [], reeds = [];
+    for (const k of lakes) {
+      for (let i = 0; i < (high ? 9 : 5); i++) { const a = R() * 6.283, d = 0.25 + R() * 0.55; pads.push({ x: k.x + Math.cos(a) * k.rx * d, z: k.z + Math.sin(a) * k.rz * d, s: 0.6 + R() * 0.6, r: R() * 6.283, c: R() < 0.3 ? 0x86d460 : 0x5fbf4a }); }
+      for (let i = 0; i < (high ? 18 : 8); i++) { const a = R() * 6.283, d = 1.03 + R() * 0.12; reeds.push({ x: k.x + Math.cos(a) * k.rx * d, z: k.z + Math.sin(a) * k.rz * d, s: 0.75 + R() * 0.5, r: R() * 6.283 }); }
+    }
+    this._pool(new THREE.CircleGeometry(1, 16, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2), soft(W, { rough: 0.5 }), pads, (it) => ({ y: 0.03, s: [it.s, 1, it.s], c: it.c }), { cast: false });
+    const pb = ball(high ? 1 : 0);
+    const lotus = merged([...Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [pb, [Math.cos(a) * 0.12, 0.1, Math.sin(a) * 0.12], [0.07, 0.06, 0.15], [0, Math.PI / 2 - a, 0]]; })]);
+    this._pool(lotus, soft(0xff9ec4, { rough: 0.5 }), pads.filter((_, i) => i % 3 === 0), (it) => ({ y: 0.02, s: [it.s, it.s, it.s] }), { cast: false });
+    this._pool(merged([[pb, [0, 0.16, 0], [0.06, 0.05, 0.06]]]), gloss(0xffd23f), pads.filter((_, i) => i % 3 === 0), (it) => ({ y: 0.02, s: [it.s, it.s, it.s] }), { cast: false });
+    pb.dispose();
+    const stem = new THREE.CylinderGeometry(0.025, 0.032, 1.6, 5); stem.translate(0, 0.8, 0);
+    this._pool(stem, soft(0x6fae4a, { sway: 0.4 }), reeds, (it) => ({ y: 0, s: [it.s, it.s, it.s] }), { cast: false });
+    const cat = new THREE.CapsuleGeometry(0.065, 0.26, 2, 6); cat.translate(0, 1.56, 0);
+    this._pool(cat, soft(0x9a6a44, { sway: 0.4, rough: 0.8 }), reeds.filter((_, i) => i % 2 === 0), (it) => ({ y: 0, s: [it.s, it.s, it.s] }), { cast: false });
+    // cây rừng tán to
+    const trees = dry(L(Z(high ? 40 : 24, high ? 32 : 20, high ? 16 : 10), 11, 34, 0.9, 1.6, zone === 2 ? [0x6fa84a, 0x5f9a48, 0x88b85a] : [0x4fae5a, 0x3f9f63, 0x63c068, 0x7acb63, 0x56b46e]), 3);
+    this._pool(shade(new THREE.CylinderGeometry(0.2, 0.36, 3.8, 10, 3), 0.65), matte(W, { vc: true }), trees, (it) => ({ y: 1.9 * it.s, s: [it.s, it.s, it.s], c: 0x9a6a44 }));
+    this._pool(shade(lumpy(43, D, 0.16), 0.58, 1, 0.85), leafy(), trees, (it) => ({ y: 4.3 * it.s, s: [1.9 * it.s, 1.35 * it.s, 1.9 * it.s], c: it.c }));
+    this._pool(shade(lumpy(44, D, 0.16), 0.64, 1, 0.85), leafy(), trees, (it) => ({ y: 5.3 * it.s, dx: 0.4 * it.s, s: [1.2 * it.s, 0.95 * it.s, 1.2 * it.s], c: it.c }));
+    this._pool(shade(lumpy(45, D - 1, 0.16), 0.6, 1, 0.85), leafy(), trees, (it) => ({ y: 3.7 * it.s, dx: -0.9 * it.s, dz: 0.4 * it.s, s: [1.05 * it.s, 0.85 * it.s, 1.05 * it.s], c: it.c }));
+    // cây cọ thân vảy, tàu lá rủ (hơi nghiêng)
+    const palms = dry(L(Z(high ? 30 : 16, high ? 26 : 14, high ? 22 : 12), 10.5, 26, 0.85, 1.4), 2);
+    {
+      const pf = frondGeo(2.4, 0.5, 0.62, 10, high ? 12 : 8);
+      const crown = frondBunch(pf, high ? 9 : 7, 0.4, 4.15);
+      pf.dispose();
+      const parts = [[new THREE.CylinderGeometry(0.17, 0.3, 4.2, high ? 10 : 7, high ? 4 : 1), [0, 2.1, 0], 1]];
+      const rings = high ? 7 : 4;
+      for (let i = 0; i < rings; i++) parts.push([new THREE.TorusGeometry(0.29 - i * (0.12 / rings), 0.055, high ? 5 : 4, high ? 12 : 8), [0, 0.35 + i * (3.85 / rings), 0], 1, [Math.PI / 2, 0, 0]]);
+      const trunk = merged(parts);
+      for (const [g] of parts) g.dispose();
+      this._pool(shade(trunk, 0.66, 1.02), matte(W, { vc: true }), palms, (it) => ({ y: 0, s: [it.s, it.s, it.s], c: 0xc29468, e: [0.06 * Math.sin(it.r * 3), 0.07 * Math.cos(it.r * 2)] }));
+      this._pool(shade(crown, 0.58, 1.06), leafy({ sway: 0.18 }), palms, (it) => ({ y: 0, s: [it.s, it.s, it.s], c: [0x4fae4a, 0x62c052, 0x3f9f48][Math.floor(it.r) % 3], e: [0.06 * Math.sin(it.r * 3), 0.07 * Math.cos(it.r * 2)] }));
+    }
+    // dương xỉ xoè tròn ven đường (lay trong gió)
+    {
+      const ff = frondGeo(1.0, 0.15, 0.45, 6, high ? 10 : 7);
+      const fern = frondBunch(ff, high ? 7 : 5, 0.55);
+      ff.dispose();
+      const ferns = dry(L(Z(high ? 100 : 46, high ? 92 : 42, high ? 56 : 26), 5.0, 18, 0.75, 1.35, zone === 2 ? [0x8fb85a, 0x7fae4a, 0xa6c46a] : [0x5fbf4a, 0x4fae5a, 0x7ccf5e, 0x6ac25a]), 0.5);
+      this._pool(shade(fern, 0.55, 1.05), leafy({ sway: 0.35 }), ferns, (it) => ({ y: 0, s: [it.s, it.s, it.s], c: it.c }), { cast: high });
+    }
+    // hoa nhỏ nhiều màu
+    const flowers = dry(L(high ? 56 : 24, 4.4, 14, 0.8, 1.3, zone === 2 ? [0xff9f43, 0xffd84d, 0xff7a5c] : [0xff7eb6, 0xffd84d, 0xffffff, 0xff9f43]), 0.5);
+    const fs = new THREE.CylinderGeometry(0.022, 0.028, 0.42, 5, 2); fs.translate(0, 0.21, 0);
+    this._pool(fs, soft(0x4caf50, { sway: 0.3 }), flowers, (it) => ({ y: 0, s: [it.s, it.s, it.s] }), { cast: false });
+    const pet = ball(high ? 1 : 0);
+    const petals = merged(Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2; return [pet, [Math.cos(a) * 0.105, 0.45, Math.sin(a) * 0.105], [0.085, 0.04, 0.085]]; }));
+    this._pool(petals, soft(W, { sway: 0.3, rough: 0.7 }), flowers, (it) => ({ y: 0, s: [it.s, it.s, it.s], c: it.c }));
+    this._pool(merged([[pet, [0, 0.47, 0], [0.06, 0.05, 0.06]]]), gloss(0xffc93d, { sway: 0.3 }), flowers, (it) => ({ y: 0, s: [it.s, it.s, it.s] }), { cast: false });
+    pet.dispose();
+    if (high) { // búi cỏ
+      const blade = new THREE.ConeGeometry(0.035, 0.36, 4, 2); blade.translate(0, 0.18, 0);
+      const tuft = merged([[blade, [0, 0, 0], 1], [blade, [0.07, 0, 0.02], 0.8, [0, 0, -0.3]], [blade, [-0.07, 0, -0.02], 0.85, [0, 0, 0.3]], [blade, [0.01, 0, 0.07], 0.7, [0.3, 0, 0]], [blade, [-0.02, 0, -0.07], 0.75, [-0.3, 0, 0]]]);
+      blade.dispose();
+      this._pool(shade(tuft, 0.62), soft(W, { vc: true, sway: 0.45, rough: 0.85 }), dry(L(130, 4.25, 16, 0.8, 1.5, [0x63c95a, 0x7ed868, 0x54bb58]), 0.5), (it) => ({ y: 0, s: [it.s, it.s, it.s], c: it.c }), { cast: false });
+    }
+    // tảng đá phủ rêu
+    const rocks = dry(L(Z(high ? 26 : 14, high ? 18 : 10, high ? 44 : 24), 12, 30, 0.6, 1.6, zone === 2 ? [0x9a8c84, 0x8a7e78, 0xa89a8a] : [0xb9ae98, 0xa59d8b, 0xc6ba9f]), 1.5);
+    this._pool(shade(lumpy(46, D - 1, 0.2), 0.6, 1.05), matte(W, { vc: true, rimK: 1 }), rocks, (it) => ({ y: 0.35 * it.s, s: [it.s * 1.1, it.s * 0.75, it.s], c: it.c }));
+    this._pool(shade(lumpy(47, D - 1, 0.18), 0.75), leafy(), rocks.filter((_, i) => i % (zone === 2 ? 3 : 2) === 0), (it) => ({ y: 0.66 * it.s, s: [it.s * 0.85, it.s * 0.3, it.s * 0.8], c: zone === 2 ? 0xa6c46a : 0x8cc65e }));
+    if (zone === 2) { // đá ấm phát sáng cam (hiền, không nóng) rải quanh chân đá
+      const warm = dry(L(high ? 14 : 7, 9, 22, 0.14, 0.26, [0xff8a3d, 0xffb347]), 1);
+      this._pool(shade(lumpy(49, 1, 0.2), 0.8, 1.05), glow(0xff9a4a, 0.7, { vc: true }), warm, (it) => ({ y: 0.12 * it.s, s: [it.s, it.s * 0.7, it.s], c: it.c }), { cast: false });
+    }
+    // ổ trứng khủng long chấm bi (trang trí bên đường)
+    const nests = dry(L(high ? 8 : 4, 11.2, 15.5, 0.85, 1.1), 1);
+    const twig = new THREE.TorusGeometry(0.55, 0.2, 8, 20); twig.rotateX(Math.PI / 2);
+    this._pool(shade(twig, 0.7, 1.05), matte(W, { vc: true }), nests, (it) => ({ y: 0.16 * it.s, s: [it.s, it.s, it.s], c: 0xa8794a }));
+    const eb = ball(high ? 2 : 1);
+    const EGG = [[[-0.22, 0.42, 0.05], [0.24, 0.32, 0.24]], [[0.2, 0.4, -0.08], [0.22, 0.3, 0.22]], [[0.02, 0.4, 0.26], [0.21, 0.29, 0.21]]];
+    this._pool(merged(EGG.map(([c, r]) => [eb, c, r])), gloss(W), nests, (it) => ({ y: 0, s: [it.s, it.s, it.s], c: [0xfff1d6, 0xdff2ff, 0xffe2ee, 0xeaffd8][Math.floor(it.r * 10) % 4] }));
+    const dots = [];
+    for (const [c, r] of EGG) for (const [ph, th] of [[0.6, 0.4], [1.1, 1.9], [0.9, 3.6], [1.4, 5.1]]) dots.push([eb, [c[0] + r[0] * Math.sin(ph) * Math.cos(th), c[1] + r[1] * Math.cos(ph), c[2] + r[2] * Math.sin(ph) * Math.sin(th)], 0.045]);
+    this._pool(merged(dots), soft(W, { rough: 0.5 }), nests, (it) => ({ y: 0, s: [it.s, it.s, it.s], c: [0xff9f6e, 0x6fb8e8, 0xff8ab8, 0x7fcf5a][Math.floor(it.r * 10) % 4] }), { cast: false });
+    eb.dispose();
+    // đồi xa tròn xanh rì
+    const hills = dry(L(24, 30, 90, 10, 24, [0x86d070, 0x72c46a, 0x98dc80]), 6);
+    this._pool(shade(new THREE.SphereGeometry(1, high ? 36 : 24, high ? 18 : 12), 0.6, 1.08, 0.55), matte(W, { vc: true }), hills, (it) => ({ y: -0.35 * it.s, s: [it.s * 1.4, it.s * 0.65, it.s], c: it.c }), { cast: false });
+    // mây bồng bềnh
+    const cmat = this.own(makeSoft(W, { vc: true, emissive: 0xfff6ec, emissiveIntensity: 0.42, fog: false, rimK: 0.4, rough: 1, flatWorld: true }));
+    const puff = this.own(shade(lumpy(28, 2, 0.1), 0.72, 1, 0.7));
+    const C = rng(98);
+    for (let i = 0; i < 12; i++) {
+      const c = new THREE.Group();
+      const n = 3 + Math.floor(C() * 3);
+      for (let k = 0; k < n; k++) {
+        const m = new THREE.Mesh(puff, cmat);
+        m.position.set((k - n / 2) * 5.6 + C() * 2.5, C() * 2.4, C() * 2.5);
+        m.scale.setScalar(4.2 + C() * 3.4);
+        m.scale.y *= 0.72;
+        m.rotation.y = C() * 6;
+        c.add(m);
+      }
+      const a = (i / 12) * Math.PI * 2 + C() * 0.3;
+      c.position.set(Math.sin(a) * (180 + C() * 80), 48 + C() * 35, -Math.cos(a) * (180 + C() * 80));
+      c.userData.speed = 0.5 + C() * 0.7;
+      this.decor.add(c);
+    }
+    this.anim.push((dt) => { for (const c of this.decor.children) { c.position.x += (c.userData.speed || 0) * dt; if (c.position.x > 320) c.position.x = -320; } });
+    // khủng long cổ dài đứng bên hồ: vươn cổ ăn lá trên cây cao rồi cúi xuống gặm dương xỉ
+    necks.forEach((k, i) => {
+      const d = makeLongNeck(LONGNECK_LOOKS[i % LONGNECK_LOOKS.length]);
+      d.root.rotation.y = -k.sd * (Math.PI / 2 - 0.45); // quay mặt ra phía đường, hơi hướng về phía các bé
+      this.root.add(d.root);
+      this.floaters.push({ g: d.root, x: k.x, y: 0, base: k.z, ph: i * 2.1, bob: 0, sway: 0, spin: 0 });
+      this.anim.push((dt, time) => animateLongNeck(d, time));
+    });
+    // thằn lằn bay lượn qua lại trên đường
+    for (let i = 0; i < (high ? 4 : 2); i++) {
+      const p = makePterosaur(PTERO_LOOKS[i % PTERO_LOOKS.length]);
+      this.root.add(p.root);
+      const f = { g: p.root, x: 0, y: 9 + R() * 5, base: -30 - i * 62 - R() * 20, ph: R() * 6, bob: 0.6, sway: 0.12, spin: 0 };
+      this.floaters.push(f);
+      const amp = 10 + so + R() * 10, sp = 0.09 + R() * 0.05;
+      let yaw = 0;
+      this.anim.push((dt, time) => {
+        const a = time * sp + f.ph;
+        f.x = Math.sin(a) * amp;
+        let dy = Math.atan2(Math.cos(a), -0.35) - yaw; // quay vòng theo đường ngắn nhất
+        dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+        yaw += dy * (1 - Math.exp(-2 * dt));
+        p.root.rotation.y = yaw;
+        animatePterosaur(p, time);
+      });
+    }
+    // đàn khủng long con chạy cùng bé hai bên đường (bé đứng yên thì đứng chờ, nhún nhảy)
+    const herd = [];
+    for (let i = 0; i < (high ? 5 : 3); i++) {
+      const b = makeBabyDino(BABY_LOOKS[i % BABY_LOOKS.length]);
+      const sd = i % 2 === 0 ? -1 : 1, k = Math.floor(i / 2);
+      Object.assign(b, { side: sd, x: sd * (this.halfW + 4.2 + k * 0.95), lead: 3.6 + k * 2.7 + (sd > 0 ? 1.4 : 0), ph: i * 1.7 });
+      b.root.rotation.y = Math.PI;
+      b.root.scale.setScalar(0.95 + (i % 3) * 0.08);
+      this.root.add(b.root);
+      herd.push(b);
+    }
+    let lastF = null, v = 0;
+    this.anim.push((dt, time, focusZ) => {
+      const step = lastF == null ? 0 : lastF - focusZ;
+      if (dt > 0 && Math.abs(step) < 3) v = damp(v, clamp(step / dt, 0, 18), 3, dt); // camera nhảy chỗ (đổi cảnh) thì bỏ qua
+      lastF = focusZ;
+      const run = clamp((v - 0.8) / 7, 0, 1);
+      for (const b of herd) {
+        b.root.position.set(b.x, 0, focusZ - 6.6 - b.lead - 2.2 * Math.sin(time * 0.23 + b.ph) * run);
+        animateBaby(b, dt, time, run, v, b.side);
+      }
+    });
+  }
+
   _scenery_golf() {
     const cmat = this.own(makeSoft(W, { vc: true, emissive: 0xfff6f0, emissiveIntensity: 0.42, fog: false, rimK: 0.4, rough: 1, flatWorld: true }));
     const puff = this.own(shade(lumpy(27, 2, 0.1), 0.72, 1, 0.7));
@@ -1759,7 +2130,7 @@ export class World {
     t.arch.forEach((c, i) => g.add(new THREE.Mesh(geos.rings[i], t.id === 'space' ? glow(c, 0.5) : gloss(c, { rough: 0.3 }))));
     for (const s of [-1, 1]) {
       for (const [dx, dy, r] of [[0, 0.3, 1.0], [0.8, 0.1, 0.75], [-0.8, 0.1, 0.75], [0.3, 0.9, 0.7]]) {
-        const col = t.id === 'rainbow' ? W : (dx > 0 ? t.foot : t.arch[Math.abs(Math.round(dx * 2 + dy * 3)) % t.arch.length]);
+        const col = t.id === 'rainbow' ? W : t.archFoot ? t.archFoot[dy > 0.5 ? 1 : 0] : (dx > 0 ? t.foot : t.arch[Math.abs(Math.round(dx * 2 + dy * 3)) % t.arch.length]);
         const mat = t.id === 'space' ? soft(col, { vc: true, flat: true, rough: 0.18, emissive: col, emissiveIntensity: 0.4 })
           : soft(col, { vc: true, rough: t.id === 'rainbow' ? 0.9 : 0.5, ...(t.id === 'rainbow' ? { emissive: 0xfff2f6, emissiveIntensity: 0.25 } : {}) });
         const m = new THREE.Mesh(geos.foot, mat);
