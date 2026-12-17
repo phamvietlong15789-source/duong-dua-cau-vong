@@ -22,12 +22,15 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 // địa hình: lên dốc thì cùng sức chạy sẽ chậm hơn, xuống dốc nhanh hơn, ngồi xuống khi xuống dốc thì trượt nhanh hơn nữa
 const UPHILL = 0.24, DOWNHILL = 0.16, DOWNSLIDE = 0.2;
 // Đua 2 bé: một bé đứng yên lâu (hoặc ra khỏi khung hình) trong lúc bạn còn chạy thì bé đó "nghỉ": một đám mây chở
-// nhân vật bay theo ngay sau lưng bạn (không va vật cản, không nhặt sao, không bao giờ vượt bạn), bạn chạy hết sức không phải
-// chờ. Bé chạy tại chỗ lại (hoặc bật nhảy) là mây hạ xuống, bé chạy tiếp ngay sau bạn.
+// nhân vật bay theo sau bạn (không va vật cản, không nhặt sao), bạn chạy hết sức không phải chờ. Bản 2.4: mây không còn lao
+// lên đuổi bạn — ở gần thì bay chậm hơn bạn một chút nên bé nghỉ tụt dần ra sau; tụt tới chừng far mét thì bay bằng bạn để
+// camera vẫn thấy cả hai bé; không bao giờ vượt bạn. Bé chạy tại chỗ lại (hoặc bật nhảy) là mây hạ xuống.
 // run: sức chạy dưới mức này là đứng yên · after: đứng yên bao lâu thì nghỉ · away: ra khỏi khung hình bao lâu thì nghỉ ·
-// back / backT: chạy lại mạnh cỡ nào, bao lâu thì vào lại · behind: mây bay sau bạn bao nhiêu mét · y: mây cao bao nhiêu
-// (hop: gặp hộp quà / cổng chắn ở làn mình thì mây bay vọt lên cao chừng này để vượt qua, không đi xuyên)
-export const REST = { run: 0.12, after: 2.5, away: 1.0, back: 0.3, backT: 0.4, behind: 4, y: 0.9, hop: 2.35 };
+// back / backT: chạy lại mạnh cỡ nào, bao lâu thì vào lại · slow: ở gần bạn thì mây bay bằng bao nhiêu phần tốc độ của bạn ·
+// far: mây giữ cách sau bạn chừng này mét · keep: ở xa hơn far thì mây bay nhỉnh hơn bạn tối đa chừng này phần (rất ít, mắt
+// thường không thấy) để từ từ về lại chừng far mét · home: bạn về đích rồi thì mây đưa bé về đích ít nhất chừng này m/giây ·
+// y: mây cao bao nhiêu (hop: gặp hộp quà / cổng chắn ở làn mình thì mây bay vọt lên cao chừng này để vượt qua, không đi xuyên)
+export const REST = { run: 0.12, after: 2.5, away: 1.0, back: 0.3, backT: 0.4, slow: 0.85, far: 10, keep: 0.08, home: 6, y: 0.9, hop: 2.35 };
 // Thung Lũng Khủng Long: lội vào vũng bùn thì chạy chậm lại (không ngã); nhảy qua hoặc chạy sang làn khác để tránh.
 // slow: tốc độ còn lại bao nhiêu · linger: ra khỏi bùn rồi còn chậm thêm bao lâu · full / lane: dài bao nhiêu mét
 export const MUD = { slow: 0.55, linger: 0.3, full: 3.2, lane: 7 };
@@ -458,10 +461,17 @@ export class Race {
     }
     if (!P.resting) return false;
     if (this.started && !P.finished) P.restSum += dt;
-    // mây bay tới chỗ ngay sau lưng bạn và giữ đúng tốc độ của bạn; không bao giờ vượt bạn (đang ở trước thì đứng chờ bạn vượt qua)
-    const slot = O.d - REST.behind;
-    P.speed = damp(P.speed, clamp(O.speed + (slot - P.d) * 1.2, 0, MAX_SPEED + BOOST_ADD + 6), 3, dt);
-    if (P.d + P.speed * dt > O.d - 1.5) P.speed = Math.max(0, (O.d - 1.5 - P.d) / Math.max(dt, 1e-3));
+    // mây không lao lên đuổi bạn: ở gần thì bay bằng REST.slow tốc độ của bạn nên tụt dần ra sau; tụt tới REST.far mét thì bay
+    // bằng bạn; xa hơn thì bay nhỉnh hơn bạn rất ít (tối đa REST.keep) để từ từ về lại REST.far mét. Đang ở trước / ngang bạn thì
+    // đứng chờ bạn vượt qua. Bạn về đích rồi mà bé còn trên đường thì mây đưa bé về đích (ít nhất REST.home m/giây), về sau bạn.
+    const gap = O.d - P.d;
+    const home = O.finished && !P.finished;
+    const k = REST.slow + (1 - REST.slow) * smooth(REST.far - 2, REST.far, gap) + REST.keep * smooth(REST.far, REST.far + 4, gap);
+    let want = gap < 1.5 ? 0 : O.speed * k;
+    if (home) want = Math.max(want, REST.home);
+    P.speed = damp(P.speed, Math.min(want, MAX_SPEED + BOOST_ADD), want < P.speed ? 6 : 3.5, dt); // bạn chậm lại thì mây chậm theo ngay
+    const lim = home ? Math.max(O.d - 1.5, this.length + 1) : O.d - 1.5; // không vượt bạn (về đích thì cho qua vạch)
+    if (P.d + P.speed * dt > lim) P.speed = Math.max(0, (lim - P.d) / Math.max(dt, 1e-3));
     if (this.started && !this.practice) P.d += P.speed * dt;
     const nx = damp(P.x, LANES[P.lane + 1], 11, dt);
     P.laneV = (nx - P.x) / Math.max(dt, 1e-3);
