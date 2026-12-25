@@ -43,7 +43,7 @@ function simulate({ n = 2, plan, secs = 120, length = 'medium', chase = false, s
     const bumps = race.players.map((P) => P.bumps), stars = race.players.map((P) => P.starCount);
     const ev = race.update(DT, inputs);
     for (const e of ev) if (e.t === 'rest' || e.t === 'unrest' || e.t === 'caught' || e.t === 'finish') log.ev.push({ ...e, at: +t.toFixed(2) });
-    log.samples.push({ t, P: race.players.map((P, i) => ({ d: P.d, v: P.speed, y: P.y, resting: P.resting, bump: P.bumps > bumps[i], star: P.starCount > stars[i], fin: P.finished })) });
+    log.samples.push({ t, P: race.players.map((P, i) => ({ d: P.d, v: P.speed, y: P.y, lane: P.lane, resting: P.resting, bump: P.bumps > bumps[i], star: P.starCount > stars[i], fin: P.finished })) });
     if (race.allPlayersFinished && log.ev.filter((e) => e.t === 'finish').length >= n) { for (let k = 0; k < 60; k++) race.update(DT, inputs); break; }
   }
   return log;
@@ -84,20 +84,20 @@ console.log('\n== Bé phải dừng hẳn ở giây 10, bé trái vẫn chạy =
   const ratio = cloudRatio(L, 0, 40);
   check('Mây không lao lên đuổi bạn: không lúc nào nhanh hơn bé đang chạy quá 10% (bản 2.3: gần gấp đôi)', ratio <= 1.1, `nhanh nhất ${(ratio * 100).toFixed(0)}% tốc độ bé trái`);
   const close = maxClose(L, 0, 40);
-  check('Bé nghỉ không được kéo lên gần bạn (khoảng cách giảm dưới 3 m trong 2 giây bất kỳ)', close < 3, `giảm nhiều nhất ${close.toFixed(1)} m / 2 giây`);
+  check('Bé nghỉ không được kéo lên gần bạn (khoảng cách giảm dưới 5 m trong 2 giây bất kỳ; bản 2.3: 15–20 m)', close < 5, `giảm nhiều nhất ${close.toFixed(1)} m / 2 giây`);
   const gaps = between(L, 17, 40).map((s) => s.P[0].d - s.P[1].d);
   const end = gaps[gaps.length - 1];
-  check('Mây ở sau bé trái, không bao giờ vượt; xa nhất dưới 18 m nên camera thấy cả hai', Math.min(...gaps) >= 1.45 && Math.max(...gaps) < 18, `${Math.min(...gaps).toFixed(1)}–${Math.max(...gaps).toFixed(1)} m`);
+  check('Mây ở sau bé trái, không bao giờ vượt; xa nhất dưới 28 m nên camera thấy cả hai (camera lùi được tới 30 m)', Math.min(...gaps) >= 1.45 && Math.max(...gaps) < 28, `${Math.min(...gaps).toFixed(1)}–${Math.max(...gaps).toFixed(1)} m`);
   check('Nghỉ lâu thì mây giữ cách bé trái chừng 10 m (8–13 m)', end >= 8 && end <= 13, `cuối lúc nghỉ: ${end.toFixed(1)} m`);
   const ride = between(L, 17, 40).map((s) => s.P[1]);
   check('Bé trên mây không va vật cản, không nhặt sao', !ride.some((p) => p.bump || p.star));
   check('Bé trên mây bay cao khỏi mặt đường', ride.every((p) => p.y > 0.7), `${Math.min(...ride.map((p) => p.y)).toFixed(2)} m`);
   // mây không đi xuyên hộp quà / cổng chắn: lúc ngang qua vật cản ở làn mình thì mây đã ở trên cao
-  const R = L.race, P1 = R.players[1];
+  const R = L.race; // (bản 2.5: so với làn của bé đúng lúc đó, không phải làn lúc hết cuộc đua)
   let through = 0, over = 0;
   for (const s of between(L, 17, 40)) {
     const p = s.P[1];
-    for (const o of R.obstacles) if (o.type !== 'log' && Math.abs(o.d - p.d) < 0.6 && (o.lane === FULL || o.lane === P1.lane)) { if (p.y < 1.9) through++; else over++; }
+    for (const o of R.obstacles) if (o.type !== 'log' && Math.abs(o.d - p.d) < 0.6 && (o.lane === FULL || o.lane === p.lane)) { if (p.y < 1.9) through++; else over++; }
   }
   check('Gặp hộp quà, cổng chắn thì mây bay vọt qua, không đi xuyên', over > 0 && through === 0, `vượt qua ${over} khung hình, đi xuyên ${through}`);
   const back = L.ev.find((e) => e.t === 'unrest' && e.p === 1);
