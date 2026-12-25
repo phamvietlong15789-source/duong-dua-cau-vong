@@ -1,5 +1,6 @@
 // Trang điều khiển trên điện thoại: camera -> nhận diện động tác (1 hoặc 2 bé) -> gửi lệnh sang TV
 import { MotionTracker, TRACKED, BONES, assignPoses } from './motion/tracker.js';
+import { PresenceHold, duoHint } from './motion/duo.js';
 import { ArmGestures } from './motion/arms.js';
 import { GolfSwing } from './motion/swing.js';
 import { PoseDetector, drawSkeleton, cameraErrorText } from './motion/pose.js';
@@ -28,6 +29,8 @@ let players = 1;
 const arms = [new ArmGestures(), new ArmGestures()]; // động tác tay cho màn câu cá
 const swings = [new GolfSwing(), new GolfSwing()]; // cú vung cho màn golf
 let states = [trackers[0].state(), trackers[1].state()];
+const hold = new PresenceHold(); // chơi 2 bé: mất dấu một bé chớp nhoáng (dưới nửa giây) thì vẫn coi bé còn đó
+let pts = [null, null]; // điểm vẽ hình que của từng bé (đã tính phần giữ ở trên)
 let lastSend = 0, lastSig = '', tick = 0, wake = null, running = false, upload = null;
 
 function toast(t, ms = 2400) {
@@ -94,6 +97,7 @@ function setPlayers(n) {
   for (const t of trackers) t.reset();
   for (const a of arms) a.reset();
   for (const g of swings) g.reset();
+  hold.reset(); pts = [null, null];
   states = [trackers[0].state(), trackers[1].state()];
   $('duo-tip').hidden = n !== 2;
   toast(n === 2 ? 'Chế độ 2 bé: xoay ngang điện thoại để thấy cả hai bé' : 'Chế độ 1 bé', 3500);
@@ -115,17 +119,21 @@ function loop(now) {
   const poses = detector.detect(now);
   if (poses !== undefined) {
     const asg = assignPoses(poses, players, [trackers[0].cx, trackers[1].cx]);
-    for (let i = 0; i < players; i++) { states[i] = trackers[i].update(asg[i], now); states[i].arm = arms[i].update(asg[i], trackers[i], now); states[i].swing = swings[i].update(asg[i], trackers[i], now); }
+    for (let i = 0; i < players; i++) {
+      states[i] = trackers[i].update(asg[i], now); states[i].arm = arms[i].update(asg[i], trackers[i], now); states[i].swing = swings[i].update(asg[i], trackers[i], now);
+      pts[i] = trackers[i].points();
+      if (players === 2) pts[i] = hold.apply(i, states[i], pts[i], now);
+    }
     draw();
     send(now, false);
     const seen = states.slice(0, players).filter((s) => s.present).length;
     const calibrating = states.slice(0, players).find((s) => s.calibrating);
     const kid = calibrating ? 'Đang hiệu chỉnh… ' + Math.round(calibrating.calibProgress * 100) + '%'
-      : players === 2 ? (seen === 2 ? 'Thấy 2 bé ✓' : 'Thấy ' + seen + '/2 bé')
+      : players === 2 ? (seen === 2 ? 'Thấy 2 bé ✓' : seen === 1 ? 'Thấy 1/2 bé · thiếu bé ' + (states[0].present ? 'phải' : 'trái') : 'Thấy 0/2 bé')
         : (seen ? 'Thấy bé ✓' : 'Chưa thấy bé');
     if ($('s-kid').textContent !== kid) pill('s-kid', kid, seen === players ? 'ok' : '');
     let h = '';
-    if (seen < players) h = players === 2 ? 'Chưa thấy đủ 2 bé — hai bé cùng đứng vào khung hình' : HINTS.noperson;
+    if (seen < players) h = players === 2 ? duoHint(states[0].present, states[1].present) : HINTS.noperson;
     else { const s = states.slice(0, players).find((x) => x.hint !== 'ok'); h = s ? HINTS[s.hint] || '' : ''; }
     if ($('hint').textContent !== h) $('hint').textContent = h;
   } else if (now - lastSend > 200) send(now, true);
@@ -137,8 +145,8 @@ function send(now, beat) {
   for (let i = 0; i < players; i++) { const s = states[i]; sig += `${s.lane}|${s.crouch}|${s.jumpSeq}|${s.boostSeq}|${s.present}|${s.calibrated}|${s.calibrating}|${s.arm ? s.arm.castSeq + '.' + s.arm.hookSeq + '.' + (s.arm.up ? 1 : 0) : ''}|${s.swing ? s.swing.seq + '.' + s.swing.phase + '.' + s.swing.side : ''};`; }
   if (beat || sig !== lastSig || now - lastSend > 45) {
     const withPts = tick++ % 2 === 0;
-    const m = encodeState(states[0], withPts ? trackers[0].points() : null);
-    if (players === 2) m.o = encodeState(states[1], withPts ? trackers[1].points() : null);
+    const m = encodeState(states[0], withPts ? pts[0] : null);
+    if (players === 2) m.o = encodeState(states[1], withPts ? pts[1] : null);
     link.send(m);
     lastSig = sig;
     lastSend = now;
@@ -164,7 +172,7 @@ function draw() {
   ctx.restore();
   ctx.save();
   ctx.translate(ox, oy);
-  for (let i = 0; i < players; i++) drawSkeleton(ctx, trackers[i].points(), BONES, IDX, dw, dh, { lw: Math.max(4, W / 90), glow: GLOW[players === 2 ? i : 0] });
+  for (let i = 0; i < players; i++) drawSkeleton(ctx, pts[i], BONES, IDX, dw, dh, { lw: Math.max(4, W / 90), glow: GLOW[players === 2 ? i : 0] });
   ctx.restore();
 }
 
@@ -246,4 +254,4 @@ $('song-file').addEventListener('change', async (e) => {
 });
 
 // Móc kiểm thử
-window.__ddcvCtl = { tracker: trackers[0], trackers, arms, swings, get link() { return link; }, get players() { return players; }, send: (m) => link && link.send(m) };
+window.__ddcvCtl = { tracker: trackers[0], trackers, arms, swings, detector, get states() { return states; }, get link() { return link; }, get players() { return players; }, send: (m) => link && link.send(m) };
