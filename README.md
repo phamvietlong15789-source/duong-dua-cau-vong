@@ -5,7 +5,7 @@ Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người,
 - **8 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố) và **Thung Lũng Khủng Long** (rừng dương xỉ, hồ nước, núi lửa hiền lành; bạn khủng long chạy cùng bé; có **bản đồ hành trình 9 chặng** và chặng cuối đua cùng **Khủng Long Vua**).
 - **4 vật phẩm trên đường đua** (mọi màn đua): Giày Gió, Khiên Bong Bóng, Nam Châm, Khủng Long Con — chạy chạm vào là dùng ngay, không cần động tác mới.
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
-- **Đường đua có khúc cua, đoạn lên dốc và xuống dốc** (lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong).
+- **Đường đua có khúc cua và đồi thật** (bản 2.5): thấy quả đồi từ xa, lên tới đỉnh mới thấy thung lũng bên kia; lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong.
 - **1 hoặc 2 bé cùng chơi** trước một camera.
 - **Tập động tác:** lần chơi đầu mỗi khi mở game, bạn thú làm mẫu từng động tác (kèm hình que mẫu cạnh hình que của bé), game chấm từng động tác rồi mới sang chọn màn chơi.
 - **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng; phông nền nhiều lớp (núi, rặng san hô, rừng tảo, núi Mặt Trăng, khu hội chợ). TV và máy yếu tự dùng bản nhẹ cùng phong cách.
@@ -61,13 +61,19 @@ Bấm **Chơi ngay** là tới màn hình có **8 thẻ hình lớn** (cách ch�
 | Đồi Golf | Không đua: **đánh golf bằng cú vung thật** trên sân 6 hố (xem phần dưới) |
 | Khủng Long | **Thung Lũng Khủng Long**: thân cây đổ, cổng dây leo, tảng đá / ổ trứng, **vũng bùn**; mở **bản đồ hành trình 9 chặng** (xem phần dưới) |
 
-### Khúc cua, lên dốc, xuống dốc
+### Khúc cua và đồi thật (bản 2.5)
 
-Ở các màn đua (Cầu Vồng, Đại Dương, Vũ Trụ, Trốn Zombie), đường chạy có những đoạn uốn cong và đồi dốc. Bé vẫn điều khiển như cũ (3 làn, không phải tự bẻ lái):
+Ở cả 5 màn đua (Cầu Vồng, Đại Dương, Vũ Trụ, Trốn Zombie, Thung Lũng Khủng Long), đường chạy có những đoạn uốn cong và những quả đồi có độ cao thật. Bé vẫn điều khiển như cũ (3 làn, không phải tự bẻ lái, không có động tác mới):
 
 - **Khúc cua:** cảnh vật và camera nghiêng theo đường; ở làn phía trong khúc cua có một hàng sao để bé nghiêng người sang lấy.
-- **Lên dốc:** nhân vật chạy chậm lại, game nhắc “Lên dốc! Chạy hăng lên!” — bé chạy tại chỗ thật hăng để leo dốc.
-- **Xuống dốc:** nhân vật chạy nhanh hơn; **ngồi xuống** thì trượt dốc còn nhanh nữa. Trên đoạn xuống dốc chỉ có cổng cần chui qua (không có khúc gỗ cần nhảy).
+- **Đồi thật:** bé thấy quả đồi từ xa, đỉnh đồi che khuất đoạn đường phía sau; lên tới đỉnh mới thấy thung lũng bên kia. Camera ngẩng lên khi leo dốc, bay cao hơn và cúi xuống khi xuống dốc.
+- **Nhiều đồi hơn:** lượt ngắn có **3** đỉnh đồi, lượt vừa **7**, lượt dài **10**, mỗi chặng hành trình **2–5** (bản 2.4: 1 / 3 / 4–5 / 1–2). Đoạn dốc chiếm **40–45%** quãng đường (trước: 16–24%). Đầu đường và cuối đường luôn phẳng.
+- **Bốn kiểu đồi:** gò thấp (khoảng 3 m), đồi cao (khoảng 7–11 m), đồi đôi lượn sóng (hai đỉnh liền nhau), dốc trượt dài (leo một đoạn ngắn rồi xuống dốc gần 100 m). Không có hai đồi cùng kiểu liền nhau; đường nào cũng có ít nhất một đồi lớn.
+- **Lên dốc:** nhân vật chạy chậm lại (dốc càng đứng càng chậm), game nhắc “Lên dốc! Chạy hăng lên!” — bé chạy tại chỗ thật hăng để leo dốc.
+- **Xuống dốc:** nhân vật chạy nhanh hơn; **ngồi xuống** thì trượt dốc còn nhanh nữa. Trên đoạn xuống dốc rõ chỉ có cổng cần chui qua và hàng sao (không có khúc gỗ cần nhảy).
+- Vì đồi nhiều hơn, mỗi bé chỉ được nhắc bằng chữ 2 lần đầu; sau đó chỉ nhắc ở đồi cao và dốc trượt dài.
+- **Hành trình khủng long:** càng về sau đồi càng cao — Rừng Dương Xỉ thấp nhất, Núi Lửa cao và dốc nhất.
+- Ở màn Trốn Zombie, đàn zombie cũng chậm lại khi leo dốc và nhanh lên khi xuống dốc như bé.
 
 ### Trốn Zombie
 
@@ -201,6 +207,10 @@ Sân golf thu nhỏ 6 hố giữa đồi cỏ: đường cỏ ngắn, green, bã
 Ở màn hình chọn màn chơi, bấm **2 bé cùng chơi**.
 
 - Hai bé đứng cạnh nhau, **cách nhau một sải tay**; camera cách 3–3,5 m để thấy cả hai từ đầu đến chân.
+- **Mỗi bé một vùng nhận diện riêng (bản 2.5):** game dùng hai bộ nhận diện, mỗi bộ chỉ tìm một bé trong phần khung hình quanh bé đó (vùng tự trượt theo bé). Cách cũ — một bộ tìm cả hai bé trên toàn khung hình — hay bỏ sót bé thứ hai khi các bé đứng xa camera. Hai bé vẫn cần đứng cạnh nhau, **không đứng trước sau che nhau**.
+- Mất dấu một bé chớp nhoáng (dưới nửa giây — bé nhảy nhanh, tay che mặt…) thì game vẫn coi bé còn đó, và tìm lại **đúng chỗ bé vừa đứng** trước (trong 1 giây không nhận người khác vào chỗ của bé). Thiếu bé nào thì game nói rõ: “Chưa thấy bé bên trái / bên phải”.
+- **Người khác trong khung hình:** tốt nhất chỉ hai bé chơi đứng trước camera; người lớn ngồi xem thì ngồi ngoài khung hình. Lỡ game bám nhầm một người **đang ngồi / đứng yên** (hoặc búp bê, tranh ảnh có hình người) trong khi bé thật đang đứng đó: bé chỉ cần **chạy tại chỗ hoặc vẫy tay**, trong 1–3 giây game chuyển sang bé (bé đang vận động được ưu tiên hơn người đứng yên). Bé đang chạy thì không bao giờ bị thay; bé đã chơi rồi đứng nghỉ thì được giữ chỗ ít nhất 8 giây, và người ở xa camera hơn hẳn (đi lại phía sau) không thay được bé.
+- Máy nào không chạy được hai bộ nhận diện thì game tự dùng cách cũ. Muốn tự so sánh: thêm `?duo=0` vào cuối link game để ép dùng cách cũ; `?scout=0` để tắt riêng phần “nhường chỗ cho bé đang vận động”.
 - Bé đứng **bên trái** điều khiển nhân vật bên trái (màu hồng), bé **bên phải** điều khiển nhân vật bên phải (màu xanh). Hai bé đừng đổi chỗ khi đang đua.
 - Mỗi bé có một đường riêng với vật cản giống hệt nhau. Bé chạy sau được trợ lực, bé dẫn đầu chậm lại một chút, nên hai bé luôn chạy gần nhau.
 - **Một bé dừng chạy giữa chừng** (đứng yên khoảng 3 giây, hoặc đi ra khỏi khung hình) trong lúc bạn còn chạy: nhân vật của bé đó được **một đám mây chở theo sau bạn**, trên đầu có chữ “Đang nghỉ”. Bé đang chạy **không phải chờ**, chạy hết sức và vẫn thấy rõ đường. Mây **không bao giờ lao lên đuổi bạn** (bản 2.4): ở gần thì bay chậm hơn bạn một chút, tụt tới chừng 10 m sau lưng bạn thì bay bằng bạn, để camera vẫn thấy cả hai bé — nghỉ thì luôn thua bạn một chút. Mây bay vọt qua hộp quà, cổng chắn; không nhặt sao; ở màn Trốn Zombie thì zombie không bắt bé đang ngồi mây. Bé nghỉ muốn chơi tiếp thì **chạy tại chỗ** (hoặc bật nhảy): mây hạ xuống, bé chạy tiếp (được trợ lực đuổi theo bạn như thường). Ngồi mây tới đích thì về sau bạn; bảng kết quả ghi bé đã nghỉ bao nhiêu giây. Cả hai cùng dừng thì game chờ như cũ.
@@ -347,6 +357,8 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Nhảy / ngồi không nhận | Thấy cả người trong khung hình; nhảy dứt khoát hơn; bấm **Hiệu chỉnh lại** khi bé đứng thẳng. |
 | Hay đổi làn nhầm | Cài đặt → Độ nhạy: **Ít nhạy**; bé đứng giữa khung hình khi hiệu chỉnh. |
 | Chơi 2 bé mà game nhận nhầm bé | Hai bé đứng cách nhau một sải tay, không đổi chỗ, không che nhau; lùi ra để camera thấy cả hai. Bé nào đứng bên trái thì là “bé trái”. |
+| Chơi 2 bé mà game báo “Chưa thấy bé bên trái / bên phải” dù bé đang đứng đó | Xem bé đó có bị bạn che không, có đứng lọt hẳn trong khung hình không, chỗ đứng có đủ sáng không; cho hai bé đứng gần camera hơn một chút (vẫn thấy cả chân). Nếu bản 2.5 nhận kém hơn trước trên máy của bạn, thêm `?duo=0` vào cuối link để dùng cách nhận diện cũ. |
+| Chơi 2 bé, game báo thấy đủ 2 bé nhưng một bé không điều khiển được nhân vật | Game đang bám nhầm một người khác trong khung hình (người lớn ngồi phía sau, búp bê, tranh ảnh có hình người…). Cho bé đó **chạy tại chỗ / vẫy tay** vài giây để game chuyển sang bé; hoặc người kia ra khỏi khung hình. Ở màn hình camera, hình que vẽ đè lên ai thì game đang theo người đó. |
 | TV bị giật | Cài đặt → **Đồ hoạ: Nhẹ (TV yếu)**. Chế độ điện thoại làm camera giúp TV nhẹ hơn nhiều. |
 | Mac bị giật hoặc quạt kêu to | Ở chế độ Tự động, game tự giảm độ phân giải rồi tự tắt bóng đổ khi chậm. Muốn nhẹ hẳn: Cài đặt → **Đồ hoạ: Nhẹ**. |
 | Mac nóng sau khoảng 30 phút | Dùng cáp USB-C → HDMI thay vì AirPlay, bật Chế độ nguồn điện thấp, kê Mac nơi thoáng, hoặc chọn Đồ hoạ: Nhẹ. Xem mục 4. |
@@ -377,16 +389,17 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
 npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
-npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua và cách chấm sao hành trình bằng dữ liệu mô phỏng
+npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua, cách chấm sao hành trình, địa hình đồi thật và cách chia vùng nhận diện 2 bé bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
 
 - `src/motion/tracker.js` — nhận diện động tác (ngưỡng nằm trong `SENS`).
+- `src/motion/duo.js` + `src/motion/pose.js` — **nhận diện 2 bé, mỗi bé một bộ nhận diện riêng (bản 2.5)**: `DuoZones` chọn vùng nhìn của từng bộ, che bé kia (cột thân + nét che tay chân), bỏ trùng, lọc “bóng ma” (`_ghost`: lộn ngược, co rúm, vật nhỏ sát một bé), tìm lại đúng bé vừa mất dấu (`grace`, `reserve`), và **nhường chỗ cho bé đang vận động** (`_activity`, `scoutDue` / `scoutPlan` / `scoutCommit`: một bộ nhận diện thứ ba thỉnh thoảng nhìn phần còn lại của khung hình khi có người được bám đang đứng yên); mọi số chỉnh nằm trong `DUO`. `PresenceHold` giữ bé dưới `HOLD` giây khi mất dấu chớp nhoáng; `pose.js` cắt hình và gọi các bộ nhận diện, tự về cách cũ khi cần (`?duo=0` để ép, `?scout=0` để tắt bộ thứ ba). Không đụng tới `tracker.js`. Thử bằng `tools/test-duo.mjs`.
 - `src/motion/arms.js` — **động tác tay cho màn Hồ Câu Cá** (giơ cần + ngắm, quăng theo tốc độ vung, giật, quay máy câu); chạy riêng, không đụng tới `tracker.js`; ngưỡng nằm trong `TH`, độ nhạy trong `ARM_SENS`. Thử bằng `tools/test-arms.mjs`.
 - `src/game/fishing.js` — **luật màn Hồ Câu Cá** (các loài trong `SPECIES`, độ khó trong `DIFF`, các bước quăng → chờ → cắn → kéo); `src/game/fishview.js` — cần câu, dây, phao, bóng cá, hình các loài cá; `src/game/pond.js` — cảnh hồ; phần nối vào game nằm trong `src/main.js` (`setupFish`, `fishInput`, `updateFishScene`). Thử luật bằng `tools/test-fishing.mjs`.
 - `src/motion/swing.js` — **cú vung golf, cách nhận đơn giản (bản 2.1)**: cú lớn = cổ tay vừa ở trên cao rồi xuống ngang bụng thật nhanh (hoặc vung ngang nhanh qua trước người, hoặc mất dấu tay ở trên cao rồi thấy lại ở xa); cú nhỏ (gạt) = tay đang yên ở thấp lắc nhẹ một cái; mỗi tay theo dõi riêng nên một tay hay hai tay, quay mặt hay đứng nghiêng đều được; đo tốc độ tay nhanh nhất. Chạy riêng, không đụng tới `tracker.js`, `arms.js`; ngưỡng nằm trong `TH`. Thử bằng `tools/test-swing.mjs` (quay mặt, đứng nghiêng, một tay, thuận tay trái, vung ngang, mất dấu tay, tay ra khỏi khung hình, cú gạt và các động tác không được tính, ở 30/15/10 khung hình mỗi giây).
 - `src/game/golf.js` — **luật màn Đồi Golf**: 6 hố (`HOLE_DEFS`), mặt sân (`surfaceAt`, độ hãm trong `SURF`), gậy (`CLUBS`), độ khó (`DIFF`), bóng bay / nảy / lăn, nước, ra ngoài sân, lượt 2 bé, đánh giúp, sao. `src/game/golfview.js` — dựng sân từng hố, bóng, gậy trong tay nhân vật, camera. Phần nối vào game nằm trong `src/main.js` (`setupGolf`, `golfInput`, `golfPow`, `updateGolfScene`). Thử luật bằng `tools/test-golf.mjs` (có “bé ảo” chơi 30 lượt cả sân ở mỗi mức).
-- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua / đồi dốc (`_terrain`, `terrainAt`); luật đuổi của màn Trốn Zombie (`CHASE`); 2 bé: bé dừng chạy thì nghỉ trên mây (`REST`, `_rest`), đám mây vẽ trong `src/game/restcloud.js`. Thử bằng `tools/test-race.mjs`.
+- `src/game/race.js` — luật đua, tốc độ, độ khó, sinh đường đua; khúc cua và **đồi thật** (`HILL`: kiểu đồi, phần đường là dốc, độ dốc; `_terrain`, `_hills`, `heightAt`, `gradeAt`, `terrainAt`; hình ảnh nâng theo độ cao trong `materials.js` — `setHills`, `bendCode`; camera theo dốc trong `updateTerrainView` của `main.js`; thử bằng `tools/test-terrain.mjs`); luật đuổi của màn Trốn Zombie (`CHASE`); 2 bé: bé dừng chạy thì nghỉ trên mây (`REST`, `_rest`), đám mây vẽ trong `src/game/restcloud.js`. Thử bằng `tools/test-race.mjs`.
 - **Bản 2.3:** vũng bùn (`MUD`, `_inMud`), vật phẩm (`ITEMS`, `ITEM_KINDS`, `_placeItems`; hiệu lực trong `update`) và Khủng Long Vua (`KING`, `_king`) nằm trong `src/game/race.js`. Hình vật phẩm trong bong bóng và hiệu ứng trên nhân vật (khủng long để cưỡi, bong bóng bảo vệ, nam châm): `src/game/itemfx.js`; vẽ trên đường: `src/game/raceview.js` (`_item`, `_mud`, vật cản bị húc bay). Các bạn khủng long (khủng long con, cổ dài, thằn lằn bay, Khủng Long Vua): `src/game/dinos.js`. Cảnh Thung Lũng Khủng Long và 3 vùng: `src/game/world.js` (`THEMES.dino`, `dinoLake`, `dinoVolcano`, `_scenery_dino`). Dữ liệu 9 chặng, nhiệm vụ, chấm sao, lưu tiến độ: `src/game/journey.js` (`STAGES`); bản đồ và luồng chặng trong `src/main.js` (`gotoJourney`, `renderJourney`, `startStage`, `stageResults`). Thử bằng `tools/test-dino.mjs`.
 - `src/game/zombies.js` — mô hình zombie hoạt hình (tự thiết kế) và các kiểu cử động: đuổi, vồ, vấp ngã, nhảy múa; phần nối vào game nằm trong `src/main.js` (`setupZombies`, `updateZombies`, `chaseCam`, `showChaseResults`).
 - `src/game/characters.js` — nhân vật; `src/game/world.js` — cảnh vật và **các chủ đề** (`THEMES`: màu sắc, ánh sáng, cảnh, trọng lực, nhạc của từng màn chơi); `src/game/raceview.js` — vật cản, sao theo chủ đề.
