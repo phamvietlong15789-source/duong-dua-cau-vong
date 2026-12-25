@@ -2,13 +2,14 @@
 
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **8 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố) và **Thung Lũng Khủng Long** (rừng dương xỉ, hồ nước, núi lửa hiền lành; bạn khủng long chạy cùng bé; có **bản đồ hành trình 9 chặng** và chặng cuối đua cùng **Khủng Long Vua**).
+- **9 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố) , **Thung Lũng Khủng Long** (rừng dương xỉ, hồ nước, núi lửa hiền lành; bạn khủng long chạy cùng bé; có **bản đồ hành trình 9 chặng** và chặng cuối đua cùng **Khủng Long Vua**) và **Núi Tuyết** (bản 2.6: trượt tuyết đổ dốc — không chạy nữa, nghiêng người để lượn tự do qua các cổng cờ, ngồi thấp lao nhanh, bật nhảy qua ụ tuyết, lao lên ụ nhảy để bay).
 - **4 vật phẩm trên đường đua** (mọi màn đua): Giày Gió, Khiên Bong Bóng, Nam Châm, Khủng Long Con — chạy chạm vào là dùng ngay, không cần động tác mới.
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua và đồi thật** (bản 2.5): thấy quả đồi từ xa, lên tới đỉnh mới thấy thung lũng bên kia; lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong.
 - **1 hoặc 2 bé cùng chơi** trước một camera.
 - **Tập động tác:** lần chơi đầu mỗi khi mở game, bạn thú làm mẫu từng động tác (kèm hình que mẫu cạnh hình que của bé), game chấm từng động tác rồi mới sang chọn màn chơi.
 - **Đồ hoạ kiểu hoạt hình 3D mềm mại:** nhân vật và cảnh vật bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng; phông nền nhiều lớp (núi, rặng san hô, rừng tảo, núi Mặt Trăng, khu hội chợ). TV và máy yếu tự dùng bản nhẹ cùng phong cách.
+- **Ánh sáng và hiệu ứng ở mức đồ hoạ “Đẹp”** (bản 2.6): quầng sáng mềm quanh sao, vật phẩm, đèn, cầu vồng; tia nắng; bóng đổ nét và đậm hơn, bóng mây trôi trên mặt đất; màu đậm đà riêng cho từng màn, cảnh xa hơi mờ để có chiều sâu. Có công tắc tắt riêng trong Cài đặt; mức “Nhẹ” không đổi.
 - Nhân vật có sẵn (tự thiết kế): Mèo Cam, Thỏ Hồng, Gấu Nâu, Khủng Long Xanh — mắt to có tròng màu, miệng cười, biết nháy mắt, cười tít mắt, ngạc nhiên, vẫy tay và nhảy múa.
 - Thêm **nhân vật từ ảnh của bạn** (tự xoá nền, viền sticker trắng).
 - Không bạo lực: va vào vật cản thì nhân vật chỉ chóng mặt một chút rồi chạy tiếp; zombie trong game là zombie hoạt hình dễ thương tự thiết kế, chỉ muốn lấy kẹo / sao, không đáng sợ.
@@ -31,6 +32,25 @@ Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người,
 | Giơ 2 tay lên cao | Tăng tốc khi đã gom đủ 8 ngôi sao |
 
 Vật cản to (hộp quà / rương kho báu / thiên thạch, mũi tên cam ↔) thì phải **đổi làn** để tránh. Trước mỗi lượt chơi bé chỉ cần **đứng thẳng** một chút để máy hiệu chỉnh.
+
+### Núi Tuyết — trượt tuyết (bản 2.6)
+Màn thứ 9 đổi hẳn cách chơi: nhân vật **đi ván trượt tuyết đổ dốc**, xuống dốc là tự trượt nên bé **không phải chạy**. Đường trượt là một dải tuyết rộng, **không chia làn** — bé nghiêng tới đâu nhân vật lượn tới đó.
+
+| Động tác của bé | Trong màn Núi Tuyết |
+|---|---|
+| Chạy tại chỗ lúc đếm ngược | Lấy đà: xuất phát nhanh hơn. Sau đó tự trượt, không phải chạy nữa |
+| Nghiêng người / bước sang trái, phải | Lượn sang bên đó; nghiêng nhiều lượn nhiều |
+| Ngồi thấp (giữ) | Thu người lao nhanh hơn |
+| Bật nhảy | Nhảy qua khúc gỗ, ụ tuyết (mũi tên xanh lá ↑); bật nhảy ở mép ụ nhảy thì bay cao và xa hơn |
+| Giơ 2 tay lên cao | Chống gậy đẩy, tăng tốc (khi thanh sao đã đầy) |
+
+- **Cổng cờ:** trượt qua giữa hai lá cờ thì được sao. **Cờ đỏ là cổng nằm bên trái, cờ xanh là cổng nằm bên phải** — nhìn màu là biết lượn về bên nào. Hụt cổng chỉ mất ngôi sao đó, không bị phạt gì thêm. Hàng sao nhỏ trên tuyết dẫn đường tới cổng kế tiếp.
+- **Ụ nhảy** (nêm băng xanh có mũi tên vàng): chỉ cần lướt lên là bay, nhặt chùm 5 sao trên không. Bật nhảy đúng lúc ở mép ụ thì bay cao, xa hơn và được thêm 3 sao.
+- **Vật cản:** người tuyết và cây thông thì lượn tránh; khúc gỗ và ụ tuyết thì bật nhảy qua. Va phải thì nhân vật ngã lăn trong tuyết khoảng 1 giây rồi **tự dậy trượt tiếp** — không ai bị loại. Sát hai mép đường là tuyết dày, trượt chậm lại.
+- **Về đích** xếp hạng theo thời gian với các bạn thú; bảng kết quả ghi số sao và số cổng đã qua.
+- **Độ khó** (trong Cài đặt): *Dễ* — cổng rộng, thưa, và có **trợ lái**: bé chỉ cần nghiêng nhẹ về phía cổng là game kéo thêm vào giữa cổng (hợp bé 5 tuổi). *Vừa* — cổng hẹp hơn, trợ lái ít. *Khó* — cổng hẹp, dày, trượt nhanh hơn, không trợ lái, bạn thú nhanh hơn (hợp bé 8 tuổi).
+- **2 bé:** mỗi bé một đường trượt cạnh nhau, cổng và vật cản giống hệt nhau. Bé đi trước được hãm nhẹ, bé đi sau được đẩy nhẹ để luôn thấy nhau. Một bé ra khỏi khung hình thì mây chở bé theo sau bạn; đứng vào lại là trượt tiếp.
+- **Bàn phím / remote:** giữ ◀ ▶ để lượn (thả ra thì đứng nguyên chỗ đó), ▲ nhảy, giữ ▼ ngồi thấp, OK tăng tốc. 2 bé: bé trái dùng A D W S và E.
 
 ### Tập động tác
 Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xong), game vào màn **Tập động tác** rồi mới cho chọn màn chơi. Muốn tập lại lúc nào cũng được: bấm nút **“Tập động tác”** ở màn hình chính (hoặc trong trang Hướng dẫn).
@@ -266,7 +286,7 @@ Mẹo: cắm Mac vào TV bằng **cáp HDMI** để bé chơi màn hình lớn, 
 1. Cắm Mac vào TV bằng **cáp USB-C → HDMI** thay vì phản chiếu AirPlay (AirPlay phải nén video liên tục, rất tốn sức máy).
 2. Bật **Chế độ nguồn điện thấp**: Cài đặt hệ thống → Pin → Chế độ nguồn điện thấp.
 3. Kê Mac trên giá hoặc bề mặt cứng, thoáng (không đặt trên chăn, nệm, sofa); tránh nắng trực tiếp.
-4. Nếu vẫn nóng: Cài đặt của game → **Đồ hoạ: Nhẹ**; nghỉ vài phút giữa các lượt.
+4. Nếu vẫn nóng: Cài đặt của game → **Ánh sáng và hiệu ứng: Tắt** (hình vẫn ở mức Đẹp nhưng máy đỡ phải vẽ thêm); vẫn nóng nữa thì **Đồ hoạ: Nhẹ**; nghỉ vài phút giữa các lượt.
 
 ### Chơi bằng iPhone / iPad phản chiếu lên TV
 
@@ -274,6 +294,8 @@ Mẹo: cắm Mac vào TV bằng **cáp HDMI** để bé chơi màn hình lớn, 
 2. Mở game bằng biểu tượng **Cầu Vồng** vừa có trên màn hình chính: game chạy **toàn màn hình**, không còn thanh địa chỉ.
 3. **Xoay ngang** điện thoại/iPad. Nếu không xoay được: mở Trung tâm điều khiển → tắt nút **khoá xoay** (hình ổ khoá có mũi tên vòng). Khi đang chơi mà điện thoại bị dựng dọc, game tự tạm dừng và nhắc “Xoay ngang điện thoại nhé”.
 4. Phản chiếu lên TV bằng AirPlay như bình thường; TV sẽ hiện hình ngang, đầy màn hình.
+
+**Ánh sáng và hiệu ứng trên iPhone (bản 2.6):** phần này chỉ chạy ở mức đồ hoạ “Đẹp”. Ở “Tự động”, nhiều iPhone được game xếp vào mức “Nhẹ” cho mát máy, nên sẽ không thấy quầng sáng, tia nắng. Muốn có: Cài đặt → **Đồ hoạ: Đẹp** (dòng chữ nhỏ dưới mục “Ánh sáng và hiệu ứng” cho biết nó có đang chạy không). Máy nóng hoặc hao pin nhanh thì đổi lại “Tự động” hoặc tắt riêng mục đó.
 
 ---
 
@@ -360,7 +382,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 | Chơi 2 bé mà game báo “Chưa thấy bé bên trái / bên phải” dù bé đang đứng đó | Xem bé đó có bị bạn che không, có đứng lọt hẳn trong khung hình không, chỗ đứng có đủ sáng không; cho hai bé đứng gần camera hơn một chút (vẫn thấy cả chân). Nếu bản 2.5 nhận kém hơn trước trên máy của bạn, thêm `?duo=0` vào cuối link để dùng cách nhận diện cũ. |
 | Chơi 2 bé, game báo thấy đủ 2 bé nhưng một bé không điều khiển được nhân vật | Game đang bám nhầm một người khác trong khung hình (người lớn ngồi phía sau, búp bê, tranh ảnh có hình người…). Cho bé đó **chạy tại chỗ / vẫy tay** vài giây để game chuyển sang bé; hoặc người kia ra khỏi khung hình. Ở màn hình camera, hình que vẽ đè lên ai thì game đang theo người đó. |
 | TV bị giật | Cài đặt → **Đồ hoạ: Nhẹ (TV yếu)**. Chế độ điện thoại làm camera giúp TV nhẹ hơn nhiều. |
-| Mac bị giật hoặc quạt kêu to | Ở chế độ Tự động, game tự giảm độ phân giải rồi tự tắt bóng đổ khi chậm. Muốn nhẹ hẳn: Cài đặt → **Đồ hoạ: Nhẹ**. |
+| Mac bị giật hoặc quạt kêu to | Ở chế độ Tự động, game tự tắt “Ánh sáng và hiệu ứng” trước, rồi giảm độ phân giải, rồi tắt bóng đổ khi chậm. Muốn nhẹ hẳn: Cài đặt → **Đồ hoạ: Nhẹ**. |
 | Mac nóng sau khoảng 30 phút | Dùng cáp USB-C → HDMI thay vì AirPlay, bật Chế độ nguồn điện thấp, kê Mac nơi thoáng, hoặc chọn Đồ hoạ: Nhẹ. Xem mục 4. |
 | iPhone phản chiếu lên TV chỉ thấy màn hình dọc | Thêm game vào màn hình chính (Safari → Chia sẻ → Thêm vào MH chính), mở từ biểu tượng, xoay ngang điện thoại, tắt nút khoá xoay trong Trung tâm điều khiển. Xem mục 4. |
 | TV vẫn thấy thanh tab Chrome | Bấm nút **Toàn màn hình** ở màn hình chính của game (hoặc phím F11 / Cmd+Ctrl+F). |
@@ -389,7 +411,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
 npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
-npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua, cách chấm sao hành trình, địa hình đồi thật và cách chia vùng nhận diện 2 bé bằng dữ liệu mô phỏng
+npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua, cách chấm sao hành trình, địa hình đồi thật, cách chia vùng nhận diện 2 bé và luật trượt tuyết bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
 
@@ -408,6 +430,8 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/game/dancemoves.js` — **động tác của màn nhảy**: danh sách (`MOVES`), bộ nhận tư thế tay chân từ hình que (`poseFlags`, các ngưỡng nằm ngay trong hàm), phím tắt cho bàn phím (`keyFlags`), biểu tượng hình que (`moveIcon`). Thử bằng `tools/test-dance.mjs`.
 - `src/game/dance.js` — luật màn Sân Khấu Nhảy **ba mức** (lịch bài theo phách, ô động tác, động tác ghép `COMBOS`, đoạn nhớ bài, thưởng đúng nhịp, chấm điểm); nhạc nhảy tự soạn nằm trong `src/game/audio.js` (`_danceStep`); sân khấu 3D trong `world.js` (`_scenery_dance`).
 - `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
+- `src/game/post.js` — **ánh sáng và hiệu ứng của mức Đẹp** (bản 2.6): vẽ cảnh vào ảnh trung gian rồi thêm quầng sáng, tia nắng, cảnh xa mờ, chỉnh màu; bảng `LOOKS` là thông số cho từng màn (quầng sáng mạnh cỡ nào, có tia nắng không, độ tươi màu, tương phản, màu vùng tối / vùng sáng). Vật nào “phát sáng” do `emitBlend` / `glowK` trong `materials.js` đánh dấu.
+- `src/game/ski.js` — **luật màn Núi Tuyết** (bảng `SKI`: độ dốc, tốc độ, độ nhạy lượn, cú nhảy, ụ nhảy; bảng `SKI_DIFF`: cổng rộng bao nhiêu, cách nhau mấy giây, trợ lái, bạn thú nhanh cỡ nào); `src/game/skiview.js` — cổng cờ, vật cản, ụ nhảy; `src/game/snow.js` — đường trượt, rừng thông, nhà gỗ, cáp treo.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
 - `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.
 - `tools/art.html` — nguồn vẽ biểu tượng ứng dụng và banner TV.
