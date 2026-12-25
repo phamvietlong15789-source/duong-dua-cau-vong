@@ -58,6 +58,14 @@ const SONGS = {
     bass: [50, 43, 47, 45, 50, 43, 45, 50],
     lead: 'square', leadVol: 0.065, drums: true,
   },
+  // Núi Tuyết: tươi vui, lanh canh như chuông gió trên núi (Son trưởng ngũ cung), tự sáng tác
+  snow: {
+    bpm: 132,
+    melody: [79, 0, 83, 86, 83, 0, 79, 0, 81, 0, 79, 76, 74, 0, 76, 0, 79, 0, 83, 86, 88, 86, 83, 0, 81, 79, 81, 83, 79, 0, 0, 0,
+      86, 86, 88, 86, 83, 0, 81, 83, 86, 0, 83, 81, 79, 0, 76, 0, 74, 76, 79, 81, 83, 86, 88, 91, 88, 0, 86, 0, 79, 0, 0, 0],
+    bass: [43, 40, 36, 38, 43, 40, 38, 43],
+    lead: 'triangle', leadVol: 0.11, drums: true, bells: true,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -226,6 +234,13 @@ export class Sound {
         this.noise(0.4, { vol: 0.06, freq: 5200, q: 0.7, delay: 0.05 });
         break;
       case 'itemend': this.tone(700, 0.22, { type: 'triangle', vol: 0.1, slide: -380 }); break;
+      // ---- Núi Tuyết ----
+      case 'gate': this.tone(1319, 0.09, { type: 'triangle', vol: 0.2 }); this.tone(1760, 0.16, { type: 'triangle', vol: 0.2, delay: 0.07 }); break; // qua cổng cờ "ting-ting"
+      case 'gatemiss': this.tone(260, 0.14, { type: 'triangle', vol: 0.1, slide: -70 }); break; // hụt cổng: tiếng trầm khẽ
+      case 'poof': this.noise(0.42, { vol: 0.26, freq: 520, q: 0.5 }); this.tone(210, 0.3, { vol: 0.16, slide: -130 }); break; // ngã vào tuyết "phụp"
+      case 'swish': this.noise(0.26, { vol: 0.09, freq: 3400, q: 0.7 }); break; // ván xới tuyết
+      case 'ramp': this.tone(280, 0.5, { type: 'triangle', vol: 0.2, slide: 760 }); this.noise(0.3, { vol: 0.08, freq: 2600, q: 0.8 }); break; // ụ nhảy hất lên "víu"
+
       case 'boing': this.tone(300, 0.32, { vol: 0.25, slide: 420 }); this.tone(520, 0.2, { type: 'triangle', vol: 0.08, slide: -200, delay: 0.12 }); break;
       case 'smash': // húc bay vật cản "bụp"
         this.noise(0.2, { vol: 0.24, freq: 900, q: 0.6 });
@@ -283,6 +298,7 @@ export class Sound {
     const bar = Math.floor(step / 8) % def.bass.length;
     if (step % 4 === 0) this.tone(mtof(def.bass[bar]), sd * 1.8, { type: 'triangle', vol: 0.2, delay, out: this.music, attack: 0.01 });
     if (step % 8 === 4) this.tone(mtof(def.bass[bar] + 7), sd * 1.5, { type: 'triangle', vol: 0.14, delay, out: this.music, attack: 0.01 });
+    if (def.bells && step % 2 === 0) this.tone(mtof(step % 8 === 0 ? 98 : 103), 0.07, { type: 'sine', vol: 0.028, delay, out: this.music }); // lục lạc lanh canh
     if (def.drums) {
       if (step % 4 === 0) this.tone(150, 0.12, { vol: 0.3, slide: -100, delay, out: this.music });
       if (step % 2 === 1) this.noise(0.05, { vol: 0.05, freq: 7000, q: 0.8, delay, out: this.music, type: 'highpass' });

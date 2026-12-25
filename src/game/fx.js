@@ -1,6 +1,6 @@
 // Hạt hiệu ứng: lấp lánh khi nhặt sao, bụi chân chạy, vệt cầu vồng khi tăng tốc, pháo giấy khi về đích
 import * as THREE from 'three';
-import { BEND_PARS, bendCode, bendUniforms } from './materials.js';
+import { BEND_PARS, bendCode, bendUniforms, emitBlend } from './materials.js';
 
 // cỡ hạt tính theo chiều cao màn hình (dùng chung cho mọi hệ hạt)
 export const pointScale = { value: 500 };
@@ -78,8 +78,8 @@ export class Particles {
     this.mat = new THREE.ShaderMaterial({
       uniforms: bendUniforms({ map: { value: tex(kind) }, uScale: pointScale }),
       vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    if (additive) emitBlend(this.mat, true); // hạt lấp lánh: cộng màu + đánh dấu "phát sáng" cho quầng sáng hậu kỳ
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 4;
@@ -160,8 +160,9 @@ export class Glows {
     this.geo = g;
     this.mat = new THREE.ShaderMaterial({
       uniforms: bendUniforms({ map: { value: tex('soft') }, uScale: pointScale }),
-      vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
     });
+    emitBlend(this.mat, true);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 3;

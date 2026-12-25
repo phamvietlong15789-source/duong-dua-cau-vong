@@ -3,11 +3,13 @@
 // Phong cách: hoạt hình 3D mềm — khối bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng, màu chuyển mượt.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { soft, gloss, matte, glow, glass, basic, makeSoft, shade, ball, lumpy, merged, starGeometry, textTexture, blobTexture, shadowize, rim, clock, bend, hi, BEND_PARS, bendCode, bendUniforms } from './materials.js';
+import { soft, gloss, matte, glow, glass, basic, makeSoft, shade, ball, lumpy, merged, starGeometry, textTexture, blobTexture, shadowize, rim, clock, bend, hi, BEND_PARS, bendCode, bendUniforms, emitBlend, fxU } from './materials.js';
 import { Glows } from './fx.js';
 import { rng, clamp, damp } from '../shared/util.js';
 import { buildPond } from './pond.js';
 import { makeBabyDino, animateBaby, BABY_LOOKS, makeLongNeck, animateLongNeck, LONGNECK_LOOKS, makePterosaur, animatePterosaur, PTERO_LOOKS } from './dinos.js';
+import { buildSnow } from './snow.js';
+import { SKI } from './ski.js';
 
 export const LANE_W = 2.4;
 export const LANES = [-LANE_W, 0, LANE_W];
@@ -22,7 +24,7 @@ const W = 0xffffff;
 // env: [đỉnh, chân trời, mặt đất, cường độ] — bầu sáng bao quanh dùng cho phản chiếu (mức cao)
 export const THEMES = {
   rainbow: {
-    id: 'rainbow', name: 'Cầu Vồng', twist: 'Nhảy qua khúc gỗ, chui cổng kẹo',
+    id: 'rainbow', name: 'Cầu Vồng', cloudShade: [0x2a3a78, 0.2], twist: 'Nhảy qua khúc gỗ, chui cổng kẹo',
     sky: [0x3fa2ff, 0x9fd8ff, 0xffe9f2], fog: [0xfde6f0, 80, 260],
     light: { hemi: [0xfff8ee, 0x9fe38a, 0.5, 2.1], sun: [0xfff0d2, 2.1, 1.9], kick: [0xffc4dc, 0.7], rim: [0xfff6e6, 0.5], env: [0x7cc4ff, 0xfff3ea, 0x9fdc86, 0.4] },
     skyFx: { mode: 0, sun: [-0.29, 0.24, -0.93], sunCol: 0xfff0b0, glow: 1.0 },
@@ -98,7 +100,7 @@ export const THEMES = {
   // Thung Lũng Khủng Long: rừng dương xỉ, hồ nước, núi lửa hiền lành phía xa; bạn khủng long chạy cùng bé.
   // Vật cản riêng: thân cây đổ (nhảy), dây leo (ngồi xuống), tảng đá / ổ trứng (né), vũng bùn (lội vào thì chậm lại)
   dino: {
-    id: 'dino', name: 'Thung Lũng Khủng Long', twist: 'Nhảy qua thân cây, ngồi xuống chui dây leo, tránh vũng bùn!', mud: true,
+    id: 'dino', name: 'Thung Lũng Khủng Long', cloudShade: [0x24405a, 0.2], twist: 'Nhảy qua thân cây, ngồi xuống chui dây leo, tránh vũng bùn!', mud: true,
     sky: [0x3c9ff0, 0xa4dcf8, 0xfff0c6], fog: [0xe6f2d4, 70, 250],
     light: { hemi: [0xfffbe6, 0x82c46a, 0.55, 2.1], sun: [0xfff0cc, 2.2, 1.9], kick: [0xffd9a0, 0.65], rim: [0xfff4dc, 0.5], env: [0x6fbff0, 0xfff1d8, 0x86c870, 0.42] },
     skyFx: { mode: 0, sun: [0.36, 0.27, -0.89], sunCol: 0xfff0b0, glow: 1.0 },
@@ -107,6 +109,18 @@ export const THEMES = {
     star: [0xffd23f, 0xd98a00], banner: ['#2f9e57', '#ff8a3d'], balloons: [0x8bd450, 0xffb347, 0xff8a5c, 0x5ec8e8, 0xffd23f],
     puff: { colors: [0xfff3dc, 0xf0e2c0], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0xb8f07a],
     physics: { grav: 24, jumpV: 8.6 }, bounces: false, music: 'dino', ambient: null, journey: true,
+  },
+  // Núi Tuyết (bản 2.6): trượt tuyết đổ dốc giữa rừng thông, nhà gỗ mái tuyết. Không chia 3 làn — một đường trượt rộng, bé
+  // nghiêng người để lượn tự do qua các cổng cờ (luật ở ski.js, vật trên đường ở skiview.js, cảnh vật ở snow.js).
+  snow: {
+    id: 'snow', name: 'Núi Tuyết', cloudShade: [0x3a5fa8, 0.22], twist: 'Nghiêng người để lượn qua cổng cờ, bật nhảy qua ụ tuyết!', ski: true,
+    sky: [0x2f7fe6, 0x8ecbfb, 0xe9f5ff], fog: [0xe9f5ff, 85, 270],
+    light: { hemi: [0xf4f9ff, 0xa9c6ee, 0.58, 2.0], sun: [0xfff1d6, 2.15, 1.85], kick: [0xcfe6ff, 0.55], rim: [0xffffff, 0.5], env: [0x6fb6f6, 0xeef7ff, 0xc4daf6, 0.46] },
+    skyFx: { mode: 0, sun: [-0.4, 0.3, -0.87], sunCol: 0xfff2c0, glow: 1.0 },
+    lanes: ['#e6f0fc', '#ffffff', '#dcebfb'], curb: [0xff5c5c, 0x3d8bfd], arch: RAINBOW, foot: 0xffffff,
+    star: [0xffd23f, 0xd98a00], banner: ['#1c6fd0', '#ff5c5c'], balloons: [0xff5c5c, 0x3d8bfd, 0xffd23f, 0xffffff, 0x35c46a],
+    puff: { colors: [0xffffff, 0xe6f2ff], gravity: 2.5 }, sparkle: [0xffffff, 0xcfeaff, 0xffe066],
+    physics: { grav: 24, jumpV: 8.2 }, bounces: false, music: 'snow', ambient: 'snow',
   },
 };
 // Hành trình khủng long: vùng Hồ Cổ Dài (nhiều hồ, nhiều khủng long cổ dài, trời trong) và vùng Núi Lửa (hoàng hôn, núi lửa gần,
@@ -125,7 +139,7 @@ THEMES.dinoVolcano = {
   skyFx: { mode: 2, sun: [0.42, 0.13, -0.9], sunCol: 0xffb27a, glow: 1.1 },
   lanes: ['#f6b98a', '#ffd9a0', '#e3c48e'], curb: [0xff8a3d, 0xfff1cf], banner: ['#c0503a', '#ff8a3d'],
 };
-export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf', 'dino'];
+export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf', 'dino', 'snow'];
 const DANCE_BPM = 112;
 
 export function canvasTex(w, h, draw, repeat = true) {
@@ -234,6 +248,14 @@ export const GROUND = {
   },
 };
 GROUND.dinoLake = GROUND.dino;
+// Núi Tuyết: tuyết xốp ngoài đường trượt — trắng ngả xanh, chỗ trũng xanh hơn, lấm tấm hạt sáng
+GROUND.snow = (c, w, h) => {
+  c.fillStyle = '#dfeaf8'; c.fillRect(0, 0, w, h);
+  const R = rng(41);
+  for (let i = 0; i < 64; i++) blotch(c, w, h, R() * w, R() * h, 40 + R() * 80, R() < 0.5 ? '186,208,238' : '248,252,255', 0.5);
+  for (let i = 0; i < 150; i++) blotch(c, w, h, R() * w, R() * h, 5 + R() * 10, R() < 0.6 ? '255,255,255' : '176,200,234', 0.45);
+  for (let i = 0; i < 110; i++) blotch(c, w, h, R() * w, R() * h, 1.8, '255,255,255', 1);
+};
 // vùng Núi Lửa: cỏ úa vàng, đá sẫm, sỏi cam ấm, dấu chân khủng long
 GROUND.dinoVolcano = (c, w, h) => {
   c.fillStyle = '#a3b664'; c.fillRect(0, 0, w, h);
@@ -343,7 +365,7 @@ const SPRITES = {
     c.beginPath(); c.arc(88, 146, 10, 0, 7); c.arc(168, 146, 10, 0, 7); c.fill();
   },
 };
-SPRITES.dino = SPRITES.dinoLake = SPRITES.dinoVolcano = SPRITES.rainbow; // mặt trời tròn mỉm cười
+SPRITES.dino = SPRITES.dinoLake = SPRITES.dinoVolcano = SPRITES.snow = SPRITES.rainbow; // mặt trời tròn mỉm cười
 // ---------- phông nền nhiều lớp ở xa (vẽ trên canvas, quấn quanh camera) ----------
 // đường viền nhấp nhô lặp liền mép theo chiều ngang (tổng các sóng sin có số chu kỳ nguyên)
 function ridge(seed, waves) {
@@ -430,7 +452,96 @@ function tinyLongNeck(c, x, b, s, dir, col) {
   c.lineWidth = 3.4; for (const lx of [-6, -2, 3, 7]) { c.beginPath(); c.moveTo(lx, -3); c.lineTo(lx, 1); c.stroke(); }
   c.restore();
 }
+// một ngọn núi tuyết nhọn phía xa: sườn trái có nắng, sườn phải trong bóng xanh, chóp tuyết trắng viền răng cưa
+function alp(c, x, base, hgt, wid, tone) {
+  const top = base - hgt, L = x - wid, Rr = x + wid * 0.92, px = x + wid * 0.06;
+  const g = c.createLinearGradient(0, top, 0, base);
+  g.addColorStop(0, tone[0]); g.addColorStop(0.55, tone[1]); g.addColorStop(1, tone[2]);
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(L, base); c.lineTo(x - wid * 0.42, base - hgt * 0.52); c.lineTo(px, top); c.lineTo(x + wid * 0.4, base - hgt * 0.56); c.lineTo(Rr, base); c.closePath(); c.fill();
+  c.fillStyle = tone[3]; // sườn khuất nắng
+  c.beginPath(); c.moveTo(px, top); c.lineTo(x + wid * 0.4, base - hgt * 0.56); c.lineTo(Rr, base); c.lineTo(x + wid * 0.24, base); c.lineTo(x + wid * 0.1, base - hgt * 0.45); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.96)'; // chóp tuyết
+  const sy = top + hgt * 0.42;
+  c.beginPath(); c.moveTo(px, top); c.lineTo(x - wid * 0.335, sy);
+  for (let k = 1; k <= 6; k++) c.lineTo(x - wid * 0.335 + (k / 6) * wid * 0.66, sy + (k % 2 ? hgt * 0.09 : -hgt * 0.02));
+  c.closePath(); c.fill();
+  c.fillStyle = 'rgba(150,176,226,.5)'; // nửa chóp tuyết bên bóng râm
+  c.beginPath(); c.moveTo(px, top); c.lineTo(x + wid * 0.325, sy - hgt * 0.02); c.lineTo(x + wid * 0.215, sy + hgt * 0.09); c.lineTo(x + wid * 0.105, sy - hgt * 0.02); c.lineTo(x + wid * 0.07, sy + hgt * 0.05); c.closePath(); c.fill();
+}
 const BACKDROPS = {
+  snow: [
+    { r: 380, y: 14, h: 130, draw(c, w, h) { // dãy núi tuyết nhọn phía xa, hai lớp: lớp sau nhạt hơn
+      const R = rng(91);
+      const far = ['#c9d9f4', '#d3e1f7', '#e6f1fd', 'rgba(140,166,220,.35)'], near = ['#a9c0ea', '#bfd2f2', '#e4effc', 'rgba(110,140,206,.42)'];
+      const row = (n, hh, ww, tone, seed) => {
+        const Q = rng(seed);
+        for (let i = 0; i < n; i++) {
+          const x = ((i + 0.2 + Q() * 0.6) / n) * w, hg = hh * (0.62 + Q() * 0.5), wd = ww * (0.8 + Q() * 0.5);
+          for (const dx of [-w, 0, w]) if (x + dx > -wd && x + dx < w + wd) alp(c, x + dx, h - 22, hg, wd, tone);
+        }
+      };
+      row(9, 176, 190, far, 92);
+      row(11, 128, 150, near, 93);
+      const f = ridge(94, [[4, 8], [9, 5], [19, 2]]);
+      hills(c, w, h, f, 44, [[0, '#f8fbff'], [0.5, '#e4eefb'], [1, '#e9f5ff']], 'rgba(255,255,255,.7)');
+      void R;
+    } },
+    { r: 330, y: 4, h: 100, draw(c, w, h) { // đồi tuyết gần hơn: rừng thông sẫm, vài mái nhà gỗ có khói bếp
+      const f = ridge(95, [[3, 16], [7, 9], [15, 4]]);
+      const top = (u) => h - (98 + f(u));
+      const R = rng(96);
+      for (let i = 0; i < 150; i++) {
+        const u = R(), x = u * w, b = top(u) + 6 + R() * 26, th = 13 + R() * 15;
+        c.fillStyle = ['#3f8f6a', '#357f62', '#4a9c72'][i % 3];
+        c.beginPath(); c.moveTo(x, b - th); c.lineTo(x - th * 0.3, b); c.lineTo(x + th * 0.3, b); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.9)';
+        c.beginPath(); c.moveTo(x, b - th); c.lineTo(x - th * 0.14, b - th * 0.52); c.lineTo(x + th * 0.14, b - th * 0.52); c.closePath(); c.fill();
+      }
+      hills(c, w, h, f, 98, [[0, '#ffffff'], [0.3, '#eef5fd'], [0.75, '#dfeaf9'], [1, '#e9f5ff']], 'rgba(255,255,255,.8)');
+      for (let i = 0; i < 80; i++) { // cây trên sườn đồi (vẽ đè lên nền tuyết)
+        const u = R(), x = u * w, b = top(u) + 16 + R() * 44, th = 11 + R() * 13;
+        c.fillStyle = ['#4a9a74', '#3f8f6a', '#57a67e'][i % 3];
+        c.beginPath(); c.moveTo(x, b - th); c.lineTo(x - th * 0.3, b); c.lineTo(x + th * 0.3, b); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.92)';
+        c.beginPath(); c.moveTo(x, b - th); c.lineTo(x - th * 0.14, b - th * 0.52); c.lineTo(x + th * 0.14, b - th * 0.52); c.closePath(); c.fill();
+      }
+      for (const u of [0.08, 0.31, 0.57, 0.79]) { // nhà gỗ tí hon
+        const x = u * w, b = top(u) + 30;
+        c.fillStyle = '#b07a4c'; c.fillRect(x - 9, b - 9, 18, 9);
+        c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(x - 12, b - 9); c.lineTo(x, b - 18); c.lineTo(x + 12, b - 9); c.closePath(); c.fill();
+        c.fillStyle = '#ffd66b'; c.fillRect(x - 5, b - 7, 4, 4);
+        c.fillStyle = 'rgba(255,255,255,.75)';
+        for (const [dx, dy, r] of [[5, -21, 2.6], [7, -27, 3.4], [6, -34, 4.2]]) { c.beginPath(); c.arc(x + dx, b + dy, r, 0, 7); c.fill(); }
+      }
+    } },
+    { r: 300, y: -80, h: 124, draw(c, w, h) { // thung lũng sâu phía dưới (chỉ thấy khi đang đổ dốc): rừng thông, sông băng, làng nhỏ, mờ trong sương
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(233,245,255,0)'); g.addColorStop(0.2, 'rgba(222,237,252,0.9)'); g.addColorStop(0.6, 'rgba(214,231,250,1)'); g.addColorStop(1, 'rgba(233,245,255,1)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const R = rng(97);
+      const wrap = (fn) => { for (const dx of [-w, 0, w]) { c.save(); c.translate(dx, 0); fn(); c.restore(); } };
+      for (let i = 0; i < 46; i++) { // mảng rừng: cụm chấm xanh sẫm, mờ
+        const x = R() * w, y = h * (0.26 + R() * 0.5), rx = 40 + R() * 90, ry = 6 + R() * 12, n = 16 + Math.floor(R() * 22);
+        const pts = Array.from({ length: n }, () => [x + (R() - 0.5) * rx * 2, y + (R() - 0.5) * ry * 2, 2 + R() * 3.2]);
+        wrap(() => { c.fillStyle = 'rgba(86,138,128,0.34)'; for (const [px, py, r] of pts) { c.beginPath(); c.moveTo(px, py - r * 1.5); c.lineTo(px - r, py + r); c.lineTo(px + r, py + r); c.closePath(); c.fill(); } });
+      }
+      const f = ridge(98, [[2, 16], [5, 8], [11, 4]]); // sông băng uốn lượn
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      for (const [lw, col] of [[11, 'rgba(255,255,255,0.75)'], [6, 'rgba(176,214,246,0.9)']]) {
+        c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
+        for (let x = 0; x <= w; x += 8) { const y = h * 0.6 + f(x / w); if (x) c.lineTo(x, y); else c.moveTo(x, y); }
+        c.stroke();
+      }
+      for (const u of [0.11, 0.38, 0.63, 0.88]) { // làng nhỏ ven sông
+        const hs = Array.from({ length: 6 }, (_, k) => [u * w + (k - 2.5) * 11 + (R() - 0.5) * 6, h * 0.6 + f(u) - 12 - R() * 10]);
+        wrap(() => { for (const [x, y] of hs) { c.fillStyle = 'rgba(170,126,96,0.75)'; c.fillRect(x - 3.5, y - 3, 7, 4); c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.moveTo(x - 5, y - 3); c.lineTo(x, y - 7.5); c.lineTo(x + 5, y - 3); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,214,107,0.9)'; c.fillRect(x - 1, y - 2, 2, 2); } });
+      }
+      const fade = c.createLinearGradient(0, h * 0.78, 0, h); // đáy tan vào màu sương của mép đất xa
+      fade.addColorStop(0, 'rgba(233,245,255,0)'); fade.addColorStop(1, 'rgba(233,245,255,1)');
+      c.fillStyle = fade; c.fillRect(0, h * 0.78, w, h * 0.22);
+    } },
+  ],
   dinoVolcano: [
     { r: 380, y: 10, h: 120, draw(c, w, h) { // ngọn núi lửa to ngay phía trước, một ngọn nhỏ phía xa, đồi ấm màu hoàng hôn
       volcano(c, 0.71 * w, h, 0.85, 0.8);
@@ -646,12 +757,12 @@ const BACKDROPS = {
 
 BACKDROPS.dinoLake = BACKDROPS.dino;
 // [rộng, cao, lệch x, lệch y, lệch z so với camera, biên độ nhấp nhô]
-const SPRITE_POS = { rainbow: [70, 70, -120, 95, -380, 0], ocean: [84, 84, -150, 34, -330, 5], space: [78, 78, 130, 105, -380, 0], zombie: [74, 74, 125, 100, -380, 0], dino: [70, 70, 152, 114, -380, 0], dinoLake: [70, 70, -126, 128, -380, 0], dinoVolcano: [86, 86, 176, 56, -380, 0] };
+const SPRITE_POS = { snow: [64, 64, -150, 118, -380, 0], rainbow: [70, 70, -120, 95, -380, 0], ocean: [84, 84, -150, 34, -330, 5], space: [78, 78, 130, 105, -380, 0], zombie: [74, 74, 125, 100, -380, 0], dino: [70, 70, 152, 114, -380, 0], dinoLake: [70, 70, -126, 128, -380, 0], dinoVolcano: [86, 86, 176, 56, -380, 0] };
 
 const SKY_VS = 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const SKY_FS = `
 uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunCol;
-uniform float sunGlow; uniform float mode; uniform float time; uniform float detail;
+uniform float sunGlow; uniform float mode; uniform float time; uniform float detail; uniform float glowOn;
 varying vec3 vP;
 float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -664,20 +775,23 @@ void main(){
   c = mix(bottom, c, smoothstep(-0.03, 0.2, h));
   float sd = max(dot(d, sunDir), 0.0);
   c += sunCol * (pow(sd, 5.0) * 0.22 + pow(sd, 40.0) * 0.3) * sunGlow;
+  float lit = (pow(sd, 30.0) * 0.2 + pow(sd, 300.0) * 0.6) * sunGlow; // vầng sát quanh mặt trời: nguồn sáng cho quầng sáng / tia nắng (post.js)
   if (mode > 0.5 && mode < 1.5) {
     // Đại Dương: mặt nước sáng phía trên và các vệt nắng xuyên xuống
     float a = atan(d.x, d.z);
     float rays = pow(0.5 + 0.5 * sin(a * 13.0 + sin(a * 5.0 + time * 0.25) * 2.0 + time * 0.15), 3.0);
     c += vec3(0.5, 0.92, 1.0) * rays * smoothstep(0.02, 0.85, h) * 0.2;
     c += vec3(0.7, 1.0, 1.0) * smoothstep(0.55, 1.0, h) * 0.35;
+    lit += rays * smoothstep(0.1, 0.85, h) * 0.22;
   } else if (mode > 1.5 && detail > 0.5) {
     // Vũ Trụ: tinh vân màu mềm
     float n = noise(d * 2.6 + 3.0) * 0.6 + noise(d * 5.4 + 9.0) * 0.3 + noise(d * 11.0) * 0.1;
     float n2 = noise(d * 1.8 + 20.0);
     vec3 neb = mix(vec3(1.0, 0.45, 0.8), vec3(0.3, 0.85, 1.0), n2);
     c += neb * smoothstep(0.45, 0.85, n) * 0.34 * smoothstep(-0.05, 0.3, h);
+    lit += smoothstep(0.5, 0.9, n) * 0.22 * smoothstep(-0.05, 0.3, h);
   }
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, 1.0 - clamp(lit, 0.0, 0.9) * glowOn);
   #include <colorspace_fragment>
 }`;
 // bầu sáng đơn giản để tạo phản chiếu / ánh sáng môi trường (không có chi tiết, chỉ dải màu + vầng mặt trời)
@@ -728,6 +842,7 @@ export class World {
     scene.add(this.sunLight, this.sunLight.target);
     const sh = this.sunLight.shadow;
     sh.mapSize.set(2048, 1024);
+    this.fxOn = false; // hiệu ứng mức "Đẹp" (post.js): bóng đổ nét và mềm hơn, bóng mây trôi trên mặt đất
     sh.bias = -0.0005; sh.normalBias = 0.07;
     sh.radius = 3.2; // mép bóng mềm (tính theo ô ảnh bóng)
     sh.intensity = 0.86;
@@ -744,6 +859,7 @@ export class World {
     }
     Object.assign(sh.camera, { left: x0, right: x1, bottom: y0, top: y1, near: 1, far: 220 });
     sh.camera.updateProjectionMatrix();
+    this.shBox = [x1 - x0, y1 - y0];
     this.texel = [(x1 - x0) / sh.mapSize.x, (y1 - y0) / sh.mapSize.y];
     // đèn hắt từ phía trước-phải: viền sáng dọc mép nhân vật khi nhìn từ sau lưng
     this.kick = new THREE.DirectionalLight(0xffffff, 0);
@@ -779,6 +895,53 @@ export class World {
     this.sunLight.castShadow = on && hi();
   }
 
+  // Bật / tắt phần "hiệu ứng ánh sáng" trong cảnh (đi cùng hậu kỳ ở post.js): ảnh bóng to gấp rưỡi nên mép bóng nét hơn mà vẫn mềm;
+  // bóng mây trôi chậm trên mặt đất ở các màn ngoài trời.
+  setFx(on) {
+    on = !!on && hi();
+    const sh = this.sunLight.shadow, size = on ? [3072, 1536] : [2048, 1024];
+    if (sh.mapSize.x !== size[0]) {
+      sh.mapSize.set(size[0], size[1]);
+      if (sh.map) { sh.map.dispose(); sh.map = null; }
+      this.texel = [this.shBox[0] / size[0], this.shBox[1] / size[1]];
+    }
+    sh.radius = on ? 4.6 : 3.2;
+    this.fxOn = on;
+    if (this.cloudShade) this.cloudShade.visible = on;
+    if (this.spriteHalo) this.spriteHalo.visible = on;
+    this._fxLight();
+  }
+  // hiệu ứng bật: bớt ánh sáng tản, thêm nắng — khối rõ hơn, bóng đổ đậm và có màu hơn (tắt thì về đúng như cũ)
+  _fxLight() {
+    if (!this.baseLight) return;
+    const on = this.fxOn && hi(), B = this.baseLight;
+    this.hemi.intensity = B[0] * (on ? 0.84 : 1);
+    this.sunLight.intensity = B[1] * (on ? 1.14 : 1);
+    this.scene.environmentIntensity = B[2] * (on ? 0.9 : 1);
+    this.sunLight.shadow.intensity = on ? 0.93 : 0.86;
+  }
+
+  // Bóng mây: một tấm phủ rất nhạt sát mặt đất, hoạ tiết đốm mềm trôi chậm (chỉ mức "Đẹp", các màn ngoài trời ban ngày)
+  _cloudShade(color, opacity) {
+    const tex = this.own(canvasTex(256, 256, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      const R = rng(131);
+      for (let i = 0; i < 9; i++) blotch(c, w, h, R() * w, R() * h, 34 + R() * 46, '255,255,255', 0.85);
+    }));
+    tex.repeat.set(600 / 150, 600 / 150);
+    const mat = this.own(basic(color, { map: tex, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    const m = new THREE.Mesh(this.own(new THREE.PlaneGeometry(600, 600, 1, 150)), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.022;
+    m.renderOrder = 0;
+    m.userData.noShadow = true;
+    m.visible = this.fxOn;
+    this.root.add(m);
+    this.cloudShade = m;
+    this.snaps.push({ obj: m, step: 150 });
+    this.anim.push((dt) => { tex.offset.x = (tex.offset.x + dt * 0.006) % 1; tex.offset.y = (tex.offset.y + dt * 0.0022) % 1; });
+  }
+
   // Đổi chủ đề / số đường đua. Trả về true nếu có dựng lại.
   configure(themeId, tracks = 1) {
     const theme = THEMES[themeId] || THEMES.rainbow;
@@ -791,15 +954,23 @@ export class World {
     this.tracks = tracks;
     this.trackX = tracks === 2 ? [-(TRACK_W / 2 + 0.3), TRACK_W / 2 + 0.3] : [0];
     this.halfW = tracks === 2 ? TRACK_W + 0.3 : TRACK_W / 2;
+    if (theme.ski) { // Núi Tuyết: một đường trượt rộng cho mỗi bé (không chia làn)
+      const sh = tracks === 2 ? SKI.halfDuo : SKI.half;
+      this.trackX = tracks === 2 ? [-(sh + SKI.gapDuo / 2), sh + SKI.gapDuo / 2] : [0];
+      this.halfW = tracks === 2 ? sh * 2 + SKI.gapDuo / 2 : sh;
+    }
     this.sideOff = this.halfW - TRACK_W / 2;
     this.R = rng(20261214 + THEME_IDS.indexOf(theme.base || theme.id) * 977 + (theme.zone || 0) * 131);
     this.pools = []; this.arches = []; this.floaters = []; this.anim = []; this.sprites = []; this.archGeos = {}; this.banners = {};
     this.glowItems = [];
+    this.snaps = []; // vật dài chạy dọc đường (cọc mốc, dây cáp…): bám theo camera từng bước `step` mét
     this.backdrops = [];
     this.stageFx = null;
     this.hideArchesBefore = null;
     this.stars = null;
     this.caustics = null;
+    this.cloudShade = null;
+    this.spriteHalo = null;
     const high = hi();
     const s = this.scene, L = theme.light;
     s.fog.color.setHex(theme.fog[0]); s.fog.near = theme.fog[1]; s.fog.far = theme.fog[2];
@@ -818,6 +989,8 @@ export class World {
     s.environment = env;
     s.environmentIntensity = L.env[3];
     if (high && !env) this.hemi.intensity += 0.9;
+    this.baseLight = [this.hemi.intensity, this.sunLight.intensity, s.environmentIntensity];
+    this._fxLight();
     this.decor = new THREE.Group(); // vật trang trí trên trời (không uốn cong, không sương, không bóng)
     this.root.add(this.decor);
     this.glows = new Glows(this.root, 160);
@@ -828,12 +1001,17 @@ export class World {
       this.ground.position.y = theme.golf ? -0.02 : -0.6;
       this.trackMeshes = [];
       this.curb = null;
+    } else if (theme.ski) { // đường trượt do snow.js dựng (trong _scenery_snow)
+      this.trackMeshes = [];
+      this.curb = null;
+      this._sprite();
     } else {
       this._track();
       this._sprite();
     }
     this['_scenery_' + (theme.base || theme.id)]();
-    if (!theme.stage && !theme.flat) this._arches();
+    if (high && theme.cloudShade) this._cloudShade(theme.cloudShade[0], theme.cloudShade[1]);
+    if (!theme.stage && !theme.flat && !theme.ski) this._arches();
     this._backdrop(BACKDROPS[theme.id] || []);
     // bóng đổ: mọi vật đặc đều đổ và nhận bóng, trừ trời và vật ở rất xa
     this.decor.traverse((o) => { o.userData.noShadow = true; });
@@ -846,7 +1024,7 @@ export class World {
     const C = (h) => ({ value: new THREE.Color(h) });
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: C(0x4fb0ff), mid: C(0x9fd8ff), bottom: C(0xffe3f0), sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: C(0xffffff), sunGlow: { value: 0 }, mode: { value: 0 }, time: clock.uTime, detail: { value: 1 } },
+      uniforms: { top: C(0x4fb0ff), mid: C(0x9fd8ff), bottom: C(0xffe3f0), sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: C(0xffffff), sunGlow: { value: 0 }, mode: { value: 0 }, time: clock.uTime, detail: { value: 1 }, glowOn: fxU.uGlowOn },
       vertexShader: SKY_VS, fragmentShader: SKY_FS,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), mat);
@@ -883,6 +1061,16 @@ export class World {
     m.renderOrder = -8;
     this.root.add(m);
     this.sprites.push({ m, off: [ox, oy, oz], bob });
+    if (id === 'zombie' || id === 'space') { // Mặt Trăng / Trái Đất: vầng sáng mềm phía sau (chỉ hiện khi bật hiệu ứng) — mặt cười vẫn rõ nét
+      const ht = this.own(canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 14, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.45, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }, false));
+      const hm = this.own(emitBlend(new THREE.MeshBasicMaterial({ map: ht, color: id === 'space' ? 0x9fd0ff : 0xffe9c0, transparent: true, opacity: id === 'space' ? 0.5 : 0.24, fog: false, depthWrite: false, toneMapped: false }), true));
+      const halo = new THREE.Mesh(this.own(new THREE.PlaneGeometry(w * 1.9, h * 1.9)), hm);
+      halo.position.z = -1;
+      halo.renderOrder = -9;
+      halo.visible = this.fxOn;
+      m.add(halo);
+      this.spriteHalo = halo;
+    }
   }
 
   _ground() {
@@ -1432,7 +1620,7 @@ export class World {
   _skyRainbow() {
     const g = new THREE.Group();
     RAINBOW.forEach((c, i) => {
-      const m = new THREE.Mesh(this.own(new THREE.TorusGeometry(150 - i * 7, 3.6, 6, 96, Math.PI)), this.own(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.42, fog: false, depthWrite: false, toneMapped: false })));
+      const m = new THREE.Mesh(this.own(new THREE.TorusGeometry(150 - i * 7, 3.6, 6, 96, Math.PI)), this.own(emitBlend(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.42, fog: false, depthWrite: false, toneMapped: false }))));
       m.renderOrder = -9;
       g.add(m);
     });
@@ -1902,6 +2090,7 @@ export class World {
 
   // ---------------- Hồ Câu Cá ----------------
   _scenery_fish() { buildPond(this, { canvasTex, GROUND, causticsTexture }); }
+  _scenery_snow() { buildSnow(this, { canvasTex, SPAN, TRACK_TILE }); }
 
   // Đồi Golf: chỉ có mây trên trời; sân của từng hố do golfview.js dựng
   // ---------------- Thung Lũng Khủng Long: rừng dương xỉ, hồ nước, núi lửa xa; bạn khủng long chạy cùng bé ----------------
@@ -2165,6 +2354,7 @@ export class World {
     const tz = Math.round((focusZ - 160 * sg) / TRACK_TILE) * TRACK_TILE;
     for (const m of this.trackMeshes) m.position.z = tz;
     if (this.curb) this.curb.position.z = Math.round((focusZ - 160 * sg) / 2) * 2;
+    for (const sn of this.snaps) sn.obj.position.z = Math.round((focusZ - 160 * sg) / sn.step) * sn.step;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
     for (const pl of this.pools) {
       let dirty = false;

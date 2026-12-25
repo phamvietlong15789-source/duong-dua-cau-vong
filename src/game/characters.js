@@ -5,6 +5,7 @@
 // Các phần không chuyển động tương đối được gộp thành một khối (tô màu theo đỉnh) để TV vẽ nhanh.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { soft, gloss, glass, basic, bendMaterial, starGeometry, blobTexture, textTexture, shadowize, hi } from './materials.js';
 import { clamp, damp } from '../shared/util.js';
 
@@ -44,6 +45,14 @@ function geos() {
     tooth: new THREE.BoxGeometry(0.042, 0.052, 0.02),
   };
   return GEO[t];
+}
+// quả bông trên mũ len: khối cầu hơi sần
+function lumpyBall() {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const k = 1 + 0.1 * Math.sin(p.getX(i) * 9 + p.getY(i) * 7) * Math.cos(p.getZ(i) * 8); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
+  g.computeVertexNormals();
+  return g;
 }
 const SHADOW = new THREE.PlaneGeometry(1.3, 1.3);
 let shadowMat = null;
@@ -408,6 +417,60 @@ export class Character {
 
   setGear(themeId) {
     if (this.helmet) this.helmet.visible = themeId === 'ocean' || themeId === 'space';
+    const ski = themeId === 'snow';
+    if (ski && !this.gear) this._buildSkiGear();
+    if (this.gear) for (const o of this.gear.all) o.visible = ski;
+    if (!ski && this.gear) this.pivot.rotation.x = 0;
+  }
+
+  // Đồ trượt tuyết (màn Núi Tuyết): đôi ván cong hai đầu dưới chân, hai cây gậy cầm tay, mũ len có quả bông.
+  // Nhân vật từ ảnh chỉ có đôi ván (tấm ảnh phẳng không có tay, đầu để gắn gậy, mũ).
+  _buildSkiGear() {
+    const def = this.def, all = [];
+    const col = def.accent || 0xff5c5c;
+    // ván: thân dài bo tròn + hai đầu vểnh lên (cong hai đầu nên quay mặt hướng nào cũng đúng)
+    const rb = new RoundedBoxGeometry(1, 1, 1, 2, 0.4), box = new THREE.BoxGeometry(1, 1, 1);
+    const ski = bake([
+      P(rb, col, [0, 0, 0], [0.135, 0.04, 1.2], null, 0.85, 1.05),
+      P(rb, col, [0, 0.045, 0.66], [0.135, 0.04, 0.26], [-0.5, 0, 0], 0.9, 1.05),
+      P(rb, col, [0, 0.03, -0.64], [0.135, 0.04, 0.2], [0.4, 0, 0], 0.9, 1.05),
+      P(box, 0xffffff, [0, 0.022, 0.05], [0.1, 0.012, 0.5], null, 1, 1),
+      P(rb, 0x3a2350, [0, 0.04, 0.05], [0.15, 0.06, 0.26], null, 0.9, 1),
+    ]);
+    rb.dispose(); box.dispose();
+    const skiMat = gloss(0xffffff, { vc: true, rough: 0.3 });
+    const wide = def.img ? 0.24 : 0.16;
+    for (const s of [-1, 1]) all.push(this._mesh(this.pivot, s < 0 ? ski : ski.clone(), skiMat, [wide * s, 0.035, 0.1]));
+    const gear = { all, poles: [], skis: all.slice(0, 2) };
+    if (!def.img) {
+      // gậy: đầu trên nằm ở bàn tay, có vòng chặn gần mũi gậy
+      const cyl = new THREE.CylinderGeometry(1, 1, 1, 8), disc = new THREE.CylinderGeometry(1, 1, 1, 12);
+      const pole = bake([
+        P(cyl, 0xdfe6f0, [0, -0.5, 0], [0.016, 1.04, 0.016], null, 1, 1),
+        P(cyl, 0x3a2350, [0, 0.02, 0], [0.024, 0.16, 0.024], null, 1, 1),
+        P(disc, col, [0, -0.93, 0], [0.065, 0.015, 0.065], null, 1, 1),
+      ]);
+      cyl.dispose(); disc.dispose();
+      for (const s of [-1, 1]) {
+        const m = this._mesh(this.arms[s < 0 ? 0 : 1], s < 0 ? pole : pole.clone(), skiMat, [0.06 * s, -0.3, 0]);
+        gear.poles.push(m);
+        all.push(m);
+      }
+      // mũ len: chỏm tròn màu của nhân vật, vành trắng gấp mép, quả bông trắng trên đỉnh
+      const dome = new THREE.SphereGeometry(1, hi() ? 22 : 14, hi() ? 10 : 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      const ring = new THREE.TorusGeometry(1, 0.16, 8, hi() ? 24 : 14);
+      ring.rotateX(Math.PI / 2);
+      const pom = lumpyBall();
+      const hat = bake([
+        P(dome, col, [0, 0.16, -0.01], [0.475, 0.36, 0.445], null, 0.8, 1.06),
+        P(ring, 0xffffff, [0, 0.19, -0.01], [0.445, 0.5, 0.415], null, 0.9, 1.02),
+        P(pom, 0xffffff, [0, 0.55, -0.02], 0.115, null, 0.85, 1.03),
+      ]);
+      dome.dispose(); ring.dispose(); pom.dispose();
+      all.push(this._mesh(this.head, hat, soft(0xffffff, { vc: true, rough: 0.92, rimK: 1.2 })));
+    }
+    this.gear = gear;
+    for (const o of all) shadowize(o);
   }
 
   // Mũi tên trên đầu (người chơi)
@@ -482,7 +545,7 @@ export class Character {
 
     // tư thế đích: thân (by, bx, bz), chân (ll, rl), tay (ax*, az* = giơ sang ngang), đầu (hx, hz)
     let by = 0, bx = 0, bz = clamp(-(st.laneV || 0) * 0.05, -0.32, 0.32), ll = 0, rl = 0, axL = 0, axR = 0, azL = 0.1, azR = 0.1, hx = 0, hz = 0;
-    let mouth = 'grin', eyes = 'open', mo = 1, k = 1, lzL = 0, lzR = 0;
+    let mouth = 'grin', eyes = 'open', mo = 1, k = 1, lzL = 0, lzR = 0, pole = 0.4;
     const brows = 0;
     if (mode === 'run') {
       mouth = 'open';
@@ -515,6 +578,16 @@ export class Character {
       ({ by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mo, lzL = 0, lzR = 0 } = this._dancePose(st));
       mouth = st.happy ? 'wide' : 'open'; eyes = st.happy ? 'happy' : 'open';
       k = 1.6; // động tác nhảy dứt khoát hơn
+    } else if (mode === 'ski') {
+      // trượt tuyết: gối chùng, người đổ về trước, nghiêng vào khúc lượn. st.tuck ngồi thấp thu người · st.air đang bay ·
+      // st.push (0..1) đang chống gậy đẩy · st.stumble đang ngã lăn
+      bz = clamp(-(st.laneV || 0) * 0.075, -0.5, 0.5);
+      mouth = 'open';
+      if (stumble > 0) { by = 0.1 * Math.abs(Math.sin(this.time * 15)); bx = Math.sin(this.time * 11) * 0.45; ll = -0.6; rl = 0.5; axL = -1.2; axR = 0.8; azL = azR = 1.2; mouth = 'o'; pole = 1.3; }
+      else if (st.air) { by = 0.04; bx = 0.2; ll = rl = -0.55; axL = axR = -0.2; azL = azR = 1.35; hx = -0.15; mouth = 'wide'; eyes = 'happy'; pole = 1.1; }
+      else if (st.tuck) { by = -0.1; bx = 0.62; ll = rl = -0.8; axL = axR = -1.25; azL = azR = -0.12; hx = -0.55; pole = 1.5; }
+      else if (st.push > 0.05) { const c = Math.sin(this.time * 10); by = -0.04 - 0.03 * c; bx = 0.3 + 0.14 * c; ll = rl = -0.42; axL = axR = -0.55 + 0.75 * c; azL = azR = 0.3; hx = -0.2; pole = 0.25 + 0.5 * c; mouth = 'wide'; }
+      else { by = -0.04 + Math.sin(this.time * 5) * 0.012; bx = 0.26 + (st.slope || 0) * 0.12; ll = rl = -0.42; axL = axR = -0.5; azL = azR = 0.34; hx = -0.18; }
     } else if (mode === 'pose') { // tư thế cho sẵn (câu cá…): st.pose = { by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mouth, eyes, k }
       const q = st.pose || {};
       by = q.by || 0; bx = q.bx || 0; bz = q.bz || 0; ll = q.ll || 0; rl = q.rl || 0; axL = q.axL || 0; axR = q.axR || 0;
@@ -539,6 +612,11 @@ export class Character {
     this.arms[1].rotation.x = damp(this.arms[1].rotation.x, axR, 18, dt);
     this.arms[0].rotation.z = damp(this.arms[0].rotation.z, -azL, 12 * k, dt);
     this.arms[1].rotation.z = damp(this.arms[1].rotation.z, azR, 12 * k, dt);
+    if (this.gear && this.gear.poles.length) { // gậy trượt tuyết: giữ góc so với mặt đất dù tay đưa tới đâu (pole = góc ngả về sau)
+      this.poleA = damp(this.poleA || 0.4, pole, 12, dt);
+      this.gear.poles[0].rotation.x = this.poleA - this.arms[0].rotation.x;
+      this.gear.poles[1].rotation.x = this.poleA - this.arms[1].rotation.x;
+    }
     if (this.tail) this.tail.rotation.y = Math.sin(this.time * (mode === 'run' || mode === 'dance' ? 9 : 4)) * 0.35;
     if (this.ears) this.ears.forEach((e, i) => { e.rotation.x = -0.3 * amp + Math.sin(this.phase + i) * 0.12 * amp + (mode === 'dance' ? Math.sin((st.beat || 0) * Math.PI * 2 + i) * 0.15 : 0); });
     this.head.rotation.x = damp(this.head.rotation.x, hx, 8, dt);
@@ -601,6 +679,12 @@ export class Character {
       if (st.slide) { sy = 0.6; rx = -0.5; }
       else if (st.air) { sy = 1.07; }
       else { by = Math.abs(s) * 0.13 * amp; rz = s * 0.1 * amp; sy = 1 - (1 - Math.abs(s)) * 0.05 * amp; }
+    } else if (mode === 'ski') { // nghiêng theo khúc lượn, ngồi thấp thì co lại, ngã thì lắc lư
+      rz = clamp(-(st.laneV || 0) * 0.06, -0.4, 0.4);
+      if (st.stumble) { rz = Math.sin(this.time * 13) * 0.6; by = 0.1 * Math.abs(Math.sin(this.time * 15)); }
+      else if (st.air) sy = 1.06;
+      else if (st.tuck) { sy = 0.66; rx = -0.25; }
+      else by = Math.sin(this.time * 5) * 0.012;
     } else if (mode === 'cheer' || mode === 'wave') {
       const c = Math.sin(this.time * 9);
       by = Math.max(0, c) * (mode === 'cheer' ? 0.35 : 0.12);
