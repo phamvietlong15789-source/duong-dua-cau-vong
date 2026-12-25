@@ -3,7 +3,7 @@
 // Phong cách: hoạt hình 3D mềm — khối bo tròn, bề mặt mịn, bóng đổ mềm, viền sáng, màu chuyển mượt.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { soft, gloss, matte, glow, glass, basic, makeSoft, shade, ball, lumpy, merged, starGeometry, textTexture, blobTexture, shadowize, rim, clock, bend, hi } from './materials.js';
+import { soft, gloss, matte, glow, glass, basic, makeSoft, shade, ball, lumpy, merged, starGeometry, textTexture, blobTexture, shadowize, rim, clock, bend, hi, BEND_PARS, bendCode, bendUniforms } from './materials.js';
 import { Glows } from './fx.js';
 import { rng, clamp, damp } from '../shared/util.js';
 import { buildPond } from './pond.js';
@@ -1173,10 +1173,11 @@ export class World {
     if (high) {
       const tex = this.own(causticsTexture());
       const mat = this.own(new THREE.ShaderMaterial({
-        uniforms: { map: { value: tex }, time: clock.uTime, uBendY: bend.uBendY, uBendX: bend.uBendX },
-        vertexShader: `uniform float uBendY; uniform float uBendX; varying vec2 vW; varying float vD;
+        uniforms: bendUniforms({ map: { value: tex }, time: clock.uTime }),
+        vertexShader: `${BEND_PARS} varying vec2 vW; varying float vD;
           void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; vec4 mv = viewMatrix * wp; vD = -mv.z;
-            mv.y -= uBendY * mv.z * mv.z; mv.x += uBendX * mv.z * mv.z; gl_Position = projectionMatrix * mv; }`,
+            ${bendCode('mv')}
+            gl_Position = projectionMatrix * mv; }`,
         fragmentShader: `uniform sampler2D map; uniform float time; varying vec2 vW; varying float vD;
           void main(){ float a = texture2D(map, vW * 0.16 + vec2(time * 0.03, time * 0.019)).r; float b = texture2D(map, vW * 0.21 + vec2(-time * 0.024, time * 0.027) + 0.37).r;
             float c = min(a, b) * 1.5 + a * b * 0.5; float fade = 1.0 - smoothstep(20.0, 90.0, vD);

@@ -5,14 +5,51 @@ import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../shared/util.js';
 
-export const bend = { uBendY: { value: 0.0011 }, uBendX: { value: 0 } };
+// Đồi thật (bản 2.5): ngoài độ cong chung (uBendY, uBendX), cả cảnh được nâng lên / hạ xuống theo độ cao của đường đua.
+// uHill: mỗi ô một đỉnh đồi = (bắt đầu ở mét thứ mấy của đường, dài đoạn lên, dài đoạn xuống, cao bao nhiêu) · uHillN: số ô
+// đang dùng · uHillRef: độ cao của đường chỗ các bé đang chạy (để chỗ đó luôn ở độ cao 0 trước camera).
+export const HILL_MAX = 12;
+export const bend = {
+  uBendY: { value: 0.0011 }, uBendX: { value: 0 },
+  uHill: { value: Array.from({ length: HILL_MAX }, () => new THREE.Vector4(1e6, 1, 1, 0)) }, uHillN: { value: 0 }, uHillRef: { value: 0 },
+};
+// khai báo dùng chung cho mọi shader có uốn cảnh
+export const BEND_PARS = `
+uniform float uBendY; uniform float uBendX;
+uniform vec4 uHill[${HILL_MAX}]; uniform int uHillN; uniform float uHillRef;
+float hillS(float t) { t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float hillY(float d) {
+  float y = -uHillRef;
+  for (int i = 0; i < ${HILL_MAX}; i++) {
+    if (i >= uHillN) break;
+    vec4 q = uHill[i];
+    y += q.w * (hillS((d - q.x) / q.y) - hillS((d - q.x - q.y) / q.z));
+  }
+  return y;
+}
+`;
+// Áp vào một điểm đang ở hệ toạ độ camera (biến v): nâng theo độ cao đường đua tại đúng quãng đường của điểm đó
+// (đường đua chạy theo trục −z của thế giới, nên đúng với mọi góc camera), rồi uốn cong như trước.
+export const bendCode = (v) => `
+  if (uHillN > 0) ${v}.xyz += viewMatrix[1].xyz * hillY(-dot(viewMatrix[2].xyz, ${v}.xyz - viewMatrix[3].xyz));
+  ${v}.y -= uBendY * ${v}.z * ${v}.z;
+  ${v}.x += uBendX * ${v}.z * ${v}.z;`;
+export function bendUniforms(u) {
+  u.uBendY = bend.uBendY; u.uBendX = bend.uBendX; u.uHill = bend.uHill; u.uHillN = bend.uHillN; u.uHillRef = bend.uHillRef;
+  return u;
+}
+// đặt các quả đồi của cuộc đua (null / rỗng = đường phẳng)
+export function setHills(list) {
+  const n = Math.min(HILL_MAX, list ? list.length : 0);
+  for (let i = 0; i < n; i++) bend.uHill.value[i].set(list[i].d0, list[i].up, list[i].down, list[i].h);
+  bend.uHillN.value = n;
+  if (!n) bend.uHillRef.value = 0;
+}
 export const rim = { uRimColor: { value: new THREE.Color(0xffffff) }, uRimStrength: { value: 0.3 } };
 export const clock = { uTime: { value: 0 } };
 export const gfx = { tier: 'high' };
 
-const BEND_CODE = `
-  mvPosition.y -= uBendY * mvPosition.z * mvPosition.z;
-  mvPosition.x += uBendX * mvPosition.z * mvPosition.z;
+const BEND_CODE = bendCode('mvPosition') + `
   gl_Position = projectionMatrix * mvPosition;`;
 
 // đung đưa theo "gió / dòng nước": gốc đứng yên, ngọn lắc nhiều (hình khối phải có gốc ở y = 0)
@@ -31,9 +68,8 @@ export function patch(m, { rimK = 0, fresnel = 0, sway = 0, flatWorld = false } 
   m.onBeforeCompile = (shader) => {
     let vs = shader.vertexShader;
     if (!flatWorld) { // vật ở rất xa trên trời (mây, hành tinh) thì không uốn theo mặt đất
-      shader.uniforms.uBendY = bend.uBendY;
-      shader.uniforms.uBendX = bend.uBendX;
-      vs = 'uniform float uBendY;\nuniform float uBendX;\n' + vs;
+      bendUniforms(shader.uniforms);
+      vs = BEND_PARS + vs;
       if (vs.includes('#include <project_vertex>')) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>' + BEND_CODE);
       else vs = vs.replace('gl_Position = projectionMatrix * mvPosition;', BEND_CODE);
     }
@@ -54,7 +90,7 @@ export function patch(m, { rimK = 0, fresnel = 0, sway = 0, flatWorld = false } 
       shader.fragmentShader = 'uniform vec3 uRimColor;\nuniform float uRimStrength;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', code);
     }
   };
-  m.customProgramCacheKey = () => 'soft3|' + rimK + '|' + fresnel + '|' + sway + '|' + flatWorld;
+  m.customProgramCacheKey = () => 'soft4|' + rimK + '|' + fresnel + '|' + sway + '|' + flatWorld;
   return m;
 }
 export const bendMaterial = (m) => patch(m);

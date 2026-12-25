@@ -1,6 +1,6 @@
 // Hạt hiệu ứng: lấp lánh khi nhặt sao, bụi chân chạy, vệt cầu vồng khi tăng tốc, pháo giấy khi về đích
 import * as THREE from 'three';
-import { bend } from './materials.js';
+import { BEND_PARS, bendCode, bendUniforms } from './materials.js';
 
 // cỡ hạt tính theo chiều cao màn hình (dùng chung cho mọi hệ hạt)
 export const pointScale = { value: 500 };
@@ -33,13 +33,13 @@ function tex(kind) {
 
 const VS = `
 attribute vec3 pcolor; attribute float psize; attribute float palpha;
-uniform float uScale; uniform float uBendY; uniform float uBendX;
+uniform float uScale;
+${BEND_PARS}
 varying vec3 vC; varying float vA;
 void main() {
   vC = pcolor; vA = palpha;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  mvPosition.y -= uBendY * mvPosition.z * mvPosition.z;
-  mvPosition.x += uBendX * mvPosition.z * mvPosition.z;
+  ${bendCode('mvPosition')}
   gl_PointSize = psize * uScale / max(0.2, -mvPosition.z);
   gl_Position = projectionMatrix * mvPosition;
 }`;
@@ -76,7 +76,7 @@ export class Particles {
     g.setDrawRange(0, 0);
     this.geo = g;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex(kind) }, uScale: pointScale, uBendY: bend.uBendY, uBendX: bend.uBendX },
+      uniforms: bendUniforms({ map: { value: tex(kind) }, uScale: pointScale }),
       vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
@@ -159,7 +159,7 @@ export class Glows {
     g.setDrawRange(0, 0);
     this.geo = g;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex('soft') }, uScale: pointScale, uBendY: bend.uBendY, uBendX: bend.uBendX },
+      uniforms: bendUniforms({ map: { value: tex('soft') }, uScale: pointScale }),
       vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     this.points = new THREE.Points(g, this.mat);

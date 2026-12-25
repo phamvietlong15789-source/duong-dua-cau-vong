@@ -3,10 +3,11 @@
 // Chặng cuối: đua cùng Khủng Long Vua (bạn hiền, chạy cạnh đường, không đuổi bắt) — về trước bạn ấy là chinh phục cả thung lũng.
 // Hai bé chơi: bé nào làm được nhiệm vụ cũng tính.
 
+// hill: độ cao đồi của vùng (1 = như các màn đua thường) — càng về sau đồi càng cao, vùng núi lửa dốc nhất (bản 2.5)
 export const ZONES = [
-  { id: 'fern', name: 'Rừng Dương Xỉ', theme: 'dino' },
-  { id: 'lake', name: 'Hồ Cổ Dài', theme: 'dinoLake' },
-  { id: 'volcano', name: 'Núi Lửa', theme: 'dinoVolcano' },
+  { id: 'fern', name: 'Rừng Dương Xỉ', theme: 'dino', hill: 0.85 },
+  { id: 'lake', name: 'Hồ Cổ Dài', theme: 'dinoLake', hill: 1 },
+  { id: 'volcano', name: 'Núi Lửa', theme: 'dinoVolcano', hill: 1.25 },
 ];
 
 // len: dài bao nhiêu mét · diff: độ dày vật cản & tốc độ bạn thú · mud: vũng bùn nhiều hay ít (0–4)

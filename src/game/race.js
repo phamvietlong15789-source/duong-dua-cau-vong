@@ -21,6 +21,25 @@ const NO_INPUT = { lane: 0, run: 0, jump: false, crouch: false, boost: false };
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // địa hình: lên dốc thì cùng sức chạy sẽ chậm hơn, xuống dốc nhanh hơn, ngồi xuống khi xuống dốc thì trượt nhanh hơn nữa
 const UPHILL = 0.24, DOWNHILL = 0.16, DOWNSLIDE = 0.2;
+// Đồi thật (bản 2.5): đường đua có độ cao theo quãng đường. Mỗi quả đồi lên mềm (dài up mét) rồi xuống mềm (dài down mét),
+// cao h mét; độ cao của đường = tổng các quả đồi. ref: độ dốc (mét cao / mét dài) được coi là "dốc hết cỡ" trong luật tốc độ
+// (slope = ±1) · cover: phần quãng đường là dốc · first / last: đầu và cuối đường để phẳng · gap: hai đồi cách nhau ít nhất
+// chừng này mét · max: nhiều nhất bao nhiêu đỉnh (bằng số ô trong shader). Kiểu đồi: low = gò thấp · high = đồi cao ·
+// wave = đồi đôi lượn sóng (2 đỉnh liền nhau, lap: đồi sau bắt đầu khi đồi trước mới xuống được một phần) ·
+// slide = leo ngắn rồi dốc trượt dài. w: hay gặp cỡ nào.
+export const HILL = {
+  ref: 0.17, cover: [0.4, 0.45], first: 60, last: 70, gap: 14, max: 12, steep: 0.38, // steep: chỗ dốc nhất của đoạn lên không quá chừng này
+  kinds: {
+    low: { up: [24, 30], down: [24, 30], h: [2.7, 3.3], w: 1.0 },
+    high: { up: [50, 60], down: [46, 56], h: [8, 10], w: 1.3 },
+    wave: { up: [32, 38], down: [30, 36], h: [4.4, 5.4], w: 0.9, n: 2, lap: 0.35 },
+    slide: { up: [38, 44], down: [92, 108], h: [8.5, 10], w: 1.0 },
+  },
+};
+// số đỉnh đồi theo chiều dài đường: 650 m → 3, 1300 m → 7, 1950 m → 10, các chặng hành trình 450–950 m → 2–5
+export const hillCount = (L) => Math.min(HILL.max, Math.max(2, Math.round((L - 130) / 175)));
+const hillS = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const hillG = (t) => (t <= 0 || t >= 1 ? 0 : 6 * t * (1 - t));
 // Đua 2 bé: một bé đứng yên lâu (hoặc ra khỏi khung hình) trong lúc bạn còn chạy thì bé đó "nghỉ": một đám mây chở
 // nhân vật bay theo sau bạn (không va vật cản, không nhặt sao), bạn chạy hết sức không phải chờ. Bản 2.4: mây không còn lao
 // lên đuổi bạn — ở gần thì bay chậm hơn bạn một chút nên bé nghỉ tụt dần ra sau; tụt tới chừng far mét thì bay bằng bạn để
@@ -51,14 +70,14 @@ const slopeFactor = (slope, sliding) => (slope >= 0 ? 1 - UPHILL * slope : 1 + (
 function makeRacer(def, isPlayer, lane, d, track) {
   return {
     def, isPlayer, lane, d, track, idx: 0, x: LANES[lane + 1], laneV: 0, y: 0, vy: 0, speed: 0, slideT: 0, stumbleT: 0, invulnT: 0, boostT: 0, mudT: 0,
-    jumpBuf: 0, finished: false, finishTime: 0, ai: null, meter: 0, starCount: 0, bumps: 0, seg: -1,
+    jumpBuf: 0, finished: false, finishTime: 0, ai: null, meter: 0, starCount: 0, bumps: 0, seg: -1, hseg: '',
     resting: false, stillT: 0, awayT: 0, restIn: 0, restSum: 0, // đua 2 bé: đang nghỉ trên mây, đứng yên bao lâu, nghỉ tổng cộng bao lâu
     fx: { shoe: 0, shield: 0, magnet: 0, dino: 0 }, itemCount: 0, // vật phẩm đang dùng (còn bao nhiêu giây), đã nhặt bao nhiêu
   };
 }
 
 export class Race {
-  constructor({ length = 'short', difficulty = 'easy', seed = Date.now() & 0xffff, playerDefs, rivalDefs, physics, bounces = false, chase = false, mud = false, items = false, itemKinds = null, mudRate = 2, king = null }) {
+  constructor({ length = 'short', difficulty = 'easy', seed = Date.now() & 0xffff, playerDefs, rivalDefs, physics, bounces = false, chase = false, mud = false, items = false, itemKinds = null, mudRate = 2, king = null, hills = 1 }) {
     this.length = typeof length === 'number' ? length : LENGTHS[length] || LENGTHS.short;
     this.diff = GAPS[difficulty] ? difficulty : 'easy';
     this.rand = rng(seed);
@@ -68,6 +87,7 @@ export class Race {
     this.apex = (this.jumpV * this.jumpV) / (2 * this.grav); // độ cao cú nhảy
     this.bounceV = Math.sqrt(2 * this.grav * 3.3); // bong bóng nâng lên cao ~3,3 m
     this.hasBounces = !!bounces;
+    this.hillK = clamp(+hills || 0, 0, 1.4); // độ cao đồi: 1 = bình thường, hành trình: vùng đầu thấp hơn, vùng núi lửa cao hơn; 0 = đường phẳng
     this.hasMud = !!mud;
     this.mudRate = mudRate;
     this.muds = [];
@@ -113,48 +133,123 @@ export class Race {
     this._generate();
   }
 
-  // Địa hình theo quãng đường: đoạn thẳng xen khúc cua trái/phải và đồi (lên dốc rồi xuống dốc).
-  // Làn đường, vật cản, va chạm giữ nguyên; khúc cua chỉ uốn hình ảnh, dốc thì đổi tốc độ.
+  // Địa hình theo quãng đường: khúc cua trái/phải và đồi thật (bản 2.5). Làn đường, vật cản, va chạm giữ nguyên;
+  // khúc cua chỉ uốn hình ảnh; đồi thì đường có độ cao thật (hình ảnh nâng lên / hạ xuống theo) và đổi tốc độ theo độ dốc.
+  // Khúc cua và đồi xếp độc lập nên có lúc vừa cua vừa lên dốc.
   _terrain() {
-    const R = this.rand, L = this.length, segs = [];
-    let d = 60, k = 0, dir = R() < 0.5 ? -1 : 1;
-    while (true) {
-      d += 28 + R() * 40; // đoạn thẳng
-      const hill = k % 3 === 1;
-      const len = hill ? 0 : 55 + R() * 35;
-      const up = 42 + R() * 22, down = 40 + R() * 18;
-      if (d + (hill ? up + down : len) > L - 70) break;
-      if (hill) {
-        segs.push({ d0: d, d1: d + up, kind: 'up' });
-        segs.push({ d0: d + up, d1: d + up + down, kind: 'down' });
-        d += up + down;
-      } else {
-        if (R() < 0.75) dir = -dir; // thường đổi chiều so với khúc cua trước
-        segs.push({ d0: d, d1: d + len, kind: dir < 0 ? 'left' : 'right', amt: 0.7 + R() * 0.3 });
-        d += len;
-      }
-      k++;
+    const R = this.rand, L = this.length;
+    const curves = [];
+    let d = 60 + 20 + R() * 50, dir = R() < 0.5 ? -1 : 1;
+    for (;;) {
+      const len = 55 + R() * 35;
+      if (d + len > L - 70) break;
+      if (R() < 0.75) dir = -dir; // thường đổi chiều so với khúc cua trước
+      curves.push({ d0: d, d1: d + len, kind: dir < 0 ? 'left' : 'right', amt: 0.7 + R() * 0.3 });
+      d += len + 70 + R() * 90;
     }
-    this.terrain = segs;
+    this.curves = curves;
+    this.hills = this.hillK > 0 ? this._hills() : [];
+    // danh sách gộp (để xem / thử): khúc cua + từng đoạn lên dốc, xuống dốc
+    this.terrain = [...curves, ...this.hills.flatMap((q) => [{ d0: q.d0, d1: q.d0 + q.up, kind: 'up', hill: q.kind }, { d0: q.d0 + q.up, d1: q.d1, kind: 'down', hill: q.kind }])]
+      .sort((a, b) => a.d0 - b.d0);
   }
 
-  // { curve: −1..1 (âm = cua trái), slope: −1..1 (dương = lên dốc) }, chuyển mềm trong 12 m ở hai đầu mỗi đoạn
+  // Xếp đồi: đúng hillCount(L) đỉnh, không có hai đồi cùng kiểu liền nhau, tổng chiều dài dốc nằm trong HILL.cover của đường.
+  _hills() {
+    const R = this.rand, L = this.length, K = HILL.kinds, k = this.hillK;
+    const n = hillCount(L), room = L - HILL.first - HILL.last;
+    const rnd = ([a, b]) => a + R() * (b - a);
+    let best = null;
+    for (let tries = 0; tries < 60; tries++) {
+      // chọn kiểu cho từng đồi
+      const seq = [];
+      let left = n, prev = '';
+      while (left > 0) {
+        const names = Object.keys(K).filter((x) => x !== prev && (K[x].n || 1) <= left);
+        const wt = names.map((x) => K[x].w * (x === 'high' || x === 'slide' ? 0.6 + 0.4 * k : 1)); // đường càng dốc càng hay gặp đồi cao
+        let r = R() * wt.reduce((a, b) => a + b, 0), name = names[names.length - 1];
+        for (let i = 0; i < names.length; i++) { r -= wt[i]; if (r < 0) { name = names[i]; break; } }
+        seq.push(name); left -= K[name].n || 1; prev = name;
+      }
+      if (n >= 3 && !seq.includes('high') && !seq.includes('slide')) continue; // đường nào cũng có ít nhất một đồi lớn
+      // kích thước từng đồi: hillK nhân vào chiều cao (đồi cao hơn và dốc hơn); đoạn lên quá dốc thì kéo dài ra cho vừa HILL.steep
+      const feats = seq.map((name) => {
+        const q = K[name], parts = [];
+        let off = 0;
+        for (let j = 0; j < (q.n || 1); j++) {
+          const h = rnd(q.h) * k, up = Math.max(rnd(q.up), (1.5 * h) / HILL.steep), down = Math.max(rnd(q.down), (1.5 * h) / HILL.steep);
+          if (j > 0) off -= parts[j - 1].down * q.lap;
+          parts.push({ off, up, down, h });
+          off += up + down;
+        }
+        return { name, parts, len: off };
+      });
+      const total = feats.reduce((a, f) => a + f.len, 0);
+      const lo = HILL.cover[0] * L, hi = HILL.cover[1] * L;
+      const f = total < lo ? lo / total : total > hi ? hi / total : 1; // co giãn cả chiều dài lẫn chiều cao (giữ nguyên độ dốc)
+      const fits = total * f + (feats.length - 1) * HILL.gap <= room;
+      const cand = { feats, f, score: Math.abs(Math.log(f)) + (fits ? 0 : 9) };
+      if (!best || cand.score < best.score) best = cand;
+      if (fits && f >= 0.9 && f <= 1.12) break; // vừa đẹp: đồi gần đúng cỡ chuẩn; không thì thử cách xếp khác, cuối cùng lấy cách gần chuẩn nhất
+    }
+    // đặt lên đường: chia phần đường phẳng còn lại cho các khoảng trước / giữa / sau các đồi
+    const { feats } = best;
+    let { f } = best;
+    const m = feats.length;
+    let total = feats.reduce((a, q) => a + q.len, 0) * f;
+    if (total + (m - 1) * HILL.gap > room) { const g = (room - (m - 1) * HILL.gap) / total; f *= g; total *= g; } // đường quá ngắn: thu nhỏ cho vừa
+    const slack = Math.max(0, room - total - (m - 1) * HILL.gap);
+    const ws = Array.from({ length: m + 1 }, () => 0.5 + R());
+    const wsum = ws.reduce((a, b) => a + b, 0);
+    const out = [];
+    let d = HILL.first + (slack * ws[0]) / wsum;
+    feats.forEach((q, j) => {
+      q.parts.forEach((p, i) => {
+        const d0 = d + p.off * f, up = p.up * f, down = p.down * f;
+        out.push({ d0, up, down, h: p.h * f, top: d0 + up, d1: d0 + up + down, kind: q.name, part: i });
+      });
+      d += q.len * f + HILL.gap + (slack * ws[j + 1]) / wsum;
+    });
+    return out;
+  }
+
+  // độ cao của mặt đường (mét) và độ dốc (mét cao / mét dài, dương = lên dốc) tại quãng đường d
+  heightAt(d) {
+    let y = 0;
+    for (const q of this.hills) { if (d <= q.d0) break; if (d < q.d1) y += q.h * (hillS((d - q.d0) / q.up) - hillS((d - q.top) / q.down)); }
+    return y;
+  }
+  gradeAt(d) {
+    let g = 0;
+    for (const q of this.hills) { if (d <= q.d0) break; if (d < q.d1) g += q.h * (hillG((d - q.d0) / q.up) / q.up - hillG((d - q.top) / q.down) / q.down); }
+    return g;
+  }
+
+  // { curve: −1..1 (âm = cua trái) · slope: −1..1 (dương = lên dốc; ±1 = dốc từ HILL.ref trở lên) · grade: độ dốc thật · h: độ cao }
+  // khúc cua chuyển mềm trong 12 m ở hai đầu mỗi đoạn
   terrainAt(d) {
-    let curve = 0, slope = 0;
-    for (const s of this.terrain) {
+    let curve = 0;
+    for (const s of this.curves) {
       if (d < s.d0 - 12) break;
       if (d > s.d1 + 12) continue;
       const w = smooth(s.d0 - 12, s.d0 + 12, d) * (1 - smooth(s.d1 - 12, s.d1 + 12, d));
-      if (s.kind === 'left') curve -= w * s.amt;
-      else if (s.kind === 'right') curve += w * s.amt;
-      else if (s.kind === 'up') slope += w;
-      else slope -= w;
+      curve += (s.kind === 'left' ? -1 : 1) * w * s.amt;
     }
-    return { curve: clamp(curve, -1, 1), slope: clamp(slope, -1, 1) };
+    const grade = this.gradeAt(d);
+    return { curve: clamp(curve, -1, 1), slope: clamp(grade / HILL.ref, -1, 1), grade, h: this.heightAt(d) };
   }
+  // khúc cua đang chạy qua (−1 nếu không)
   segAt(d) {
-    for (let i = 0; i < this.terrain.length; i++) { const s = this.terrain[i]; if (d >= s.d0 && d < s.d1) return i; }
+    for (let i = 0; i < this.curves.length; i++) { const s = this.curves[i]; if (d >= s.d0 && d < s.d1) return i; }
     return -1;
+  }
+  // đang lên hay xuống quả đồi nào: { i, kind: 'up' | 'down', hill } (null nếu đang ở chỗ phẳng)
+  hillAt(d) {
+    const g = this.gradeAt(d);
+    if (Math.abs(g) < 0.03) return null;
+    let i = -1;
+    for (let j = 0; j < this.hills.length; j++) { const q = this.hills[j]; if (d >= q.d0 && d < q.d1 && (g > 0 ? d < q.top : d >= q.top)) i = j; }
+    return i < 0 ? null : { i, kind: g > 0 ? 'up' : 'down', hill: this.hills[i] };
   }
 
   _generate() {
@@ -178,9 +273,9 @@ export class Race {
     let d = 48, k = 0;
     while (d < L - 30) {
       let pat = k < intro.length ? intro[k] : pick();
-      // đoạn xuống dốc: chỉ có cổng (ngồi xuống là vừa chui vừa trượt nhanh) và sao
-      const sg = this.terrain[this.segAt(d)];
-      if (sg && sg.kind === 'down') pat = ['fullBar', 'bar', 'stars'][Math.floor(R() * 3)];
+      // đoạn xuống dốc rõ: chỉ có cổng (ngồi xuống là vừa chui vừa trượt nhanh) và hàng sao
+      // (mấy vật cản làm quen đầu đường thì giữ nguyên, kể cả khi rơi vào đoạn xuống dốc)
+      if (k >= intro.length && this.terrainAt(d).slope < -0.45) pat = ['fullBar', 'bar', 'stars', 'stars'][Math.floor(R() * 4)];
       switch (pat) {
         case 'fullLog': ob(d, FULL, 'log'); arc(d, lane()); break;
         case 'fullBar': ob(d, FULL, 'bar'); line(d - 4.4, lane(), 5, 0.55); break;
@@ -212,8 +307,7 @@ export class Race {
       k++;
     }
     // khúc cua: hàng sao ở làn phía trong để bé nghiêng người lấy
-    for (const sg of this.terrain) {
-      if (sg.kind !== 'left' && sg.kind !== 'right') continue;
+    for (const sg of this.curves) {
       const l = sg.kind === 'left' ? -1 : 1;
       for (let x = sg.d0 + 10; x < sg.d1 - 8; x += 3.2) {
         if (this.obstacles.some((o) => Math.abs(o.d - x) < 5 && (o.lane === l || o.lane === FULL))) continue;
@@ -292,9 +386,14 @@ export class Race {
       const fast = P.fx.dino > 0 ? ITEMS.dino : P.fx.shoe > 0 ? ITEMS.shoe : null;
       if (fast && this.started && !P.finished) want = Math.max(want, fast.min) + fast.add;
       for (const k of ITEM_KINDS) if (P.fx[k] > 0) { P.fx[k] -= dt; if (P.fx[k] <= 0) { P.fx[k] = 0; ev.push({ t: 'itemend', p: i, kind: k }); } }
-      if (this.started && !P.finished) { // vào đoạn địa hình mới: báo để bảng điểm nhắc bé
+      if (this.started && !P.finished) { // vào khúc cua / đoạn lên dốc / xuống dốc mới: báo để bảng điểm nhắc bé
         const si = this.segAt(P.d);
-        if (si !== P.seg) { P.seg = si; if (si >= 0) ev.push({ t: 'terrain', p: i, kind: this.terrain[si].kind }); }
+        if (si !== P.seg) { P.seg = si; if (si >= 0) ev.push({ t: 'terrain', p: i, kind: this.curves[si].kind }); }
+        const hp = this.hillAt(P.d), key = hp ? hp.i + hp.kind : '';
+        if (key !== P.hseg) {
+          P.hseg = key;
+          if (hp) ev.push({ t: 'terrain', p: i, kind: hp.kind, hill: hp.hill.kind, h: hp.hill.h, len: hp.kind === 'up' ? hp.hill.up : hp.hill.down });
+        }
       }
       if (duo && this.started) {
         // giữ hai bé chạy gần nhau: bé đi sau được trợ lực, bé dẫn đầu chậm lại một chút (bạn đang nghỉ trên mây thì không phải chờ)
@@ -322,7 +421,7 @@ export class Race {
         if (P.resting) { C.speed = P.speed; C.gap = Math.max(C.gap, CHASE.reset); C.close = false; C.graceT = Math.max(C.graceT, 1); return; } // bé ngồi mây: zombie không với tới
         C.tripT -= dt;
         // vừa vấp ngã thì nằm im một chút; bé đã bị đuổi kịp nhiều lần thì zombie chậm dần (bé nhỏ chạy chậm vẫn vui)
-        C.speed = C.tripT > 0 ? 0 : zb - Math.min(1.8, C.caught * 0.45) + clamp((C.gap - 14) * 0.22, 0, 4.5);
+        C.speed = C.tripT > 0 ? 0 : (zb - Math.min(1.8, C.caught * 0.45) + clamp((C.gap - 14) * 0.22, 0, 4.5)) * slopeFactor(this.terrainAt(P.d - C.gap).slope, false);
         C.gap = Math.min(CHASE.max, C.gap + (P.speed - C.speed) * dt);
         C.graceT -= dt;
         if (C.gap < CHASE.close && !C.close) { C.close = true; ev.push({ t: 'zclose', p: i }); }
