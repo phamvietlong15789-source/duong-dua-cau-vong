@@ -26,6 +26,8 @@ export const LOOKS = {
   dinoLake: { rays: 0.48, sh: [0.94, 1.0, 1.08], hi: [1.01, 1.01, 0.995], con: 0.2 },
   dinoVolcano: { bloom: 0.8, thr: 0.84, rays: 0.34, rayCol: [1.0, 0.82, 0.62], sh: [1.0, 0.93, 1.08], hi: [1.04, 1.0, 0.95], con: 0.26, vig: 0.24 },
   snow: { bloom: 0.5, thr: 1.0, thrK: 0, rays: 0.36, rayCol: [1.0, 0.98, 0.93], sh: [0.9, 0.97, 1.12], hi: [1.004, 1.003, 0.998], con: 0.2, sat: 1.16 },
+  // Phố Ván Trượt: nắng chiều ấm trên phố, bóng râm ngả xanh nhẹ
+  skate: { bloom: 0.5, thr: 0.94, rays: 0.3, rayCol: [1.0, 0.95, 0.84], sh: [0.94, 0.97, 1.1], hi: [1.015, 1.005, 0.985], con: 0.19, sat: 1.12 },
 };
 const lookOf = (id) => ({ ...BASE, ...(LOOKS[id] || {}) });
 

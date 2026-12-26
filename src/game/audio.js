@@ -66,6 +66,14 @@ const SONGS = {
     bass: [43, 40, 36, 38, 43, 40, 38, 43],
     lead: 'triangle', leadVol: 0.11, drums: true, bells: true,
   },
+  // Phố Ván Trượt: nhạc đường phố nhún nhảy, đảo phách (La thứ ngũ cung), tự sáng tác
+  skate: {
+    bpm: 124,
+    melody: [69, 0, 72, 74, 0, 76, 74, 72, 69, 0, 67, 69, 0, 0, 72, 0, 74, 0, 76, 79, 0, 76, 74, 76, 72, 0, 69, 0, 67, 69, 0, 0,
+      81, 0, 79, 76, 0, 79, 81, 0, 84, 0, 81, 79, 76, 0, 74, 0, 76, 79, 76, 74, 72, 0, 74, 72, 69, 0, 72, 0, 69, 0, 0, 0],
+    bass: [45, 45, 43, 41, 45, 45, 48, 43],
+    lead: 'square', leadVol: 0.062, drums: true,
+  },
   menu: {
     bpm: 104,
     melody: [72, 0, 76, 79, 0, 76, 72, 0, 74, 0, 79, 74, 0, 71, 74, 0, 69, 0, 72, 76, 0, 72, 69, 0, 72, 0, 77, 72, 0, 74, 76, 0],
@@ -240,6 +248,15 @@ export class Sound {
       case 'poof': this.noise(0.42, { vol: 0.26, freq: 520, q: 0.5 }); this.tone(210, 0.3, { vol: 0.16, slide: -130 }); break; // ngã vào tuyết "phụp"
       case 'swish': this.noise(0.26, { vol: 0.09, freq: 3400, q: 0.7 }); break; // ván xới tuyết
       case 'ramp': this.tone(280, 0.5, { type: 'triangle', vol: 0.2, slide: 760 }); this.noise(0.3, { vol: 0.08, freq: 2600, q: 0.8 }); break; // ụ nhảy hất lên "víu"
+      // ---- Phố Ván Trượt + va chạm giữa các nhân vật (bản 2.7) ----
+      case 'grind': this.noise(0.55, { vol: 0.11, freq: 4300, q: 2.2 }); this.tone(1175, 0.45, { type: 'sawtooth', vol: 0.03, slide: 90 }); break; // ván miết trên thanh sắt "xoẹt"
+      case 'clack': this.noise(0.05, { vol: 0.2, freq: 1900, q: 1 }); this.tone(190, 0.08, { vol: 0.2, slide: -70 }); break; // bánh ván chạm đất "cạch"
+      case 'thud': this.tone(175, 0.16, { vol: 0.27, slide: -65 }); this.noise(0.08, { vol: 0.1, freq: 720, q: 0.7 }); break; // chạm vai nhau "bộp"
+      case 'crash': // tông mạnh "rầm"
+        this.noise(0.3, { vol: 0.22, freq: 620, q: 0.5 });
+        this.tone(210, 0.34, { type: 'square', vol: 0.09, slide: -130 });
+        this.tone(125, 0.42, { vol: 0.3, slide: -55, delay: 0.03 });
+        break;
 
       case 'boing': this.tone(300, 0.32, { vol: 0.25, slide: 420 }); this.tone(520, 0.2, { type: 'triangle', vol: 0.08, slide: -200, delay: 0.12 }); break;
       case 'smash': // húc bay vật cản "bụp"

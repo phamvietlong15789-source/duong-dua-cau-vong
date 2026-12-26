@@ -59,6 +59,7 @@ let shadowMat = null;
 
 // Một phần thân: bản sao hình khối, tô màu theo đỉnh (sáng dần lên trên), đặt vị trí / xoay / co giãn
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const _h = new THREE.Vector3(); // (chỗ đầu nhân vật đang ở — để chùm sao "choáng" đi theo đầu khi nhân vật ngã ngồi)
 export function P(geo, hex, pos, scale, rot, lo = 0.8, top = 1.03) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
@@ -116,6 +117,8 @@ function stickerCanvas(img) {
 }
 
 const ARM_MOVES = ['up', 'armL', 'armR', 'tee', 'clap', 'bow', 'kickL', 'kickR']; // động tác có điều khiển tay (khi đó không bắt chước tay thật của bé)
+
+const BOARD_Y = 0.13; // mặt ván trượt cao hơn mặt đường chừng này
 
 export class Character {
   constructor(def) {
@@ -417,10 +420,84 @@ export class Character {
 
   setGear(themeId) {
     if (this.helmet) this.helmet.visible = themeId === 'ocean' || themeId === 'space';
-    const ski = themeId === 'snow';
+    const ski = themeId === 'snow', skate = themeId === 'skate';
     if (ski && !this.gear) this._buildSkiGear();
     if (this.gear) for (const o of this.gear.all) o.visible = ski;
     if (!ski && this.gear) this.pivot.rotation.x = 0;
+    if (skate && !this.sk8) this._buildSkateGear();
+    if (this.sk8) for (const o of this.sk8.all) o.visible = skate;
+    this.pivot.position.y = skate ? BOARD_Y : 0; // đứng trên mặt ván
+    if (!skate) { this.stance = 0; if (this.head) this.head.rotation.y = 0; }
+  }
+
+  // Đồ trượt ván (màn Phố Ván Trượt): ván trượt bốn bánh dưới chân, mũ bảo hiểm, hai miếng bảo vệ gối.
+  // Ván gắn vào gốc nhân vật (không xoay theo thân) để luôn chĩa theo hướng đi trong lúc nhân vật đứng ngang trên ván.
+  // Nhân vật từ ảnh chỉ có ván (tấm ảnh phẳng không có đầu, chân để gắn mũ, đệm gối).
+  _buildSkateGear() {
+    const def = this.def, all = [];
+    const col = def.accent || 0xff5c5c;
+    const rb = new RoundedBoxGeometry(1, 1, 1, 2, 0.4), box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
+    cyl.rotateZ(Math.PI / 2);
+    // mặt ván dài 1 m dọc trục z, hai đầu vểnh lên; mặt trên nhám sẫm có sọc trắng; hai trục thép, bốn bánh màu kem
+    const parts = [
+      P(rb, col, [0, 0.105, 0], [0.28, 0.035, 0.8], null, 0.85, 1.05),
+      P(rb, col, [0, 0.13, 0.47], [0.28, 0.035, 0.25], [-0.42, 0, 0], 0.9, 1.05),
+      P(rb, col, [0, 0.13, -0.47], [0.28, 0.035, 0.25], [0.42, 0, 0], 0.9, 1.05),
+      P(box, 0x39304a, [0, 0.1245, 0], [0.245, 0.006, 0.74], null, 1, 1),
+      P(box, 0xffffff, [0, 0.1285, 0], [0.05, 0.004, 0.7], null, 1, 1),
+    ];
+    for (const z of [-0.3, 0.3]) {
+      parts.push(P(box, 0xb8c2d2, [0, 0.07, z], [0.21, 0.03, 0.07], null, 1, 1));
+      for (const x of [-0.125, 0.125]) parts.push(P(cyl, 0xfff1cf, [x, 0.047, z], [0.045, 0.047, 0.047], null, 0.85, 1.05));
+    }
+    const shiny = gloss(0xffffff, { vc: true, rough: 0.3 });
+    const board = this._mesh(this.root, bake(parts), shiny, [0, 0, 0]);
+    board.rotation.order = 'YXZ';
+    if (def.img) board.scale.setScalar(1.3);
+    all.push(board);
+    rb.dispose(); box.dispose(); cyl.dispose();
+    if (!def.img) {
+      // mũ bảo hiểm: vỏ tròn bóng màu của nhân vật, vành trắng, ba khe thoáng, lưỡi trai nhỏ
+      const dome = new THREE.SphereGeometry(1, hi() ? 22 : 14, hi() ? 10 : 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      const ring = new THREE.TorusGeometry(1, 0.1, 8, hi() ? 24 : 14);
+      ring.rotateX(Math.PI / 2);
+      const b2 = new THREE.BoxGeometry(1, 1, 1), sph = new THREE.SphereGeometry(1, 10, 8);
+      const hp = [
+        P(dome, col, [0, 0.14, -0.01], [0.487, 0.4, 0.457], null, 0.8, 1.08),
+        P(ring, 0xffffff, [0, 0.17, -0.01], [0.462, 0.42, 0.432], null, 0.9, 1.02),
+        P(b2, 0xffffff, [0, 0.2, 0.47], [0.36, 0.045, 0.16], [0.3, 0, 0], 0.92, 1.02),
+      ];
+      for (const x of [-0.17, 0, 0.17]) hp.push(P(b2, 0x39304a, [x, 0.14 + 0.4 * Math.sqrt(1 - (x / 0.487) ** 2) * 0.955, 0.1], [0.05, 0.02, 0.22], [-0.24, 0, -x * 1.05], 1, 1));
+      all.push(this._mesh(this.head, bake(hp), shiny));
+      // bảo vệ gối: miếng đệm tròn màu của nhân vật, giữa có miếng nhựa trắng
+      const pad = bake([P(sph, col, [0, 0, 0], [0.098, 0.078, 0.055], null, 0.85, 1.06), P(sph, 0xffffff, [0, 0, 0.032], [0.052, 0.042, 0.03], null, 1, 1)]);
+      for (let i = 0; i < 2; i++) all.push(this._mesh(this.legs[i], i ? pad.clone() : pad, shiny, [0, -0.1, 0.082]));
+      dome.dispose(); ring.dispose(); b2.dispose(); sph.dispose();
+    }
+    this.sk8 = { all, board };
+    for (const o of all) shadowize(o);
+  }
+
+  // Ván trượt: chĩa theo hướng lượn, nghiêng theo khúc lượn, chúc mũi lên lúc bật nhảy; không trượt (reo mừng, bục nhận giải…)
+  // thì ván nằm ngang dưới chân.
+  _animBoard(dt, st, mode) {
+    const b = this.sk8.board;
+    let ry = Math.PI / 2, rx = 0, rz = 0;
+    if (mode === 'skate') {
+      const lv = st.laneV || 0;
+      ry = st.yaw || 0;
+      rz = clamp(lv * 0.06, -0.36, 0.36);
+      this.airT = st.air ? (this.airT || 0) + dt : 0;
+      if (this.sat) { ry += 0.9; } // đang ngồi dưới đất: ván nằm yên, lệch hướng
+      else if (st.stumble > 0) { rx = Math.sin(this.time * 14) * 0.3; rz = Math.sin(this.time * 11) * 0.4; }
+      else if (st.air) rx = 0.42 * Math.max(0, 1 - this.airT / 0.28) - 0.08; // bật nhảy: mũi ván chúc lên rồi bằng lại
+    }
+    const away = mode === 'skate' && this.sat ? 1 : 0; // bé ngã ngồi: ván trôi lên trước, hơi lệch sang bên; bé dậy thì ván về dưới chân
+    b.position.z = damp(b.position.z, -0.8 * away, 7, dt);
+    b.position.x = damp(b.position.x, 0.3 * away, 7, dt);
+    b.rotation.y = damp(b.rotation.y, ry, 12, dt);
+    b.rotation.x = damp(b.rotation.x, rx, 16, dt);
+    b.rotation.z = damp(b.rotation.z, rz, 10, dt);
   }
 
   // Đồ trượt tuyết (màn Núi Tuyết): đôi ván cong hai đầu dưới chân, hai cây gậy cầm tay, mũ len có quả bông.
@@ -528,6 +605,13 @@ export class Character {
     this.spin = damp(this.spin, 0, 4.5, dt);
     this.dizzy.visible = stumble > 0;
     if (stumble > 0) this.dizzy.rotation.y += dt * 7;
+    // Hai màn trượt: ngã là xoay một vòng rồi NGỒI PHỊCH xuống đất, choáng một lúc, rồi đứng dậy (trước bản 2.7 chỉ đứng lắc lư).
+    // fallT = đã ngã được bao lâu · st.fall = còn bao lâu nữa thì dậy (không cho thì coi như còn lâu) · sat = đang ngồi dưới đất
+    const glide = mode === 'ski' || mode === 'skate';
+    this.fallT = glide && stumble > 0 ? (this.fallT || 0) + dt : 0;
+    const sat = this.fallT > 0.1 && (st.fall == null ? 9 : st.fall) > 0.26;
+    this.sat = sat && !this.def.img; // (nhân vật làm từ ảnh là hình phẳng: vẫn chỉ lắc lư như cũ, ván không rời chân)
+    if (stumble > 0 && !glide) this.dizzy.position.set(0, this.headY + 0.12, 0);
     if (this.marker) this.marker.position.y = this.headY + 0.45 + Math.abs(Math.sin(this.time * 4)) * 0.18;
     if (this.tag) this.tag.position.y = this.headY + (this.tagLift || 0.42);
     this.shadow.scale.setScalar(clamp(1 - (st.y || 0) * 0.25, 0.5, 1) * (hi() ? 0.85 : 1));
@@ -537,7 +621,11 @@ export class Character {
       this._face('grin', 'open', 0.6, dt);
       return;
     }
-    this.pivot.rotation.y = this.baseYaw + this.spin + (st.yaw || 0);
+    // trượt ván: đứng ngang trên ván (stance = xoay người sang phải so với hướng đi; đang đạp thì xoay về phía trước nhiều hơn)
+    const sk8 = mode === 'skate';
+    this.stance = damp(this.stance || 0, !sk8 ? 0 : stumble > 0 || this.def.img ? 0 : st.push > 0.08 && !st.tuck && !st.air && !st.grind ? -0.55 : -1.28, 7, dt);
+    this.pivot.rotation.y = this.baseYaw + this.spin + (st.yaw || 0) + this.stance;
+    if (this.sk8 && this.sk8.board.visible) this._animBoard(dt, st, mode);
     const amp = mode === 'run' ? clamp(0.35 + speed / 14, 0.3, 1.25) : 0;
     this.phase += dt * (mode === 'run' ? 1.3 + speed * 0.12 : 0) * Math.PI * 2;
     const s = Math.sin(this.phase);
@@ -545,7 +633,7 @@ export class Character {
 
     // tư thế đích: thân (by, bx, bz), chân (ll, rl), tay (ax*, az* = giơ sang ngang), đầu (hx, hz)
     let by = 0, bx = 0, bz = clamp(-(st.laneV || 0) * 0.05, -0.32, 0.32), ll = 0, rl = 0, axL = 0, axR = 0, azL = 0.1, azR = 0.1, hx = 0, hz = 0;
-    let mouth = 'grin', eyes = 'open', mo = 1, k = 1, lzL = 0, lzR = 0, pole = 0.4;
+    let mouth = 'grin', eyes = 'open', mo = 1, k = 1, lzL = 0, lzR = 0, pole = 0.4, hy = 0;
     const brows = 0;
     if (mode === 'run') {
       mouth = 'open';
@@ -583,11 +671,37 @@ export class Character {
       // st.push (0..1) đang chống gậy đẩy · st.stumble đang ngã lăn
       bz = clamp(-(st.laneV || 0) * 0.075, -0.5, 0.5);
       mouth = 'open';
-      if (stumble > 0) { by = 0.1 * Math.abs(Math.sin(this.time * 15)); bx = Math.sin(this.time * 11) * 0.45; ll = -0.6; rl = 0.5; axL = -1.2; axR = 0.8; azL = azR = 1.2; mouth = 'o'; pole = 1.3; }
+      if (sat) { by = -0.2 + Math.sin(this.time * 9) * 0.012; bx = -0.5; bz = 0; ll = -1.07; rl = -1.0; lzL = -0.2; lzR = 0.2; axL = axR = 0.85; azL = azR = 0.45; hx = 0.4; hz = Math.sin(this.time * 6) * 0.2; mouth = 'o'; pole = 1.5; }
+      else if (stumble > 0) { by = 0.1 * Math.abs(Math.sin(this.time * 15)); bx = Math.sin(this.time * 11) * 0.45; ll = -0.6; rl = 0.5; axL = -1.2; axR = 0.8; azL = azR = 1.2; mouth = 'o'; pole = 1.3; }
       else if (st.air) { by = 0.04; bx = 0.2; ll = rl = -0.55; axL = axR = -0.2; azL = azR = 1.35; hx = -0.15; mouth = 'wide'; eyes = 'happy'; pole = 1.1; }
       else if (st.tuck) { by = -0.1; bx = 0.62; ll = rl = -0.8; axL = axR = -1.25; azL = azR = -0.12; hx = -0.55; pole = 1.5; }
       else if (st.push > 0.05) { const c = Math.sin(this.time * 10); by = -0.04 - 0.03 * c; bx = 0.3 + 0.14 * c; ll = rl = -0.42; axL = axR = -0.55 + 0.75 * c; azL = azR = 0.3; hx = -0.2; pole = 0.25 + 0.5 * c; mouth = 'wide'; }
       else { by = -0.04 + Math.sin(this.time * 5) * 0.012; bx = 0.26 + (st.slope || 0) * 0.12; ll = rl = -0.42; axL = axR = -0.5; azL = azR = 0.34; hx = -0.18; }
+    } else if (mode === 'skate') {
+      // trượt ván: đứng ngang, hai chân dạng dọc thân ván (chân số 0 là chân sau), gối chùng, hai tay dang giữ thăng bằng, đầu quay
+      // về hướng đi. st.push (0..1) đang đạp: chân sau đạp đất ra sau rồi thu về theo nhịp · st.tuck ngồi thấp · st.air đang bay
+      // (co chân, ván đi theo chân) · st.grind đang trượt trên thanh sắt · st.stumble đang ngã
+      // Nghiêng theo khúc lượn (cùng kiểu với trượt tuyết: thân ngả ngược chiều đang lượn, ván đẩy ra ngoài). Vì đứng ngang nên
+      // phần lớn độ nghiêng là ngả người ra trước / sau (bx), phần còn lại là nghiêng sang bên (bz).
+      const A = clamp((st.laneV || 0) * 0.075, -0.45, 0.45), th = this.baseYaw + this.stance;
+      const lx = -A * Math.sin(th);
+      bz = A * Math.cos(th);
+      mouth = 'open';
+      lzL = -0.3; lzR = 0.3;
+      hy = clamp(-this.stance * 0.6, 0, 0.8);
+      if (sat) { by = -0.2 - BOARD_Y + Math.sin(this.time * 9) * 0.012; bx = -0.5; bz = 0; ll = -1.07; rl = -1.0; lzL = -0.2; lzR = 0.2; axL = axR = 0.85; azL = azR = 0.45; hx = 0.4; hz = Math.sin(this.time * 6) * 0.2; mouth = 'o'; hy = 0; }
+      else if (stumble > 0) { by = 0.1 * Math.abs(Math.sin(this.time * 15)); bx = Math.sin(this.time * 11) * 0.45; ll = -0.6; rl = 0.5; axL = -1.2; axR = 0.8; azL = azR = 1.2; mouth = 'o'; hy = 0; }
+      else if (st.grind) { const c = Math.sin(this.time * 8); by = -0.07; bx = 0.14 + c * 0.05 + lx * 0.4; ll = rl = -0.52; lzL = -0.38; lzR = 0.38; axL = axR = 0; azL = 1.45 + c * 0.16; azR = 1.45 - c * 0.16; mouth = 'wide'; eyes = 'happy'; }
+      else if (st.air) { by = 0.03; bx = 0.16 + lx; ll = rl = -0.8; lzL = -0.44; lzR = 0.44; axL = axR = -0.15; azL = azR = 1.5; hx = -0.1; mouth = 'wide'; eyes = 'happy'; }
+      else if (st.tuck) { by = -0.25; bx = 0.5 + lx * 0.6; ll = rl = -1.15; lzL = -0.36; lzR = 0.36; axL = axR = -1.05; azL = azR = 0.25; hx = -0.4; }
+      else if (st.push > 0.08) {
+        this.kick = (this.kick || 0) + dt * (1.7 + 2.3 * st.push) * Math.PI * 2;
+        const c = Math.sin(this.kick), dn = Math.max(0, c);
+        by = -0.06 - 0.035 * dn; bx = 0.26 + 0.07 * c + lx;
+        ll = 0.2 + 0.85 * c; rl = -0.46; // chân sau quạt ra sau đạp đất; chân trước chùng gối trên ván
+        lzL = -0.1; lzR = 0.14;
+        axL = -0.65 * c - 0.1; axR = 0.6 * c - 0.15; azL = azR = 0.34; hx = -0.1; mouth = 'wide';
+      } else { by = -0.05 + Math.sin(this.time * 5) * 0.012; bx = 0.14 + lx + (st.slope || 0) * 0.06; ll = rl = -0.34; axL = axR = -0.1; azL = 0.82 + A * 0.5; azR = 0.9 - A * 0.5; hx = -0.06; }
     } else if (mode === 'pose') { // tư thế cho sẵn (câu cá…): st.pose = { by, bx, bz, ll, rl, axL, axR, azL, azR, hx, hz, mouth, eyes, k }
       const q = st.pose || {};
       by = q.by || 0; bx = q.bx || 0; bz = q.bz || 0; ll = q.ll || 0; rl = q.rl || 0; axL = q.axL || 0; axR = q.axR || 0;
@@ -599,6 +713,10 @@ export class Character {
       axR = -axL;
       this.winkT -= dt;
       if (this.winkT < 0) { this.winkT = 4 + Math.random() * 4; if (!this._busyFace()) this.express('open', Math.random() < 0.6 ? 'open' : 'winkR', 0, 0.6); }
+    }
+    if (st.wob > 0 && !stumble) { // vừa chạm vào bạn: loạng choạng một lúc (lắc người, tay quơ giữ thăng bằng)
+      const w = Math.min(1, st.wob * 3), c = Math.sin(this.time * 21);
+      bz += c * 0.2 * w; bx += Math.cos(this.time * 17) * 0.08 * w; azL = Math.max(azL, 1.1 + c * 0.5 * w); azR = Math.max(azR, 1.1 - c * 0.5 * w); mouth = 'o';
     }
     const b = this.body;
     b.position.y = damp(b.position.y, by, 18 * k, dt);
@@ -621,6 +739,11 @@ export class Character {
     if (this.ears) this.ears.forEach((e, i) => { e.rotation.x = -0.3 * amp + Math.sin(this.phase + i) * 0.12 * amp + (mode === 'dance' ? Math.sin((st.beat || 0) * Math.PI * 2 + i) * 0.15 : 0); });
     this.head.rotation.x = damp(this.head.rotation.x, hx, 8, dt);
     this.head.rotation.z = damp(this.head.rotation.z, hz, 8, dt);
+    if (hy || this.head.rotation.y) this.head.rotation.y = damp(this.head.rotation.y, hy, 8, dt); // (trượt ván: quay đầu về hướng đi)
+    if (glide && stumble > 0) { // chùm sao "choáng" quay ngay trên đầu, kể cả khi nhân vật đang ngồi dưới đất
+      this.head.getWorldPosition(_h); this.root.worldToLocal(_h);
+      this.dizzy.position.set(_h.x, _h.y + this.headY + 0.12 - HEAD_Y, _h.z);
+    }
     this._face(mouth, eyes, brows, dt, mo);
   }
 
@@ -679,11 +802,13 @@ export class Character {
       if (st.slide) { sy = 0.6; rx = -0.5; }
       else if (st.air) { sy = 1.07; }
       else { by = Math.abs(s) * 0.13 * amp; rz = s * 0.1 * amp; sy = 1 - (1 - Math.abs(s)) * 0.05 * amp; }
-    } else if (mode === 'ski') { // nghiêng theo khúc lượn, ngồi thấp thì co lại, ngã thì lắc lư
+    } else if (mode === 'ski' || mode === 'skate') { // nghiêng theo khúc lượn, ngồi thấp thì co lại, ngã thì lắc lư
       rz = clamp(-(st.laneV || 0) * 0.06, -0.4, 0.4);
       if (st.stumble) { rz = Math.sin(this.time * 13) * 0.6; by = 0.1 * Math.abs(Math.sin(this.time * 15)); }
       else if (st.air) sy = 1.06;
       else if (st.tuck) { sy = 0.66; rx = -0.25; }
+      else if (st.wob > 0) rz += Math.sin(this.time * 21) * 0.22 * Math.min(1, st.wob * 3); // vừa chạm vào bạn: loạng choạng
+      else if (mode === 'skate' && st.push > 0.08) { this.kick = (this.kick || 0) + dt * (1.7 + 2.3 * st.push) * Math.PI * 2; by = Math.abs(Math.sin(this.kick / 2)) * 0.05; rz += Math.sin(this.kick / 2) * 0.05; } // đang đạp ván: nhún theo nhịp
       else by = Math.sin(this.time * 5) * 0.012;
     } else if (mode === 'cheer' || mode === 'wave') {
       const c = Math.sin(this.time * 9);

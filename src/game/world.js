@@ -9,7 +9,9 @@ import { rng, clamp, damp } from '../shared/util.js';
 import { buildPond } from './pond.js';
 import { makeBabyDino, animateBaby, BABY_LOOKS, makeLongNeck, animateLongNeck, LONGNECK_LOOKS, makePterosaur, animatePterosaur, PTERO_LOOKS } from './dinos.js';
 import { buildSnow } from './snow.js';
+import { buildStreet } from './street.js';
 import { SKI } from './ski.js';
+import { SKATE } from './skate.js';
 
 export const LANE_W = 2.4;
 export const LANES = [-LANE_W, 0, LANE_W];
@@ -122,6 +124,19 @@ export const THEMES = {
     puff: { colors: [0xffffff, 0xe6f2ff], gravity: 2.5 }, sparkle: [0xffffff, 0xcfeaff, 0xffe066],
     physics: { grav: 24, jumpV: 8.2 }, bounces: false, music: 'snow', ambient: 'snow',
   },
+  // Phố Ván Trượt (bản 2.7): trượt ván trên phố đi bộ ngày hội. Cùng kiểu "trượt" với Núi Tuyết (ski: lượn tự do, không chia làn)
+  // nhưng phải chạy tại chỗ để đẩy ván, phố có lên dốc xuống dốc; 2 bé chơi chung một con phố (shared). Luật ở skate.js, vật trên
+  // đường ở skiview.js, cảnh vật ở street.js.
+  skate: {
+    id: 'skate', name: 'Phố Ván Trượt', cloudShade: [0x33415f, 0.2], twist: 'Chạy tại chỗ để đẩy ván, nghiêng người lượn qua cọc tiêu, nhảy lên thanh sắt!', ski: true, skate: true, shared: true,
+    sky: [0x2f86ea, 0x93cffb, 0xffeed2], fog: [0xf3ecdf, 80, 265],
+    light: { hemi: [0xfff6e6, 0xa9aec6, 0.58, 2.05], sun: [0xffeacc, 2.2, 1.9], kick: [0xffd9b0, 0.6], rim: [0xfff4e0, 0.5], env: [0x6fb4f4, 0xfff2de, 0xb9bdd2, 0.44] },
+    skyFx: { mode: 0, sun: [0.38, 0.3, -0.87], sunCol: 0xfff0b8, glow: 1.0 },
+    lanes: ['#75819f', '#8490ae', '#75819f'], curb: [0xff5c5c, 0xffffff], arch: RAINBOW, foot: 0xffffff,
+    star: [0xffd23f, 0xd98a00], banner: ['#ff7a1a', '#2f7bff'], balloons: [0xff5c5c, 0x3d8bfd, 0xffd23f, 0x35c46a, 0xff8ad1],
+    puff: { colors: [0xf4ead8, 0xdcd6cc], gravity: 0 }, sparkle: [0xffe066, 0xffffff, 0x7fd4ff],
+    physics: { grav: 24, jumpV: 8.2 }, bounces: false, music: 'skate', ambient: null,
+  },
 };
 // Hành trình khủng long: vùng Hồ Cổ Dài (nhiều hồ, nhiều khủng long cổ dài, trời trong) và vùng Núi Lửa (hoàng hôn, núi lửa gần,
 // nhiều tảng đá). Dùng chung cảnh vật / vật cản với màn khủng long (base), chỉ đổi trời, ánh sáng, nền và độ dày cảnh vật (zone).
@@ -139,7 +154,7 @@ THEMES.dinoVolcano = {
   skyFx: { mode: 2, sun: [0.42, 0.13, -0.9], sunCol: 0xffb27a, glow: 1.1 },
   lanes: ['#f6b98a', '#ffd9a0', '#e3c48e'], curb: [0xff8a3d, 0xfff1cf], banner: ['#c0503a', '#ff8a3d'],
 };
-export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf', 'dino', 'snow'];
+export const THEME_IDS = ['rainbow', 'ocean', 'space', 'dance', 'zombie', 'fish', 'golf', 'dino', 'snow', 'skate'];
 const DANCE_BPM = 112;
 
 export function canvasTex(w, h, draw, repeat = true) {
@@ -256,6 +271,15 @@ GROUND.snow = (c, w, h) => {
   for (let i = 0; i < 150; i++) blotch(c, w, h, R() * w, R() * h, 5 + R() * 10, R() < 0.6 ? '255,255,255' : '176,200,234', 0.45);
   for (let i = 0; i < 110; i++) blotch(c, w, h, R() * w, R() * h, 1.8, '255,255,255', 1);
 };
+// Phố Ván Trượt: bãi cỏ công viên sau các dãy nhà, lối đi lát đá sáng màu
+GROUND.skate = (c, w, h) => {
+  c.fillStyle = '#a5d486'; c.fillRect(0, 0, w, h);
+  const R = rng(45);
+  for (let i = 0; i < 60; i++) blotch(c, w, h, R() * w, R() * h, 34 + R() * 70, R() < 0.5 ? '142,200,112' : '188,226,150', 0.5);
+  for (let i = 0; i < 14; i++) blotch(c, w, h, R() * w, R() * h, 26 + R() * 40, '236,226,206', 0.7);
+  for (let i = 0; i < 180; i++) blotch(c, w, h, R() * w, R() * h, 3 + R() * 6, R() < 0.5 ? '126,186,100' : '206,236,170', 0.5);
+  for (let i = 0; i < 36; i++) blotch(c, w, h, R() * w, R() * h, 3.4, ['255,255,255', '255,214,90', '255,150,190'][i % 3], 0.9);
+};
 // vùng Núi Lửa: cỏ úa vàng, đá sẫm, sỏi cam ấm, dấu chân khủng long
 GROUND.dinoVolcano = (c, w, h) => {
   c.fillStyle = '#a3b664'; c.fillRect(0, 0, w, h);
@@ -365,7 +389,7 @@ const SPRITES = {
     c.beginPath(); c.arc(88, 146, 10, 0, 7); c.arc(168, 146, 10, 0, 7); c.fill();
   },
 };
-SPRITES.dino = SPRITES.dinoLake = SPRITES.dinoVolcano = SPRITES.snow = SPRITES.rainbow; // mặt trời tròn mỉm cười
+SPRITES.dino = SPRITES.dinoLake = SPRITES.dinoVolcano = SPRITES.snow = SPRITES.skate = SPRITES.rainbow; // mặt trời tròn mỉm cười
 // ---------- phông nền nhiều lớp ở xa (vẽ trên canvas, quấn quanh camera) ----------
 // đường viền nhấp nhô lặp liền mép theo chiều ngang (tổng các sóng sin có số chu kỳ nguyên)
 function ridge(seed, waves) {
@@ -470,6 +494,65 @@ function alp(c, x, base, hgt, wid, tone) {
   c.beginPath(); c.moveTo(px, top); c.lineTo(x + wid * 0.325, sy - hgt * 0.02); c.lineTo(x + wid * 0.215, sy + hgt * 0.09); c.lineTo(x + wid * 0.105, sy - hgt * 0.02); c.lineTo(x + wid * 0.07, sy + hgt * 0.05); c.closePath(); c.fill();
 }
 const BACKDROPS = {
+  skate: [
+    { r: 380, y: 14, h: 130, draw(c, w, h) { // đồi xa mờ, dãy nhà cao tầng nhạt màu, vòng đu quay của ngày hội
+      const f = ridge(101, [[3, 14], [7, 7], [13, 3]]);
+      hills(c, w, h, f, 112, [[0, '#b7c7ee'], [0.5, '#cdd9f5'], [1, '#ebe9ee']], 'rgba(255,255,255,.5)');
+      const Q = rng(102), base = h - 92;
+      for (let i = 0; i < 70; i++) {
+        const x = ((i + Q() * 0.7) / 70) * w, bw = 13 + Q() * 20, bh = 22 + Q() * 62, t = Q();
+        const col = ['#a9b9e6', '#b6c4ea', '#9fb0e0', '#c0cbf0'][i % 4];
+        const lit = [];
+        for (let yy = base - bh + 6; yy < base - 4; yy += 9) for (let xx = 3; xx < bw - 4; xx += 7) if (Q() < 0.6) lit.push([xx, yy]);
+        for (const dx of [0, -w]) {
+          c.fillStyle = col;
+          c.fillRect(x + dx, base - bh, bw, bh + 40);
+          if (t < 0.25) { c.beginPath(); c.moveTo(x + dx, base - bh); c.lineTo(x + dx + bw / 2, base - bh - bw * 0.5); c.lineTo(x + dx + bw, base - bh); c.fill(); }
+          else if (t < 0.4) c.fillRect(x + dx + bw * 0.4, base - bh - 13, bw * 0.2, 13);
+          c.fillStyle = 'rgba(255,255,255,.5)';
+          for (const [xx, yy] of lit) c.fillRect(x + dx + xx, yy, 3, 4);
+        }
+      }
+      for (const u of [0.16, 0.66]) { // vòng đu quay
+        const x = u * w, y = base - 44, r = 36;
+        c.strokeStyle = '#b9a0d8'; c.lineWidth = 3.5;
+        c.beginPath(); c.moveTo(x - 17, base + 4); c.lineTo(x, y); c.lineTo(x + 17, base + 4); c.stroke();
+        c.strokeStyle = '#c9a7e6'; c.lineWidth = 3;
+        c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+        c.lineWidth = 1.5;
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke();
+          c.fillStyle = ['#ff8fb0', '#ffd66b', '#8fd0ff', '#a6e39a'][k % 4];
+          c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 4.6, 0, 7); c.fill();
+        }
+      }
+      const g = c.createLinearGradient(0, base - 14, 0, base + 30);
+      g.addColorStop(0, 'rgba(243,236,223,0)'); g.addColorStop(1, 'rgba(243,236,223,1)');
+      c.fillStyle = g; c.fillRect(0, base - 14, w, h - base + 14);
+    } },
+    { r: 330, y: 4, h: 100, draw(c, w, h) { // dãy nhà mái ngói nhiều màu và hàng cây ở gần hơn
+      const Q = rng(103), base = h - 112;
+      for (let i = 0; i < 92; i++) {
+        const x = ((i + Q() * 0.5) / 92) * w, bw = 15 + Q() * 13, bh = 14 + Q() * 24;
+        const wall = ['#ffd9c9', '#fff0c9', '#d4e9ff', '#d9f2d0', '#ecdcff', '#ffe3ea'][Math.floor(Q() * 6)], roof = ['#e0785c', '#7fa6d9', '#c98ad6', '#e9a23f', '#6cc0a8'][Math.floor(Q() * 5)];
+        for (const dx of [0, -w]) {
+          c.fillStyle = wall; c.fillRect(x + dx, base - bh, bw, bh + 50);
+          c.fillStyle = roof; c.beginPath(); c.moveTo(x + dx - 2, base - bh); c.lineTo(x + dx + bw / 2, base - bh - bw * 0.42); c.lineTo(x + dx + bw + 2, base - bh); c.closePath(); c.fill();
+          c.fillStyle = 'rgba(120,150,200,.5)';
+          for (let yy = base - bh + 5; yy < base - 3; yy += 9) for (let xx = x + dx + 3; xx < x + dx + bw - 5; xx += 8) c.fillRect(xx, yy, 4, 5);
+        }
+      }
+      for (let i = 0; i < 80; i++) { // hàng cây tròn phía trước
+        const x = Q() * w, r = 6 + Q() * 7, y = base + 5 + Q() * 9;
+        c.fillStyle = i % 9 === 0 ? '#f3a6c4' : ['#6cc57a', '#58b86e', '#7fd08a'][i % 3];
+        for (const dx of [0, -w, w]) { c.beginPath(); c.arc(x + dx, y, r, 0, 7); c.fill(); }
+      }
+      const g = c.createLinearGradient(0, base + 6, 0, base + 40);
+      g.addColorStop(0, 'rgba(243,236,223,0)'); g.addColorStop(1, 'rgba(243,236,223,1)');
+      c.fillStyle = g; c.fillRect(0, base + 6, w, h - base);
+    } },
+  ],
   snow: [
     { r: 380, y: 14, h: 130, draw(c, w, h) { // dãy núi tuyết nhọn phía xa, hai lớp: lớp sau nhạt hơn
       const R = rng(91);
@@ -757,7 +840,7 @@ const BACKDROPS = {
 
 BACKDROPS.dinoLake = BACKDROPS.dino;
 // [rộng, cao, lệch x, lệch y, lệch z so với camera, biên độ nhấp nhô]
-const SPRITE_POS = { snow: [64, 64, -150, 118, -380, 0], rainbow: [70, 70, -120, 95, -380, 0], ocean: [84, 84, -150, 34, -330, 5], space: [78, 78, 130, 105, -380, 0], zombie: [74, 74, 125, 100, -380, 0], dino: [70, 70, 152, 114, -380, 0], dinoLake: [70, 70, -126, 128, -380, 0], dinoVolcano: [86, 86, 176, 56, -380, 0] };
+const SPRITE_POS = { snow: [64, 64, -150, 118, -380, 0], skate: [64, 64, 150, 116, -380, 0], rainbow: [70, 70, -120, 95, -380, 0], ocean: [84, 84, -150, 34, -330, 5], space: [78, 78, 130, 105, -380, 0], zombie: [74, 74, 125, 100, -380, 0], dino: [70, 70, 152, 114, -380, 0], dinoLake: [70, 70, -126, 128, -380, 0], dinoVolcano: [86, 86, 176, 56, -380, 0] };
 
 const SKY_VS = 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const SKY_FS = `
@@ -954,7 +1037,10 @@ export class World {
     this.tracks = tracks;
     this.trackX = tracks === 2 ? [-(TRACK_W / 2 + 0.3), TRACK_W / 2 + 0.3] : [0];
     this.halfW = tracks === 2 ? TRACK_W + 0.3 : TRACK_W / 2;
-    if (theme.ski) { // Núi Tuyết: một đường trượt rộng cho mỗi bé (không chia làn)
+    if (theme.shared) { // Phố Ván Trượt: 2 bé chơi chung một con phố rộng hơn
+      this.trackX = tracks === 2 ? [0, 0] : [0];
+      this.halfW = tracks === 2 ? SKATE.halfDuo : SKATE.half;
+    } else if (theme.ski) { // Núi Tuyết: một đường trượt rộng cho mỗi bé (không chia làn)
       const sh = tracks === 2 ? SKI.halfDuo : SKI.half;
       this.trackX = tracks === 2 ? [-(sh + SKI.gapDuo / 2), sh + SKI.gapDuo / 2] : [0];
       this.halfW = tracks === 2 ? sh * 2 + SKI.gapDuo / 2 : sh;
@@ -2091,6 +2177,8 @@ export class World {
   // ---------------- Hồ Câu Cá ----------------
   _scenery_fish() { buildPond(this, { canvasTex, GROUND, causticsTexture }); }
   _scenery_snow() { buildSnow(this, { canvasTex, SPAN, TRACK_TILE }); }
+  // ---------------- Phố Ván Trượt: phố đi bộ ngày hội (cảnh dựng ở street.js), thêm khinh khí cầu trên trời ----------------
+  _scenery_skate() { buildStreet(this, { canvasTex, SPAN, TRACK_TILE }); this._airBalloons(2); }
 
   // Đồi Golf: chỉ có mây trên trời; sân của từng hố do golfview.js dựng
   // ---------------- Thung Lũng Khủng Long: rừng dương xỉ, hồ nước, núi lửa xa; bạn khủng long chạy cùng bé ----------------
