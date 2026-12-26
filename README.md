@@ -2,7 +2,8 @@
 
 Game vận động 3D cho trẻ em. Bé **chạy tại chỗ, nghiêng người, nhảy, ngồi xổm, giơ tay** trước camera để điều khiển nhân vật, đua cùng các bạn thú, chạy trốn đàn zombie kẹo dẻo hoặc nhảy theo nhạc trên sân khấu. Chơi được trên **MacBook** (webcam có sẵn) và **Android TV** (dùng **điện thoại làm camera** hoặc webcam USB).
 
-- **9 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố) , **Thung Lũng Khủng Long** (rừng dương xỉ, hồ nước, núi lửa hiền lành; bạn khủng long chạy cùng bé; có **bản đồ hành trình 9 chặng** và chặng cuối đua cùng **Khủng Long Vua**) và **Núi Tuyết** (bản 2.6: trượt tuyết đổ dốc — không chạy nữa, nghiêng người để lượn tự do qua các cổng cờ, ngồi thấp lao nhanh, bật nhảy qua ụ tuyết, lao lên ụ nhảy để bay).
+- **10 màn chơi:** Cầu Vồng, Đại Dương (giẫm lên bong bóng để bay thật cao), Vũ Trụ (nhảy thật cao, rơi thật chậm), **Sân Khấu Nhảy** (nhảy theo nhạc, làm theo bạn thú, nhạc dừng thì đứng im; có **3 mức Dễ / Vừa / Khó**), **Trốn Zombie** (chạy thật nhanh, đừng để đàn zombie kẹo dẻo đuổi kịp), **Hồ Câu Cá** (vung tay quăng cần, phao chìm thì giật, quay tay kéo cá — như câu cá ngoài đời) **Đồi Golf** (đưa tay lên cao rồi vung xuống thật nhanh để đánh bóng; lên green thì vung nhẹ — sân 6 hố) , **Thung Lũng Khủng Long** (rừng dương xỉ, hồ nước, núi lửa hiền lành; bạn khủng long chạy cùng bé; có **bản đồ hành trình 9 chặng** và chặng cuối đua cùng **Khủng Long Vua**), **Núi Tuyết** (bản 2.6: trượt tuyết đổ dốc — không chạy nữa, nghiêng người để lượn tự do qua các cổng cờ, ngồi thấp lao nhanh, bật nhảy qua ụ tuyết, lao lên ụ nhảy để bay) và **Phố Ván Trượt** (bản 2.7: trượt ván trên phố đi bộ ngày hội — chạy tại chỗ để đạp chân đẩy ván, nghiêng người lượn qua cọc tiêu, bật nhảy lên thanh sắt để trượt, ngồi thấp chui thanh chắn và lao dốc).
+- **Va chạm như ngoài đời ở hai màn trượt** (bản 2.7): các nhân vật không còn đi xuyên qua nhau — chạm vai thì đẩy nhau dạt ra, tông mạnh thì bên bị tông ngã rồi tự dậy.
 - **4 vật phẩm trên đường đua** (mọi màn đua): Giày Gió, Khiên Bong Bóng, Nam Châm, Khủng Long Con — chạy chạm vào là dùng ngay, không cần động tác mới.
 - **Nhảy theo bài nhạc của bé:** thêm file nhạc (MP3, M4A, WAV) có sẵn trên máy, game tự bắt nhịp bài; trên TV thì gửi bài từ điện thoại.
 - **Đường đua có khúc cua và đồi thật** (bản 2.5): thấy quả đồi từ xa, lên tới đỉnh mới thấy thung lũng bên kia; lên dốc chạy chậm hơn, xuống dốc ngồi xuống để trượt thật nhanh, khúc cua có hàng sao ở làn trong.
@@ -52,6 +53,38 @@ Màn thứ 9 đổi hẳn cách chơi: nhân vật **đi ván trượt tuyết �
 - **2 bé:** mỗi bé một đường trượt cạnh nhau, cổng và vật cản giống hệt nhau. Bé đi trước được hãm nhẹ, bé đi sau được đẩy nhẹ để luôn thấy nhau. Một bé ra khỏi khung hình thì mây chở bé theo sau bạn; đứng vào lại là trượt tiếp.
 - **Bàn phím / remote:** giữ ◀ ▶ để lượn (thả ra thì đứng nguyên chỗ đó), ▲ nhảy, giữ ▼ ngồi thấp, OK tăng tốc. 2 bé: bé trái dùng A D W S và E.
 
+### Phố Ván Trượt — trượt ván đường phố (bản 2.7)
+Màn thứ 10 dùng cùng kiểu lượn tự do, không chia làn như Núi Tuyết, nhưng trên **phố đi bộ ngày hội** (không có xe cộ): nhân vật đội mũ bảo hiểm, đeo đệm gối, đứng trên ván trượt bốn bánh. Khác Núi Tuyết ở chỗ **ván không tự chạy nhanh — bé phải chạy tại chỗ để đạp chân đẩy ván**, và phố có đoạn **lên dốc, xuống dốc**.
+
+| Động tác của bé | Trong màn Phố Ván Trượt |
+|---|---|
+| Chạy tại chỗ | Đạp chân đẩy ván: chạy càng khoẻ ván càng nhanh. Ngừng chạy thì ván trôi chậm dần (không dừng hẳn) |
+| Nghiêng người / bước sang trái, phải | Lượn sang bên đó; nghiêng nhiều lượn nhiều |
+| Bật nhảy | Nhảy cả ván qua thùng gỗ, bậc thềm (mũi tên xanh lá ↑); **nhảy lên thanh sắt thì trượt dọc theo thanh** lấy một chuỗi sao |
+| Ngồi thấp (giữ) | Chui qua thanh chắn (mũi tên xanh dương ↓); đang xuống dốc thì lao nhanh hơn — được nghỉ chân mà vẫn nhanh |
+| Giơ 2 tay lên cao | Tăng tốc (khi thanh sao đã đầy) |
+
+- **Cổng cọc tiêu:** lượn qua giữa hai cọc tiêu cắm cờ thì được sao. **Cọc đỏ là cổng nằm bên trái, cọc xanh là cổng nằm bên phải.** Hụt cổng chỉ mất ngôi sao đó.
+- **Lên dốc, xuống dốc:** lên dốc mà không chạy thì ván chậm hẳn (vẫn nhích); xuống dốc ván tự lao, ngồi thấp thì lao nhanh ngang với đang chạy khoẻ. Game nhắc “Lên dốc!”, “Xuống dốc!” hai lần đầu.
+- **Vật cản:** thùng rác, ghế đá thì lượn tránh; thùng gỗ, bậc thềm thì bật nhảy qua; thanh chắn thì ngồi thấp chui qua. Va phải thì ngã khoảng 1 giây rồi **tự dậy trượt tiếp** (vấp bậc thềm chỉ bị nảy lên, chậm lại một chút) — không ai bị loại.
+- **Thanh sắt:** nằm dọc theo hàng sao. Bật nhảy lên là nhân vật trượt dọc thanh, cứ khoảng 2 m một ngôi sao; lấy được hơn nửa số sao trên thanh thì thưởng thêm 3 sao. Không nhảy thì nhân vật đi cạnh thanh, không mất gì. Mức Dễ nhảy lệch một chút vẫn lên được thanh.
+- **Ụ nhảy gỗ:** lướt lên là bay, nhặt chùm 5 sao trên không (bé đi chậm vẫn được hất đi đủ xa).
+- **Độ khó:** *Dễ* — cổng rộng, thưa, có trợ lái; bé chạy vừa phải đã thường vào ba hạng đầu. *Vừa*, *Khó* — cổng hẹp và dày hơn, bạn thú đạp khoẻ hơn. Bé không chạy thì về sau cùng: muốn thắng phải chạy.
+- **2 bé:** hai bé **chung một con phố** rộng hơn (khác Núi Tuyết). Có hai hàng sao và hai thanh sắt song song, mỗi bé một hàng; sao và cổng tính riêng cho từng bé nên bé đi trước lấy rồi, bé đi sau vẫn lấy được. Bé ngừng đạp khoảng 3 giây trong lúc bạn đã đi trước (hoặc ra khỏi khung hình) thì mây chở bé theo sau bạn; chạy tại chỗ lại (hoặc bật nhảy) là trượt tiếp.
+- **Bàn phím / remote:** ván tự được đẩy đều; giữ ◀ ▶ để lượn, ▲ nhảy, giữ ▼ ngồi thấp, OK tăng tốc. 2 bé: bé trái dùng A D W S và E.
+
+### Va chạm giữa các nhân vật (bản 2.7 — Núi Tuyết và Phố Ván Trượt)
+Ở hai màn trượt, các nhân vật **không còn đi xuyên qua nhau**:
+
+- **Chạm vai:** hai bên bị đẩy dạt ra hai phía, loạng choạng chừng nửa giây (lái kém đi) và chậm lại một chút.
+- **Va mạnh** — tông thẳng vào sau lưng khi nhanh hơn nhiều, lao ngang thật nhanh vào người đang đi thẳng, hoặc đang rơi xuống trúng người khác: **bên bị tông ngã khoảng 1 giây rồi tự dậy**, bên tông khựng lại (mất 20–40% tốc độ). Tông bạn không có lợi: lượn tránh thì về đích sớm hơn.
+- **Bạn thú biết né và phanh:** thấy bé phía trước thì dạt sang một bên, không cắt ngang ngay trước mặt bé, sát quá thì phanh. Bé trượt theo hàng sao thì thỉnh thoảng mới chạm bạn (dưới 2 lần mỗi lượt), rất hiếm khi bị tông ngã.
+- **Mức Dễ:** bé chỉ bị đẩy, **không ngã vì va chạm**.
+- **Hai bé với nhau** (Phố Ván Trượt, chung một con phố): chỉ đẩy nhau dạt ra, **không bao giờ ngã**, gần như không mất tốc độ. Ở Núi Tuyết mỗi bé một đường trượt riêng nên hai bé không chạm nhau.
+- Bạn thú đã tụt ra sau lưng bé (sát camera nên game không vẽ ra nữa) thì không va vào bé — bé chỉ va vào thứ bé nhìn thấy.
+- **Ngã trông như ngã thật** (cả khi va vật cản): nhân vật xoay một vòng, ngồi phịch xuống đất, sao quay trên đầu, rồi đứng dậy trượt tiếp; ở Phố Ván Trượt thì ván trôi lên trước một chút rồi về lại dưới chân. (Bản 2.6 nhân vật chỉ đứng lắc lư.)
+- Lời nhắc (“Chạm bạn rồi! Lượn ra xa một chút”, “Ối! Bị tông ngã rồi! Dậy trượt tiếp nào”, “Tông ngã bạn rồi! Lần sau lượn tránh nhé”…) hiện hai lần đầu cho mỗi loại; mấy giây đầu lượt, lúc bảng mẹo còn hiện, lời nhắc nằm ngay dưới bảng.
+
 ### Tập động tác
 Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xong), game vào màn **Tập động tác** rồi mới cho chọn màn chơi. Muốn tập lại lúc nào cũng được: bấm nút **“Tập động tác”** ở màn hình chính (hoặc trong trang Hướng dẫn).
 
@@ -68,7 +101,7 @@ Lần chơi đầu mỗi khi mở game (bấm “Chơi ngay”, bật camera xon
 
 ### Chọn màn chơi
 
-Bấm **Chơi ngay** là tới màn hình có **8 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1 – 8**, hoặc dùng ◀ ▶ + OK trên remote. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
+Bấm **Chơi ngay** là tới màn hình có **10 thẻ hình lớn** (cách chơi của thẻ đang chọn hiện ở dòng chữ bên dưới). Bấm vào một thẻ là vào chơi; cũng có thể bấm phím **1 – 9** và **0** (màn thứ 10), hoặc dùng ◀ ▶ + OK trên remote. Đưa tới thẻ nào thì cảnh nền đổi sang thế giới đó để xem trước. Game nhớ màn chơi lần trước; ở màn kết quả có nút **Đổi màn chơi**.
 
 | Màn chơi | Điểm riêng |
 |---|---|
@@ -80,6 +113,8 @@ Bấm **Chơi ngay** là tới màn hình có **8 thẻ hình lớn** (cách ch�
 | Hồ Câu Cá | Không đua: **câu cá bằng động tác tay** như ngoài đời (xem phần dưới) |
 | Đồi Golf | Không đua: **đánh golf bằng cú vung thật** trên sân 6 hố (xem phần dưới) |
 | Khủng Long | **Thung Lũng Khủng Long**: thân cây đổ, cổng dây leo, tảng đá / ổ trứng, **vũng bùn**; mở **bản đồ hành trình 9 chặng** (xem phần dưới) |
+| Núi Tuyết | **Trượt tuyết đổ dốc**, không chia làn, không phải chạy (xem phần trên) |
+| Phố Ván Trượt | **Trượt ván đường phố**: chạy tại chỗ để đẩy ván, thanh sắt, lên dốc xuống dốc; 2 bé chung một con phố (xem phần trên) |
 
 ### Khúc cua và đồi thật (bản 2.5)
 
@@ -411,7 +446,7 @@ Cài xong, biểu tượng **Đường Đua Cầu Vồng** hiện trên màn hì
 ```bash
 npm install          # cài thư viện (cần Node.js 18+)
 npm run build        # đóng gói src/ -> docs/js/*.js và tự gắn mã phiên bản ?v=... vào 2 file HTML
-npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua, cách chấm sao hành trình, địa hình đồi thật, cách chia vùng nhận diện 2 bé và luật trượt tuyết bằng dữ liệu mô phỏng
+npm test             # kiểm tra bộ nhận diện động tác, bắt nhịp, động tác tay, luật câu cá, ba mức nhảy, cú vung golf, luật golf, luật đua 2 bé, vũng bùn, vật phẩm, Khủng Long Vua, cách chấm sao hành trình, địa hình đồi thật, cách chia vùng nhận diện 2 bé, luật trượt tuyết, luật phố ván trượt và va chạm giữa các nhân vật bằng dữ liệu mô phỏng
 cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8000 (camera chạy được trên localhost)
 ```
 
@@ -432,6 +467,8 @@ cd docs && python3 -m http.server 8000   # chạy thử: mở http://localhost:8
 - `src/game/materials.js` — **phong cách đồ hoạ**: chất liệu mềm (`soft`, `gloss`, `matte`, `glow`, `glass`), viền sáng, tô dốc màu, khối tròn mịn. Hai mức: `high` (vật liệu PBR, phản chiếu bầu trời, bóng đổ thật) và `low` (cùng phong cách, không bóng đổ thật, ít chi tiết hơn). Cường độ đèn từng màn nằm trong `THEMES[...].light`.
 - `src/game/post.js` — **ánh sáng và hiệu ứng của mức Đẹp** (bản 2.6): vẽ cảnh vào ảnh trung gian rồi thêm quầng sáng, tia nắng, cảnh xa mờ, chỉnh màu; bảng `LOOKS` là thông số cho từng màn (quầng sáng mạnh cỡ nào, có tia nắng không, độ tươi màu, tương phản, màu vùng tối / vùng sáng). Vật nào “phát sáng” do `emitBlend` / `glowK` trong `materials.js` đánh dấu.
 - `src/game/ski.js` — **luật màn Núi Tuyết** (bảng `SKI`: độ dốc, tốc độ, độ nhạy lượn, cú nhảy, ụ nhảy; bảng `SKI_DIFF`: cổng rộng bao nhiêu, cách nhau mấy giây, trợ lái, bạn thú nhanh cỡ nào); `src/game/skiview.js` — cổng cờ, vật cản, ụ nhảy; `src/game/snow.js` — đường trượt, rừng thông, nhà gỗ, cáp treo.
+- `src/game/skate.js` — **luật màn Phố Ván Trượt** (bản 2.7), kế thừa lớp `Ski`: bảng `SKATE` (ván trôi nhanh cỡ nào `coast`, chạy tại chỗ đẩy thêm bao nhiêu `push`, đồi `hill`, thanh sắt `rail`, mây nghỉ `rest`, phố 2 bé `halfDuo` / `duoRow`), bảng `SKATE_DIFF` (cổng, sức đạp của bạn thú `pace`), `SKATE_THINGS` (vật cản). `src/game/street.js` — con phố, nhà phố, dây cờ, cột đèn, sạp hàng. Vật trên đường (cọc tiêu, thanh sắt, thanh chắn…) nằm chung trong `skiview.js`.
+- **Va chạm giữa các nhân vật** (bản 2.7) nằm trong `ski.js`: hàm `_collide` và bảng `SKI.bump` (bề ngang một người `r`, tông nhanh hơn bao nhiêu là “va mạnh” `hard`, lao ngang nhanh cỡ nào `slam`, bên tông mất bao nhiêu tốc độ `ram` / `side`, hai bé chạm nhau nhẹ tay cỡ nào `kid` / `kidSoft`); cách bạn thú né và phanh nằm trong `_ai`. Thử bằng `tools/test-bump.mjs`.
 - `src/main.js` — luồng màn hình, điều khiển, HUD; `src/controller.js` — trang điện thoại.
 - `android/` — mở bằng Android Studio; link game đặt trong `android/gradle.properties` (`gameUrl=...`) hoặc truyền `-PgameUrl=...` khi build.
 - `tools/art.html` — nguồn vẽ biểu tượng ứng dụng và banner TV.
